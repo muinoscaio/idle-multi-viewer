@@ -27,7 +27,7 @@ Baixe o executável pronto na aba **[Releases](https://github.com/muinoscaio/idl
 - **Linux (x86_64):**
   - `Idle-Multi-Viewer-x.x.x-Linux-x86_64.AppImage` (`chmod +x` e executar).
 
-> **Segurança e transparência:** todos os executáveis da aba *Releases* são compilados automaticamente pelo [GitHub Actions](.github/workflows/release.yml) direto a partir deste código-fonte aberto. Se preferir, você pode inspecionar todo o código e rodar localmente com `npm start` abaixo.
+> **Segurança e transparência:** todos os executáveis da aba *Releases* são compilados automaticamente pelo [GitHub Actions](.github/workflows/release.yml) direto a partir deste código-fonte aberto. Como o app é gratuito e não usa certificado pago de assinatura de código, o Windows SmartScreen pode exibir um aviso na primeira execução (*Mais informações → Executar assim mesmo*). Se preferir, você pode inspecionar todo o código e rodar localmente com `npm start` abaixo.
 
 ---
 
