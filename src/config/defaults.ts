@@ -1,0 +1,92 @@
+import type { AppConfig, GameConfig, ProfileConfig } from '../shared/types';
+
+export const DEFAULT_PROFILES: readonly ProfileConfig[] = [
+  {
+    id: 'profile-1',
+    label: 'Perfil 1',
+    partition: 'persist:profile-1',
+  },
+  {
+    id: 'profile-2',
+    label: 'Perfil 2',
+    partition: 'persist:profile-2',
+  },
+  {
+    id: 'profile-3',
+    label: 'Perfil 3',
+    partition: 'persist:profile-3',
+  },
+  {
+    id: 'profile-4',
+    label: 'Perfil 4',
+    partition: 'persist:profile-4',
+  },
+];
+
+export const DEFAULT_GAMES: readonly GameConfig[] = [
+  {
+    id: 'pokeidle',
+    name: 'PokeIdle',
+    url: 'https://pokeidle.io/?ref=NYXRQ2F',
+    profileIds: ['profile-1', 'profile-2'],
+    layoutMode: 'grid-2x2',
+    accentColor: '#ef4444',
+  },
+  {
+    id: 'uoidle',
+    name: 'UOIdle',
+    url: 'https://uoidle.com/?r=maerm',
+    profileIds: ['profile-1'],
+    layoutMode: 'single-full',
+    accentColor: '#f59e0b',
+  },
+  {
+    id: 'farmricochet',
+    name: 'Farm Ricochet',
+    url: 'https://farmricochet.com/?ref=3mpxqi34',
+    profileIds: ['profile-1'],
+    layoutMode: 'single-full',
+    accentColor: '#10b981',
+  },
+  {
+    id: 'pokeafk',
+    name: 'PokeAFK',
+    url: 'https://pokeafk.io/r/fdd542672b',
+    profileIds: ['profile-1'],
+    layoutMode: 'single-full',
+    accentColor: '#3b82f6',
+  },
+  {
+    id: 'pokehunt',
+    name: 'PokeHunt',
+    url: 'https://pokehunt.com.br/?r=Muinos',
+    profileIds: ['profile-1'],
+    layoutMode: 'single-full',
+    accentColor: '#a855f7',
+  },
+];
+
+export const DEFAULT_APP_CONFIG: AppConfig = {
+  version: 1,
+  activeGameId: 'pokeidle',
+  profiles: DEFAULT_PROFILES.map((profile) => ({ ...profile })),
+  games: DEFAULT_GAMES.map((game) => ({
+    ...game,
+    profileIds: [...game.profileIds],
+  })),
+  globalMuted: false,
+};
+
+/** Returns a fresh deep copy of the default application configuration. */
+export function createDefaultConfig(): AppConfig {
+  return {
+    version: 1,
+    activeGameId: DEFAULT_APP_CONFIG.activeGameId,
+    profiles: DEFAULT_PROFILES.map((profile) => ({ ...profile })),
+    games: DEFAULT_GAMES.map((game) => ({
+      ...game,
+      profileIds: [...game.profileIds],
+    })),
+    globalMuted: DEFAULT_APP_CONFIG.globalMuted,
+  };
+}

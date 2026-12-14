@@ -1,0 +1,80 @@
+export type DefaultProfileId =
+  | 'profile-1'
+  | 'profile-2'
+  | 'profile-3'
+  | 'profile-4';
+
+export type ProfileId = DefaultProfileId | (string & {});
+
+export interface ProfileConfig {
+  id: ProfileId;
+  label: string;
+  partition: string;
+  chromeProfileHint?: string;
+}
+
+export type LayoutMode =
+  | 'grid-2x2'
+  | 'three-wide'
+  | 'three-centered'
+  | 'single-full'
+  | 'single-quadrant';
+
+export const LAYOUT_MODES: readonly LayoutMode[] = [
+  'grid-2x2',
+  'three-wide',
+  'three-centered',
+  'single-full',
+  'single-quadrant',
+] as const;
+
+export interface GameConfig {
+  id: string;
+  name: string;
+  url: string;
+  profileIds: ProfileId[];
+  maxProfiles?: number;
+  layoutMode: LayoutMode;
+  accentColor?: string;
+}
+
+export interface AppConfig {
+  version: 1;
+  activeGameId: string;
+  profiles: ProfileConfig[];
+  games: GameConfig[];
+  globalMuted: boolean;
+}
+
+export interface PanelRect {
+  profileId: ProfileId;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  headerHeight: number;
+}
+
+export interface PanelRuntimeState {
+  gameId: string;
+  profileId: ProfileId;
+  title: string;
+  url: string;
+  isLoading: boolean;
+  isCrashed: boolean;
+  errorText: string | null;
+  isMuted: boolean;
+  zoomFactor: number;
+  hasPopup: boolean;
+}
+
+export interface ViewerStateSnapshot {
+  config: AppConfig;
+  activeGameId: string;
+  focusedProfileId: ProfileId | null;
+  modalOpen: boolean;
+  topBarHeight: number;
+  panelHeaderHeight: number;
+  panelRects: PanelRect[];
+  panels: Record<string, PanelRuntimeState>;
+}

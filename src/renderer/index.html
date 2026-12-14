@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Idle Multi Viewer</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header id="top-bar">
+      <nav id="game-tabs" aria-label="Jogos"></nav>
+
+      <div id="global-controls">
+        <div
+          id="profile-toggles"
+          class="profile-toggles"
+          role="group"
+          aria-label="Ligar ou desligar perfis neste jogo"
+        ></div>
+
+        <button
+          id="btn-exit-focus"
+          type="button"
+          class="ctrl-btn ctrl-btn--accent hidden"
+          title="Sair do modo maximizado (Esc)"
+        >
+          <span class="btn-icon" aria-hidden="true">⤢</span>
+          <span class="btn-label">Sair Foco</span>
+        </button>
+
+        <button
+          id="btn-layout"
+          type="button"
+          class="ctrl-btn"
+          title="Alternar disposição das telas"
+        >
+          <span class="btn-icon" aria-hidden="true">⊞</span>
+          <span id="layout-label" class="btn-label">2×2</span>
+        </button>
+
+        <button
+          id="btn-reload-all"
+          type="button"
+          class="ctrl-btn"
+          title="Recarregar todas as telas do jogo ativo"
+        >
+          <span class="btn-icon" aria-hidden="true">↻</span>
+          <span class="btn-label">Recarregar</span>
+        </button>
+
+        <button
+          id="btn-hibernate-inactive"
+          type="button"
+          class="ctrl-btn"
+          title="Descarregar abas de outros jogos para economizar RAM (mantém logins e saves)"
+        >
+          <span class="btn-icon" aria-hidden="true">⏾</span>
+          <span class="btn-label">Economizar RAM</span>
+        </button>
+
+        <div class="zoom-group" role="group" aria-label="Zoom global do jogo">
+          <button
+            id="btn-zoom-out"
+            type="button"
+            class="ctrl-btn ctrl-btn--icon"
+            title="Diminuir zoom de todas as telas"
+            aria-label="Diminuir zoom"
+          >
+            −
+          </button>
+          <button
+            id="zoom-label"
+            type="button"
+            class="zoom-value"
+            title="Clique para resetar zoom (100%)"
+          >
+            100%
+          </button>
+          <button
+            id="btn-zoom-in"
+            type="button"
+            class="ctrl-btn ctrl-btn--icon"
+            title="Aumentar zoom de todas as telas"
+            aria-label="Aumentar zoom"
+          >
+            +
+          </button>
+        </div>
+
+        <button
+          id="btn-global-mute"
+          type="button"
+          class="ctrl-btn"
+          title="Silenciar ou ativar áudio de todas as telas"
+        >
+          <span id="global-mute-icon" class="btn-icon" aria-hidden="true">🔊</span>
+          <span id="global-mute-label" class="btn-label">Som</span>
+        </button>
+
+        <button
+          id="btn-settings"
+          type="button"
+          class="ctrl-btn ctrl-btn--primary"
+          title="Configurar jogos e perfis"
+        >
+          <span class="btn-icon" aria-hidden="true">⚙</span>
+          <span class="btn-label">Configurar</span>
+        </button>
+      </div>
+    </header>
+
+    <main id="panel-headers-layer" aria-label="Cabeçalhos dos painéis"></main>
+
+    <div
+      id="settings-modal"
+      class="modal hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-title"
+    >
+      <div class="modal-backdrop" id="modal-backdrop"></div>
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <h2 id="modal-title">Configurações</h2>
+            <div class="modal-tabs" role="tablist" aria-label="Seções de configuração">
+              <button
+                type="button"
+                id="modal-tab-games"
+                class="modal-tab active"
+                role="tab"
+                aria-selected="true"
+                data-tab="games"
+              >
+                Jogos
+              </button>
+              <button
+                type="button"
+                id="modal-tab-profiles"
+                class="modal-tab"
+                role="tab"
+                aria-selected="false"
+                data-tab="profiles"
+              >
+                Perfis
+              </button>
+            </div>
+          </div>
+          <button
+            id="btn-modal-close"
+            type="button"
+            class="modal-close-btn"
+            title="Fechar (Esc)"
+            aria-label="Fechar configurações"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <section id="tab-games" class="tab-panel" role="tabpanel" aria-labelledby="modal-tab-games">
+            <div class="games-layout">
+              <aside class="games-sidebar">
+                <div class="sidebar-header">
+                  <span class="sidebar-title">Jogos cadastrados</span>
+                  <button
+                    id="btn-add-game"
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                  >
+                    + Novo Jogo
+                  </button>
+                </div>
+                <div id="games-list" class="games-list"></div>
+              </aside>
+
+              <form id="game-editor-form" class="editor-form" novalidate>
+                <div class="form-row two-cols">
+                  <label class="field">
+                    <span class="field-label">Nome do jogo</span>
+                    <input
+                      id="game-name-input"
+                      type="text"
+                      required
+                      maxlength="60"
+                      placeholder="Ex.: PokeIdle"
+                    />
+                  </label>
+
+                  <label class="field">
+                    <span class="field-label">Cor de destaque</span>
+                    <div class="color-input-wrap">
+                      <input id="game-color-input" type="color" value="#3b82f6" />
+                      <span id="game-color-hex" class="color-hex">#3b82f6</span>
+                    </div>
+                  </label>
+                </div>
+
+                <label class="field">
+                  <span class="field-label">URL do jogo (HTTP/HTTPS)</span>
+                  <input
+                    id="game-url-input"
+                    type="url"
+                    required
+                    placeholder="https://exemplo.com/"
+                  />
+                </label>
+
+                <div class="form-row two-cols">
+                  <label class="field">
+                    <span class="field-label">Layout padrão</span>
+                    <select id="game-layout-select"></select>
+                  </label>
+
+                  <div class="field">
+                    <span class="field-label">Telas selecionadas</span>
+                    <div id="game-profiles-summary" class="field-static">0 perfis</div>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <span class="field-label">Perfis participantes</span>
+                  <div id="game-max-profiles-warning" class="notice-banner hidden">
+                    Limite de 1 conta (regra oficial do jogo)
+                  </div>
+                  <div id="game-profiles-checkboxes" class="profile-checkbox-grid"></div>
+                </div>
+
+                <div id="game-form-error" class="form-error hidden" role="alert"></div>
+
+                <div class="form-footer">
+                  <button
+                    id="btn-delete-game"
+                    type="button"
+                    class="btn btn-danger"
+                  >
+                    Excluir jogo
+                  </button>
+                  <div class="form-footer-right">
+                    <button
+                      id="btn-cancel-games"
+                      type="button"
+                      class="btn btn-ghost"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      id="btn-save-game"
+                      type="submit"
+                      class="btn btn-primary"
+                    >
+                      Salvar
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </section>
+
+          <section
+            id="tab-profiles"
+            class="tab-panel hidden"
+            role="tabpanel"
+            aria-labelledby="modal-tab-profiles"
+          >
+            <form id="profiles-editor-form" class="editor-form" novalidate>
+              <div class="info-banner">
+                Cada perfil utiliza uma sessão persistente e totalmente isolada
+                (<code>persist:profile-1</code> a <code>persist:profile-4</code>), mantendo logins,
+                cookies e saves separados entre contas.
+              </div>
+
+              <div id="profiles-list" class="profiles-editor-list"></div>
+
+              <div id="profiles-form-error" class="form-error hidden" role="alert"></div>
+
+              <div class="form-footer form-footer--end">
+                <button
+                  id="btn-cancel-profiles"
+                  type="button"
+                  class="btn btn-ghost"
+                >
+                  Cancelar
+                </button>
+                <button
+                  id="btn-save-profiles"
+                  type="submit"
+                  class="btn btn-primary"
+                >
+                  Salvar Perfis
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

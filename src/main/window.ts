@@ -1,0 +1,80 @@
+import * as path from 'node:path';
+import { app, BaseWindow, WebContentsView } from 'electron';
+import { loadConfig, saveConfig } from '../config/store';
+import { IPC_CHANNELS } from '../shared/ipc';
+import type { AppConfig } from '../shared/types';
+import { registerIpc } from './ipc';
+import { PanelManager } from './views';
+
+export function createMainWindow(): BaseWindow {
+  const configPath = path.join(app.getPath('userData'), 'config.json');
+  const window = new BaseWindow({
+    width: 1600,
+    height: 960,
+    minWidth: 900,
+    minHeight: 600,
+    title: 'Idle Multi-Viewer',
+    backgroundColor: '#0f1117',
+    show: false,
+  });
+  const uiView = new WebContentsView({
+    webPreferences: {
+      preload: path.join(__dirname, '../preload/controls.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  const controls = uiView.webContents;
+  const sizeControls = (bounds: { width: number; height: number } = window.getContentBounds()) => {
+    uiView.setBounds({ x: 0, y: 0, width: bounds.width, height: bounds.height });
+  };
+  window.contentView.addChildView(uiView);
+  sizeControls();
+
+  let closing = false;
+  let statePending = false;
+  const emitState = () => {
+    if (closing || statePending) return;
+    statePending = true;
+    queueMicrotask(() => {
+      statePending = false;
+      if (!closing && !controls.isDestroyed()) {
+        controls.send(IPC_CHANNELS.onStateChanged, panels.snapshot);
+      }
+    });
+  };
+  const persistConfig = (config: AppConfig) => saveConfig(configPath, config);
+  const panels = new PanelManager(window, loadConfig(configPath), emitState, persistConfig, sizeControls);
+  const unregisterIpc = registerIpc(controls, panels, persistConfig);
+
+  controls.setWindowOpenHandler(() => ({ action: 'deny' }));
+  controls.on('will-frame-navigate', (event) => event.preventDefault());
+  controls.on('will-redirect', (event) => event.preventDefault());
+  const relayout = () => {
+    panels.layout();
+  };
+  controls.on('did-finish-load', relayout);
+  window.on('resize', relayout);
+  window.on('show', relayout);
+  window.on('maximize', relayout);
+  window.on('unmaximize', relayout);
+  window.on('enter-full-screen', relayout);
+  window.on('leave-full-screen', relayout);
+  window.on('closed', () => {
+    closing = true;
+    unregisterIpc();
+    panels.dispose();
+    if (!controls.isDestroyed()) controls.close();
+    app.quit();
+  });
+
+  void controls.loadFile(path.join(__dirname, '../renderer/index.html')).then(() => {
+    if (!window.isDestroyed()) window.show();
+  }).catch((error: unknown) => {
+    if (closing) return;
+    console.error('Falha ao carregar os controles do Idle Multi-Viewer', error);
+    window.destroy();
+  });
+  return window;
+}

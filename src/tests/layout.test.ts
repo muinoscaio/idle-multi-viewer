@@ -1,0 +1,210 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  computePanelRects,
+  PANEL_HEADER_HEIGHT,
+  TOP_BAR_HEIGHT,
+} from '../main/layout';
+import type { PanelRect } from '../shared/types';
+
+function assertWithinBounds(
+  rects: PanelRect[],
+  windowWidth: number,
+  windowHeight: number,
+  topBarHeight: number,
+): void {
+  for (const rect of rects) {
+    assert.ok(rect.x >= 0, `expected rect.x >= 0, got ${rect.x}`);
+    assert.ok(
+      rect.y >= topBarHeight,
+      `expected rect.y (${rect.y}) >= topBarHeight (${topBarHeight})`,
+    );
+    assert.ok(rect.width > 0, `expected rect.width > 0, got ${rect.width}`);
+    assert.ok(rect.height > 0, `expected rect.height > 0, got ${rect.height}`);
+    assert.ok(
+      rect.x + rect.width <= windowWidth,
+      `expected rect right edge (${rect.x + rect.width}) <= ${windowWidth}`,
+    );
+    assert.ok(
+      rect.y + rect.height <= windowHeight,
+      `expected rect bottom edge (${rect.y + rect.height}) <= ${windowHeight}`,
+    );
+  }
+}
+
+function assertNoOverlap(rects: PanelRect[]): void {
+  for (let i = 0; i < rects.length; i += 1) {
+    for (let j = i + 1; j < rects.length; j += 1) {
+      const a = rects[i];
+      const b = rects[j];
+      const separatedHorizontally =
+        a.x + a.width <= b.x || b.x + b.width <= a.x;
+      const separatedVertically =
+        a.y + a.height <= b.y || b.y + b.height <= a.y;
+      assert.ok(
+        separatedHorizontally || separatedVertically,
+        `rects ${a.profileId} and ${b.profileId} overlap`,
+      );
+    }
+  }
+}
+
+describe('computePanelRects', () => {
+  const windowWidth = 1600;
+  const windowHeight = 960;
+
+  it('lays out grid-2x2 with 4 non-overlapping panels within bounds below topBarHeight', () => {
+    const profileIds = ['profile-1', 'profile-2', 'profile-3', 'profile-4'];
+    const rects = computePanelRects({
+      width: windowWidth,
+      height: windowHeight,
+      topBarHeight: TOP_BAR_HEIGHT,
+      panelHeaderHeight: PANEL_HEADER_HEIGHT,
+      profileIds,
+      layoutMode: 'grid-2x2',
+      focusedProfileId: null,
+    });
+
+    assert.equal(rects.length, 4);
+    assert.deepEqual(
+      rects.map((r) => r.profileId),
+      profileIds,
+    );
+    assertWithinBounds(rects, windowWidth, windowHeight, TOP_BAR_HEIGHT);
+    assertNoOverlap(rects);
+
+    // Top row starts at topBarHeight, bottom row is below top row.
+    assert.equal(rects[0].y, TOP_BAR_HEIGHT);
+    assert.equal(rects[1].y, TOP_BAR_HEIGHT);
+    assert.ok(rects[2].y >= rects[0].y + rects[0].height);
+    assert.ok(rects[3].y >= rects[1].y + rects[1].height);
+    // Left column starts at 0, right column starts after left column.
+    assert.equal(rects[0].x, 0);
+    assert.equal(rects[2].x, 0);
+    assert.ok(rects[1].x >= rects[0].x + rects[0].width);
+    assert.ok(rects[3].x >= rects[2].x + rects[2].width);
+  });
+
+  it('lays out three-wide with 3 profiles where the 3rd spans full width on the bottom row', () => {
+    const profileIds = ['profile-1', 'profile-2', 'profile-3'];
+    const rects = computePanelRects({
+      width: windowWidth,
+      height: windowHeight,
+      topBarHeight: TOP_BAR_HEIGHT,
+      panelHeaderHeight: PANEL_HEADER_HEIGHT,
+      profileIds,
+      layoutMode: 'three-wide',
+      focusedProfileId: null,
+    });
+
+    assert.equal(rects.length, 3);
+    assert.deepEqual(
+      rects.map((r) => r.profileId),
+      profileIds,
+    );
+    assertWithinBounds(rects, windowWidth, windowHeight, TOP_BAR_HEIGHT);
+    assertNoOverlap(rects);
+
+    assert.equal(rects[2].x, 0);
+    assert.equal(rects[2].width, windowWidth);
+    assert.ok(rects[2].y >= rects[0].y + rects[0].height);
+  });
+
+  it('lays out three-centered with 3 profiles where the 3rd is horizontally centered on the bottom row', () => {
+    const profileIds = ['profile-1', 'profile-2', 'profile-3'];
+    const rects = computePanelRects({
+      width: windowWidth,
+      height: windowHeight,
+      topBarHeight: TOP_BAR_HEIGHT,
+      panelHeaderHeight: PANEL_HEADER_HEIGHT,
+      profileIds,
+      layoutMode: 'three-centered',
+      focusedProfileId: null,
+    });
+
+    assert.equal(rects.length, 3);
+    assert.deepEqual(
+      rects.map((r) => r.profileId),
+      profileIds,
+    );
+    assertWithinBounds(rects, windowWidth, windowHeight, TOP_BAR_HEIGHT);
+    assertNoOverlap(rects);
+
+    assert.equal(rects[2].width, Math.floor(windowWidth / 2));
+    assert.equal(rects[2].x, Math.floor((windowWidth - rects[2].width) / 2));
+    assert.ok(rects[2].y >= rects[0].y + rects[0].height);
+  });
+
+  it('lays out single-full with 1 profile occupying the entire usable area', () => {
+    const rects = computePanelRects({
+      width: windowWidth,
+      height: windowHeight,
+      topBarHeight: TOP_BAR_HEIGHT,
+      panelHeaderHeight: PANEL_HEADER_HEIGHT,
+      profileIds: ['profile-1'],
+      layoutMode: 'single-full',
+      focusedProfileId: null,
+    });
+
+    assert.equal(rects.length, 1);
+    assertWithinBounds(rects, windowWidth, windowHeight, TOP_BAR_HEIGHT);
+    assert.deepEqual(rects[0], {
+      profileId: 'profile-1',
+      x: 0,
+      y: TOP_BAR_HEIGHT,
+      width: windowWidth,
+      height: windowHeight - TOP_BAR_HEIGHT,
+      headerHeight: PANEL_HEADER_HEIGHT,
+    });
+  });
+
+  it('lays out single-quadrant with 1 profile as a centered quarter-area panel', () => {
+    const rects = computePanelRects({
+      width: windowWidth,
+      height: windowHeight,
+      topBarHeight: TOP_BAR_HEIGHT,
+      panelHeaderHeight: PANEL_HEADER_HEIGHT,
+      profileIds: ['profile-1'],
+      layoutMode: 'single-quadrant',
+      focusedProfileId: null,
+    });
+
+    assert.equal(rects.length, 1);
+    assertWithinBounds(rects, windowWidth, windowHeight, TOP_BAR_HEIGHT);
+
+    const usableHeight = windowHeight - TOP_BAR_HEIGHT;
+    const expectedWidth = Math.floor(windowWidth / 2);
+    const expectedHeight = Math.floor(usableHeight / 2);
+    assert.deepEqual(rects[0], {
+      profileId: 'profile-1',
+      x: Math.floor((windowWidth - expectedWidth) / 2),
+      y: TOP_BAR_HEIGHT + Math.floor((usableHeight - expectedHeight) / 2),
+      width: expectedWidth,
+      height: expectedHeight,
+      headerHeight: PANEL_HEADER_HEIGHT,
+    });
+  });
+
+  it('occupies the entire area below topBarHeight when focusedProfileId is active', () => {
+    const rects = computePanelRects({
+      width: windowWidth,
+      height: windowHeight,
+      topBarHeight: TOP_BAR_HEIGHT,
+      panelHeaderHeight: PANEL_HEADER_HEIGHT,
+      profileIds: ['profile-1', 'profile-2', 'profile-3', 'profile-4'],
+      layoutMode: 'grid-2x2',
+      focusedProfileId: 'profile-3',
+    });
+
+    assert.equal(rects.length, 1);
+    assertWithinBounds(rects, windowWidth, windowHeight, TOP_BAR_HEIGHT);
+    assert.deepEqual(rects[0], {
+      profileId: 'profile-3',
+      x: 0,
+      y: TOP_BAR_HEIGHT,
+      width: windowWidth,
+      height: windowHeight - TOP_BAR_HEIGHT,
+      headerHeight: PANEL_HEADER_HEIGHT,
+    });
+  });
+});

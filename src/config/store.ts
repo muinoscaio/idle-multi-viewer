@@ -1,0 +1,373 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import {
+  LAYOUT_MODES,
+  type AppConfig,
+  type GameConfig,
+  type LayoutMode,
+  type ProfileConfig,
+  type ProfileId,
+} from '../shared/types';
+import {
+  createDefaultConfig,
+  DEFAULT_GAMES,
+  DEFAULT_PROFILES,
+} from './defaults';
+
+const MAX_GAME_PROFILES = 4;
+const VALID_LAYOUT_MODES = new Set<string>(LAYOUT_MODES);
+const DEFAULT_GAMES_BY_ID = new Map<string, GameConfig>(
+  DEFAULT_GAMES.map((game) => [game.id, game]),
+);
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function asNonEmptyString(value: unknown): string | null {
+  if (typeof value !== 'string') {
+    return null;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+/**
+ * Checks whether a string is a valid HTTP or HTTPS URL.
+ * Rejects dangerous or local schemes such as `javascript:`, `file:`, or `data:`.
+ */
+export function isValidHttpUrl(candidate: unknown): candidate is string {
+  if (typeof candidate !== 'string') {
+    return false;
+  }
+  const trimmed = candidate.trim();
+  if (!trimmed) {
+    return false;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function resolveUniquePartition(
+  rawPartition: string | null,
+  id: string,
+  defaultPartition: string | undefined,
+  seenPartitions: Set<string>,
+): string {
+  const validRaw =
+    rawPartition &&
+    rawPartition.startsWith('persist:') &&
+    rawPartition.slice('persist:'.length).trim().length > 0
+      ? rawPartition
+      : null;
+
+  let candidate = validRaw ?? defaultPartition ?? `persist:${id}`;
+  if (!seenPartitions.has(candidate)) {
+    seenPartitions.add(candidate);
+    return candidate;
+  }
+
+  const basePartition = `persist:${id}`;
+  candidate = basePartition;
+  let suffix = 2;
+  while (seenPartitions.has(candidate)) {
+    candidate = `${basePartition}-${suffix}`;
+    suffix += 1;
+  }
+  seenPartitions.add(candidate);
+  return candidate;
+}
+
+function normalizeProfiles(rawProfiles: unknown): ProfileConfig[] {
+  if (!Array.isArray(rawProfiles)) {
+    return DEFAULT_PROFILES.map((profile) => ({ ...profile }));
+  }
+
+  const seenIds = new Set<string>();
+  const seenPartitions = new Set<string>();
+  const normalized: ProfileConfig[] = [];
+
+  for (const item of rawProfiles) {
+    if (!isPlainObject(item)) {
+      continue;
+    }
+    const id = asNonEmptyString(item.id);
+    if (!id || seenIds.has(id)) {
+      continue;
+    }
+    seenIds.add(id);
+
+    const defaultMatch = DEFAULT_PROFILES.find((p) => p.id === id);
+    const label = asNonEmptyString(item.label) ?? defaultMatch?.label ?? id;
+    const rawPartition = asNonEmptyString(item.partition);
+    const partition = resolveUniquePartition(
+      rawPartition,
+      id,
+      defaultMatch?.partition,
+      seenPartitions,
+    );
+    const hint =
+      asNonEmptyString(item.chromeProfileHint) ?? defaultMatch?.chromeProfileHint;
+
+    const profile: ProfileConfig = {
+      id,
+      label,
+      partition,
+    };
+    if (hint) {
+      profile.chromeProfileHint = hint;
+    }
+    normalized.push(profile);
+  }
+
+  if (normalized.length === 0) {
+    return DEFAULT_PROFILES.map((profile) => ({ ...profile }));
+  }
+
+  return normalized;
+}
+
+function defaultLayoutForCount(count: number): LayoutMode {
+  if (count <= 1) {
+    return 'single-full';
+  }
+  if (count === 3) {
+    return 'three-wide';
+  }
+  return 'grid-2x2';
+}
+
+function normalizeProfileIds(
+  rawIds: unknown,
+  validProfileIds: Set<string>,
+  fallbackIds: readonly ProfileId[],
+): ProfileId[] {
+  const seen = new Set<string>();
+  const result: ProfileId[] = [];
+
+  if (Array.isArray(rawIds)) {
+    for (const entry of rawIds) {
+      const id = asNonEmptyString(entry);
+      if (id && validProfileIds.has(id) && !seen.has(id)) {
+        seen.add(id);
+        result.push(id);
+      }
+    }
+  }
+
+  if (result.length === 0) {
+    for (const fallbackId of fallbackIds) {
+      if (validProfileIds.has(fallbackId) && !seen.has(fallbackId)) {
+        seen.add(fallbackId);
+        result.push(fallbackId);
+      }
+    }
+  }
+
+  if (result.length === 0) {
+    const firstValid = validProfileIds.values().next().value;
+    if (firstValid) {
+      result.push(firstValid);
+    }
+  }
+
+  return result;
+}
+
+function normalizeGame(
+  rawGame: unknown,
+  validProfileIds: Set<string>,
+  seenGameIds: Set<string>,
+): GameConfig | null {
+  if (!isPlainObject(rawGame)) {
+    return null;
+  }
+
+  const id = asNonEmptyString(rawGame.id);
+  if (!id || seenGameIds.has(id)) {
+    return null;
+  }
+
+  const defaultGame = DEFAULT_GAMES_BY_ID.get(id);
+  const rawUrl = asNonEmptyString(rawGame.url);
+  const url =
+    rawUrl && isValidHttpUrl(rawUrl)
+      ? rawUrl
+      : defaultGame && isValidHttpUrl(defaultGame.url)
+        ? defaultGame.url
+        : null;
+
+  if (!url) {
+    return null;
+  }
+
+  seenGameIds.add(id);
+
+  const name = asNonEmptyString(rawGame.name) ?? defaultGame?.name ?? id;
+
+  let maxProfiles: number | undefined;
+  if (
+    typeof rawGame.maxProfiles === 'number' &&
+    Number.isInteger(rawGame.maxProfiles) &&
+    rawGame.maxProfiles >= 1
+  ) {
+    maxProfiles = Math.min(rawGame.maxProfiles, MAX_GAME_PROFILES);
+  } else if (defaultGame?.maxProfiles !== undefined) {
+    maxProfiles = Math.min(defaultGame.maxProfiles, MAX_GAME_PROFILES);
+  }
+
+  const fallbackProfiles = defaultGame?.profileIds ?? [];
+  let profileIds = normalizeProfileIds(
+    rawGame.profileIds,
+    validProfileIds,
+    fallbackProfiles,
+  );
+
+  const effectiveMaxProfiles = maxProfiles ?? MAX_GAME_PROFILES;
+  if (profileIds.length > effectiveMaxProfiles) {
+    profileIds = profileIds.slice(0, effectiveMaxProfiles);
+  }
+
+  const rawLayout = asNonEmptyString(rawGame.layoutMode);
+  const layoutMode: LayoutMode =
+    rawLayout && VALID_LAYOUT_MODES.has(rawLayout)
+      ? (rawLayout as LayoutMode)
+      : defaultGame?.layoutMode ?? defaultLayoutForCount(profileIds.length);
+
+  const accentColor =
+    asNonEmptyString(rawGame.accentColor) ?? defaultGame?.accentColor;
+
+  const game: GameConfig = {
+    id,
+    name,
+    url,
+    profileIds,
+    layoutMode,
+  };
+
+  if (maxProfiles !== undefined) {
+    game.maxProfiles = maxProfiles;
+  }
+  if (accentColor) {
+    game.accentColor = accentColor;
+  }
+
+  return game;
+}
+
+function normalizeGames(
+  rawGames: unknown,
+  validProfileIds: Set<string>,
+): GameConfig[] {
+  if (!Array.isArray(rawGames)) {
+    return DEFAULT_GAMES.map((game) => ({
+      ...game,
+      profileIds: normalizeProfileIds(
+        game.profileIds,
+        validProfileIds,
+        game.profileIds,
+      ).slice(0, game.maxProfiles ?? MAX_GAME_PROFILES),
+    }));
+  }
+
+  const seenGameIds = new Set<string>();
+  const normalized: GameConfig[] = [];
+
+  for (const item of rawGames) {
+    const game = normalizeGame(item, validProfileIds, seenGameIds);
+    if (game) {
+      normalized.push(game);
+    }
+  }
+
+  if (normalized.length === 0) {
+    return DEFAULT_GAMES.map((game) => ({
+      ...game,
+      profileIds: normalizeProfileIds(
+        game.profileIds,
+        validProfileIds,
+        game.profileIds,
+      ).slice(0, game.maxProfiles ?? MAX_GAME_PROFILES),
+    }));
+  }
+
+  return normalized;
+}
+
+/**
+ * Validates and normalizes an untrusted configuration object, merging missing
+ * fields with safe defaults, rejecting unsafe URLs, and enforcing `maxProfiles`.
+ */
+export function validateAndNormalizeConfig(raw: unknown): AppConfig {
+  if (!isPlainObject(raw)) {
+    return createDefaultConfig();
+  }
+
+  const profiles = normalizeProfiles(raw.profiles);
+  const validProfileIds = new Set<string>(profiles.map((p) => p.id));
+  const games = normalizeGames(raw.games, validProfileIds);
+
+  const requestedActiveId = asNonEmptyString(raw.activeGameId);
+  const activeGameId =
+    requestedActiveId && games.some((g) => g.id === requestedActiveId)
+      ? requestedActiveId
+      : games[0].id;
+
+  const globalMuted =
+    typeof raw.globalMuted === 'boolean' ? raw.globalMuted : false;
+
+  return {
+    version: 1,
+    activeGameId,
+    profiles,
+    games,
+    globalMuted,
+  };
+}
+
+/**
+ * Loads configuration from disk, returning normalized defaults if the file is
+ * missing or unreadable.
+ */
+export function loadConfig(filePath: string): AppConfig {
+  try {
+    const content = fs.readFileSync(filePath, 'utf8');
+    const parsed: unknown = JSON.parse(content);
+    return validateAndNormalizeConfig(parsed);
+  } catch {
+    return createDefaultConfig();
+  }
+}
+
+/**
+ * Atomically saves a validated and normalized configuration to disk by writing
+ * to a sibling temporary file and renaming it into place.
+ */
+export function saveConfig(filePath: string, config: AppConfig): AppConfig {
+  const normalized = validateAndNormalizeConfig(config);
+  const dir = path.dirname(filePath);
+  fs.mkdirSync(dir, { recursive: true });
+
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+  const serialized = `${JSON.stringify(normalized, null, 2)}\n`;
+
+  try {
+    fs.writeFileSync(tmpPath, serialized, 'utf8');
+    fs.renameSync(tmpPath, filePath);
+  } catch (error) {
+    try {
+      if (fs.existsSync(tmpPath)) {
+        fs.unlinkSync(tmpPath);
+      }
+    } catch {
+      // Ignore cleanup errors when rethrowing the primary write/rename failure.
+    }
+    throw error;
+  }
+
+  return normalized;
+}

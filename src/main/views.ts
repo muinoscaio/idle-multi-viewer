@@ -1,0 +1,559 @@
+import { app, BaseWindow, BrowserWindow, WebContentsView, type Rectangle, type WebContents } from 'electron';
+import type {
+  AppConfig, GameConfig, PanelRect, PanelRuntimeState, ProfileConfig, ViewerStateSnapshot,
+} from '../shared/types';
+import { computePanelRects, PANEL_HEADER_HEIGHT, TOP_BAR_HEIGHT } from './layout';
+import { PopupManager, restrictWebNavigation } from './popups';
+import { attachGoogle400Recovery, getCleanChromeUserAgent, getProfileSession } from './sessions';
+
+interface Panel {
+  view: WebContentsView;
+  state: PanelRuntimeState;
+  sourceUrl: string;
+  partition: string;
+  bounds: Rectangle;
+  displayed: boolean;
+  controlled: boolean;
+  parking?: BaseWindow;
+}
+
+function createParkingWindow(width: number, height: number): BaseWindow {
+  const options = {
+    show: false,
+    focusable: false,
+    skipTaskbar: true,
+    useContentSize: true,
+    frame: false,
+    hasShadow: false,
+    width,
+    height,
+  };
+  const ozonePlatform = app.commandLine.getSwitchValue('ozone-platform');
+  const x11 = process.platform === 'linux' && process.env.DISPLAY &&
+    (ozonePlatform === 'x11' || (!ozonePlatform && !process.env.WAYLAND_DISPLAY));
+  if (x11) {
+    const parking = new BaseWindow(options);
+    // X11 needs a mapped compositor for new surfaces after navigation.
+    // Clip the entire window before mapping it so it draws nothing and accepts no clicks.
+    parking.setShape([{ x: -16, y: -16, width: 1, height: 1 }]);
+    parking.showInactive();
+    return parking;
+  }
+  return new BrowserWindow({
+    ...options,
+    paintWhenInitiallyHidden: true,
+    webPreferences: { backgroundThrottling: false },
+  });
+}
+
+export class PanelManager {
+  private readonly panels = new Map<string, Panel>();
+  private readonly visitedGames = new Set<string>();
+  private readonly gameZoom = new Map<string, number>();
+  private readonly controlInput = new Set<WebContents>();
+  private readonly accountWindows = new Map<string, BrowserWindow>();
+  private readonly popups: PopupManager;
+  private focusedProfileId: string | null = null;
+  private modalOpen = false;
+  private panelRects: PanelRect[] = [];
+
+  constructor(
+    private readonly window: BaseWindow,
+    private config: AppConfig,
+    private readonly onStateChange: () => void,
+    private readonly persistConfig?: (config: AppConfig) => AppConfig,
+    private readonly onBeforeLayout?: (bounds: { width: number; height: number }) => void,
+  ) {
+    this.popups = new PopupManager(window);
+    window.on('minimize', this.placePanels);
+    window.on('restore', this.placePanels);
+    window.on('hide', this.placePanels);
+    window.on('show', this.placePanels);
+    this.setConfig(config);
+  }
+
+  get snapshot(): ViewerStateSnapshot {
+    return {
+      config: this.config,
+      activeGameId: this.config.activeGameId,
+      focusedProfileId: this.focusedProfileId,
+      modalOpen: this.modalOpen,
+      topBarHeight: TOP_BAR_HEIGHT,
+      panelHeaderHeight: PANEL_HEADER_HEIGHT,
+      panelRects: this.panelRects,
+      panels: Object.fromEntries([...this.panels].map(([key, panel]) => [key, { ...panel.state }])),
+    };
+  }
+
+  get controlStatus() {
+    return {
+      activeGameId: this.config.activeGameId,
+      focusedProfileId: this.focusedProfileId,
+      modalOpen: this.modalOpen,
+      games: this.config.games,
+      panels: [...this.panels.values()].map(({ state, bounds, displayed }) => ({
+        gameId: state.gameId,
+        profileId: state.profileId,
+        title: state.title,
+        url: state.url,
+        isLoading: state.isLoading,
+        isCrashed: state.isCrashed,
+        visible: displayed,
+        bounds,
+      })),
+    };
+  }
+
+  ensureGame(gameId: string): boolean {
+    const game = this.config.games.find(({ id }) => id === gameId);
+    if (!game) return false;
+    this.visitedGames.add(gameId);
+    for (const profileId of game.profileIds) {
+      if (!this.panels.has(this.key(gameId, profileId))) {
+        this.createPanel(game, this.requireProfile(profileId));
+      }
+    }
+    return true;
+  }
+
+  getControlView(gameId: string, profileId: string): WebContentsView | undefined {
+    if (!this.config.games.some((game) => game.id === gameId && game.profileIds.includes(profileId))) {
+      return undefined;
+    }
+    this.ensureGame(gameId);
+    return this.panels.get(this.key(gameId, profileId))?.view;
+  }
+
+  beginControl(view: WebContentsView, restorePlacement = false): () => void {
+    const panel = [...this.panels.values()].find((entry) => entry.view === view);
+    if (!panel) throw new Error('Painel indisponível');
+    const releaseParking = restorePlacement && !panel.parking;
+    panel.controlled = true;
+    this.placePanel(panel);
+    return () => {
+      panel.controlled = false;
+      const { gameId, profileId } = panel.state;
+      if (!this.window.isDestroyed() && this.panels.get(this.key(gameId, profileId)) === panel) {
+        this.placePanel(panel, releaseParking);
+      }
+    };
+  }
+
+  sendControlInput(contents: WebContents, event: Parameters<WebContents['sendInputEvent']>[0]): void {
+    this.controlInput.add(contents);
+    try {
+      contents.sendInputEvent(event);
+    } finally {
+      this.controlInput.delete(contents);
+    }
+  }
+
+  setConfig(config: AppConfig): void {
+    if (this.config.activeGameId !== config.activeGameId) this.focusedProfileId = null;
+    this.config = config;
+    this.visitedGames.add(config.activeGameId);
+
+    const games = new Map(config.games.map((game) => [game.id, game]));
+    const profiles = new Map(config.profiles.map((profile) => [profile.id, profile]));
+    for (const id of this.gameZoom.keys()) {
+      if (!games.has(id)) this.gameZoom.delete(id);
+    }
+    const activeGame = games.get(config.activeGameId);
+    if (this.focusedProfileId !== null && !activeGame?.profileIds.includes(this.focusedProfileId)) {
+      this.focusedProfileId = null;
+    }
+
+    for (const [key, panel] of this.panels) {
+      const { gameId, profileId } = panel.state;
+      const game = games.get(gameId);
+      const profile = profiles.get(profileId);
+      if (!game?.profileIds.includes(profileId) || !profile) {
+        this.removePanel(key, panel);
+      } else if (game.url !== panel.sourceUrl || profile.partition !== panel.partition) {
+        this.removePanel(key, panel);
+        this.createPanel(game, profile, panel.state);
+      }
+    }
+
+    for (const gameId of this.visitedGames) {
+      if (!this.ensureGame(gameId)) this.visitedGames.delete(gameId);
+    }
+
+    for (const panel of this.panels.values()) this.applyMute(panel);
+    this.layout();
+  }
+
+  switchGame(gameId: string): void {
+    if (!this.config.games.some((game) => game.id === gameId)) return;
+    const nextConfig = { ...this.config, activeGameId: gameId };
+    this.setConfig(this.persistConfig ? this.persistConfig(nextConfig) : nextConfig);
+  }
+
+  setFocusedProfile(profileId: string | null): void {
+    this.focusedProfileId = profileId;
+    this.layout();
+  }
+
+  setModalOpen(open: boolean): void {
+    this.modalOpen = open;
+    this.layout();
+  }
+
+  layout(): void {
+    const { width, height } = this.window.getContentBounds();
+    this.onBeforeLayout?.({ width, height });
+    const game = this.config.games.find(({ id }) => id === this.config.activeGameId);
+    this.panelRects = game ? computePanelRects({
+      width,
+      height,
+      topBarHeight: TOP_BAR_HEIGHT,
+      panelHeaderHeight: PANEL_HEADER_HEIGHT,
+      profileIds: game.profileIds,
+      layoutMode: game.layoutMode,
+      focusedProfileId: this.focusedProfileId,
+    }) : [];
+
+    const visibleRects = new Map(this.panelRects.map((rect) => [rect.profileId, rect]));
+    for (const panel of this.panels.values()) {
+      const rect = !this.modalOpen && panel.state.gameId === game?.id
+        ? visibleRects.get(panel.state.profileId)
+        : undefined;
+      panel.displayed = rect !== undefined;
+      if (rect) {
+        panel.bounds = {
+          x: rect.x,
+          y: rect.y + rect.headerHeight,
+          width: rect.width,
+          height: Math.max(0, rect.height - rect.headerHeight),
+        };
+      }
+    }
+    this.placePanels();
+    this.onStateChange();
+  }
+
+  reloadPanel(gameId: string, profileId: string): void {
+    this.requirePanel(gameId, profileId).view.webContents.reload();
+  }
+
+  reloadActiveGame(): void {
+    for (const panel of this.panels.values()) {
+      if (panel.state.gameId === this.config.activeGameId) panel.view.webContents.reload();
+    }
+  }
+
+  async hibernateInactiveGames(): Promise<number> {
+    const activeId = this.config.activeGameId;
+    let unloaded = 0;
+    const touchedSessions = new Set<Electron.Session>();
+
+    for (const [key, panel] of [...this.panels]) {
+      if (panel.state.gameId === activeId) continue;
+      touchedSessions.add(panel.view.webContents.session);
+      this.removePanel(key, panel);
+      unloaded += 1;
+    }
+
+    for (const gameId of [...this.visitedGames]) {
+      if (gameId !== activeId) this.visitedGames.delete(gameId);
+    }
+
+    for (const sess of touchedSessions) {
+      await sess.clearCache().catch(() => {});
+    }
+
+    this.onStateChange();
+    return unloaded;
+  }
+
+  async openProfileAccounts(profileId: string): Promise<void> {
+    const profile = this.requireProfile(profileId);
+    const { partition } = profile;
+    const existing = this.accountWindows.get(partition);
+    if (existing) {
+      if (existing.isMinimized()) existing.restore();
+      existing.focus();
+      return;
+    }
+
+    const profileSession = getProfileSession(profile);
+    const cleanUa = getCleanChromeUserAgent(profileSession.getUserAgent());
+    const accountsUrl =
+      'https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fmyaccount.google.com%2F';
+
+    const accounts = new BrowserWindow({
+      parent: this.window,
+      width: 560,
+      height: 720,
+      title: `Contas Google — ${profile.label}`,
+      autoHideMenuBar: true,
+      webPreferences: {
+        session: profileSession,
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+      },
+    });
+    this.accountWindows.set(partition, accounts);
+    accounts.webContents.setUserAgent(cleanUa);
+    restrictWebNavigation(accounts.webContents);
+    attachGoogle400Recovery(accounts.webContents);
+    accounts.webContents.setWindowOpenHandler(({ url }) => {
+      if (/^https?:\/\//i.test(url)) {
+        void accounts.loadURL(url).catch(() => {});
+      }
+      return { action: 'deny' };
+    });
+    accounts.on('page-title-updated', (event) => event.preventDefault());
+    accounts.once('closed', () => {
+      this.accountWindows.delete(partition);
+      const panel = this.panels.get(this.key(this.config.activeGameId, profileId));
+      if (panel?.partition === partition) panel.view.webContents.reload();
+    });
+
+    try {
+      await accounts.loadURL(accountsUrl);
+    } catch (error) {
+      if (accounts.isDestroyed()) return;
+      accounts.destroy();
+      throw error;
+    }
+  }
+
+  async clearProfileSession(profileId: string): Promise<void> {
+    const profile = this.requireProfile(profileId);
+    const profileSession = getProfileSession(profile);
+    await profileSession.clearStorageData();
+    await profileSession.clearCache();
+
+    for (const panel of this.panels.values()) {
+      if (panel.state.profileId === profileId && panel.partition === profile.partition) {
+        panel.view.webContents.reload();
+      }
+    }
+  }
+
+  setPanelZoom(gameId: string, profileId: string, zoomFactor: number): void {
+    this.applyZoom(this.requirePanel(gameId, profileId), zoomFactor);
+    this.onStateChange();
+  }
+
+  setGameZoom(gameId: string, zoomFactor: number): void {
+    this.gameZoom.set(gameId, zoomFactor);
+    for (const panel of this.panels.values()) {
+      if (panel.state.gameId === gameId) this.applyZoom(panel, zoomFactor);
+    }
+    this.onStateChange();
+  }
+
+  togglePanelMute(gameId: string, profileId: string): void {
+    const panel = this.requirePanel(gameId, profileId);
+    panel.state.isMuted = !panel.state.isMuted;
+    this.applyMute(panel);
+    this.onStateChange();
+  }
+
+  toggleGlobalMute(persist: (config: AppConfig) => AppConfig): void {
+    this.setConfig(persist({ ...this.config, globalMuted: !this.config.globalMuted }));
+  }
+
+  openPanelDevTools(gameId: string, profileId: string): void {
+    this.requirePanel(gameId, profileId).view.webContents.openDevTools({ mode: 'detach' });
+  }
+
+  focusPanelPopup(gameId: string, profileId: string): void {
+    this.popups.focusPopup(this.key(gameId, profileId));
+  }
+
+  recoverPanel(gameId: string, profileId: string): void {
+    const panel = this.requirePanel(gameId, profileId);
+    const game = this.config.games.find(({ id }) => id === gameId);
+    const profile = this.config.profiles.find(({ id }) => id === profileId);
+    if (!game || !profile) throw new Error('Painel inválido');
+    this.removePanel(this.key(gameId, profileId), panel);
+    this.createPanel(game, profile, panel.state);
+    this.layout();
+  }
+
+  dispose(): void {
+    this.window.off('minimize', this.placePanels);
+    this.window.off('restore', this.placePanels);
+    this.window.off('hide', this.placePanels);
+    this.window.off('show', this.placePanels);
+    for (const [key, panel] of this.panels) this.removePanel(key, panel);
+    for (const accounts of this.accountWindows.values()) accounts.destroy();
+  }
+
+  private requireProfile(profileId: string): ProfileConfig {
+    const profile = this.config.profiles.find(({ id }) => id === profileId);
+    if (!profile) throw new Error('Perfil inválido');
+    return profile;
+  }
+
+  private key(gameId: string, profileId: string): string {
+    return `${gameId}:${profileId}`;
+  }
+
+  private requirePanel(gameId: string, profileId: string): Panel {
+    const panel = this.panels.get(this.key(gameId, profileId));
+    if (!panel) throw new Error('Painel indisponível');
+    return panel;
+  }
+
+  private applyMute(panel: Panel): void {
+    panel.view.webContents.setAudioMuted(panel.state.isMuted || this.config.globalMuted);
+  }
+
+  private applyZoom(panel: Panel, zoomFactor: number): void {
+    panel.view.webContents.setZoomFactor(zoomFactor);
+    panel.state.zoomFactor = zoomFactor;
+  }
+
+  private readonly placePanels = (): void => {
+    for (const panel of this.panels.values()) this.placePanel(panel);
+  };
+
+  private placePanel(panel: Panel, releaseParking = false): void {
+    const { view, bounds, displayed, parking } = panel;
+    if ((panel.controlled || (parking && !releaseParking)) && (!displayed || this.window.isMinimized() || !this.window.isVisible())) {
+      const width = bounds.width || 960;
+      const height = bounds.height || 540;
+      if (!parking) {
+        // Keep the renderer and keyboard target alive between commands until the panel is shown again.
+        panel.parking = createParkingWindow(width, height);
+        this.window.contentView.removeChildView(view);
+        panel.parking.contentView.addChildView(view);
+      } else if (parking.getContentBounds().width !== width || parking.getContentBounds().height !== height) {
+        parking.setContentSize(width, height);
+      }
+      view.setBounds({ x: 0, y: 0, width, height });
+      view.setVisible(true);
+      return;
+    }
+
+    view.setBounds(bounds);
+    view.setVisible(displayed);
+    const activeOnScreen = displayed && !this.window.isMinimized() && this.window.isVisible();
+    view.webContents.setFrameRate(activeOnScreen ? 60 : 2);
+    if (parking) {
+      parking.contentView.removeChildView(view);
+      const children = this.window.contentView.children;
+      const ordered = [...this.panels.values()];
+      const next = ordered.slice(ordered.indexOf(panel) + 1).find((entry) => children.includes(entry.view));
+      this.window.contentView.addChildView(view, next ? children.indexOf(next.view) : children.length);
+      panel.parking = undefined;
+      parking.destroy();
+    }
+  }
+
+  private createPanel(game: GameConfig, profile: ProfileConfig, previous?: PanelRuntimeState): void {
+    const key = this.key(game.id, profile.id);
+    const view = new WebContentsView({
+      webPreferences: {
+        session: getProfileSession(profile),
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+        backgroundThrottling: false,
+      },
+    });
+    const { webContents } = view;
+    webContents.setUserAgent(getCleanChromeUserAgent(webContents.getUserAgent()));
+    webContents.setFrameRate(2);
+    const state: PanelRuntimeState = {
+      gameId: game.id,
+      profileId: profile.id,
+      title: game.name,
+      url: game.url,
+      isLoading: true,
+      isCrashed: false,
+      errorText: null,
+      isMuted: previous?.isMuted ?? false,
+      zoomFactor: previous?.zoomFactor ?? this.gameZoom.get(game.id) ?? 1,
+      hasPopup: false,
+    };
+    const panel: Panel = {
+      view,
+      state,
+      sourceUrl: game.url,
+      partition: profile.partition,
+      bounds: { x: 0, y: 0, width: 960, height: 540 },
+      displayed: false,
+      controlled: false,
+    };
+    const update = (changes: Partial<PanelRuntimeState>): void => {
+      if (this.panels.get(key) !== panel) return;
+      Object.assign(state, changes);
+      this.onStateChange();
+    };
+
+    view.setVisible(false);
+    view.setBounds(panel.bounds);
+    this.window.contentView.addChildView(view);
+    this.panels.set(key, panel);
+    this.applyMute(panel);
+    restrictWebNavigation(webContents);
+    this.popups.watch(key, webContents, profile.partition, (hasPopup) => update({ hasPopup }));
+
+    webContents.on('did-start-loading', () => update({ isLoading: true, errorText: null }));
+    webContents.on('did-stop-loading', () => update({ isLoading: false }));
+    webContents.on('did-fail-load', (_event, code, description, _url, isMainFrame) => {
+      if (isMainFrame && code !== -3) update({ isLoading: false, errorText: description });
+    });
+    webContents.on('page-title-updated', (_event, title) => update({ title }));
+    webContents.on('did-navigate', (_event, url) => {
+      update({ url, isCrashed: false });
+      if (state.zoomFactor !== webContents.getZoomFactor()) this.applyZoom(panel, state.zoomFactor);
+    });
+    webContents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
+      if (isMainFrame) update({ url });
+    });
+    webContents.on('render-process-gone', (_event, details) => {
+      update({ isCrashed: true, isLoading: false, errorText: details.reason });
+    });
+    webContents.on('before-input-event', (event, input) => {
+      if (input.type !== 'keyDown' || this.modalOpen || this.controlInput.has(webContents)) return;
+
+      if (
+        input.key === 'Escape' &&
+        !input.control &&
+        !input.meta &&
+        !input.alt &&
+        !input.shift &&
+        this.focusedProfileId !== null
+      ) {
+        event.preventDefault();
+        this.setFocusedProfile(null);
+        return;
+      }
+
+      if ((input.control || input.meta) && !input.alt && !input.shift && /^[1-9]$/.test(input.key)) {
+        const targetGame = this.config.games[Number(input.key) - 1];
+        if (targetGame) {
+          event.preventDefault();
+          if (targetGame.id !== this.config.activeGameId) {
+            this.switchGame(targetGame.id);
+          }
+        }
+      }
+    });
+
+    void webContents.loadURL(game.url).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ERR_ABORTED' && !state.isCrashed && state.errorText === null) {
+        update({ isLoading: false, errorText: error.message });
+      }
+    });
+  }
+
+  private removePanel(key: string, panel: Panel): void {
+    this.panels.delete(key);
+    this.popups.closePopup(key);
+    if (panel.parking) {
+      panel.parking.contentView.removeChildView(panel.view);
+      panel.parking.destroy();
+    } else if (!this.window.isDestroyed()) {
+      this.window.contentView.removeChildView(panel.view);
+    }
+    if (!panel.view.webContents.isDestroyed()) panel.view.webContents.close();
+  }
+}

@@ -1,0 +1,233 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { createDefaultConfig } from '../config/defaults';
+import {
+  loadConfig,
+  saveConfig,
+  validateAndNormalizeConfig,
+} from '../config/store';
+import type { AppConfig } from '../shared/types';
+
+describe('config store', () => {
+  it('allows up to 4 profiles on farmricochet and starts light with 1 default profile', () => {
+    const base = createDefaultConfig();
+    const defaultFarm = base.games.find((g) => g.id === 'farmricochet');
+    assert.ok(defaultFarm, 'farmricochet should be present in defaults');
+    assert.equal(defaultFarm.maxProfiles, undefined);
+    assert.equal(defaultFarm.layoutMode, 'single-full');
+    assert.deepEqual(defaultFarm.profileIds, ['profile-1']);
+
+    const raw = {
+      ...base,
+      games: base.games.map((game) =>
+        game.id === 'farmricochet'
+          ? {
+              ...game,
+              profileIds: ['profile-1', 'profile-2', 'profile-3', 'profile-4'],
+              layoutMode: 'grid-2x2' as const,
+            }
+          : game,
+      ),
+    };
+
+    const normalized = validateAndNormalizeConfig(raw);
+    const farm = normalized.games.find((g) => g.id === 'farmricochet');
+
+    assert.ok(farm, 'farmricochet should be present');
+    assert.equal(farm.maxProfiles, undefined);
+    assert.equal(farm.layoutMode, 'grid-2x2');
+    assert.deepEqual(farm.profileIds, ['profile-1', 'profile-2', 'profile-3', 'profile-4']);
+  });
+
+  it('rejects unsafe URLs for custom games and replaces unsafe URLs on built-in games with safe defaults', () => {
+    const base = createDefaultConfig();
+    const raw = {
+      ...base,
+      games: [
+        {
+          id: 'pokeidle',
+          name: 'PokeIdle',
+          url: 'javascript:alert(1)',
+          profileIds: ['profile-1'],
+          layoutMode: 'single-full',
+        },
+        {
+          id: 'uoidle',
+          name: 'UOIdle',
+          url: 'file:///etc/passwd',
+          profileIds: ['profile-1'],
+          layoutMode: 'single-full',
+        },
+        {
+          id: 'bad-custom-js',
+          name: 'Bad JS',
+          url: 'javascript:alert(1)',
+          profileIds: ['profile-1'],
+          layoutMode: 'single-full',
+        },
+        {
+          id: 'bad-custom-file',
+          name: 'Bad File',
+          url: 'file:///etc/passwd',
+          profileIds: ['profile-1'],
+          layoutMode: 'single-full',
+        },
+      ],
+    };
+
+    const normalized = validateAndNormalizeConfig(raw);
+
+    const pokeidle = normalized.games.find((g) => g.id === 'pokeidle');
+    const uoidle = normalized.games.find((g) => g.id === 'uoidle');
+    assert.equal(pokeidle?.url, 'https://pokeidle.io/?ref=NYXRQ2F');
+    assert.equal(uoidle?.url, 'https://uoidle.com/?r=maerm');
+    assert.equal(
+      normalized.games.some((g) => g.id === 'bad-custom-js'),
+      false,
+    );
+    assert.equal(
+      normalized.games.some((g) => g.id === 'bad-custom-file'),
+      false,
+    );
+  });
+
+  it('atomically saves and loads custom games and custom profiles in a temp directory', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'idle-viewer-test-'));
+    try {
+      const configPath = path.join(tempDir, 'nested', 'config.json');
+      const customConfig: AppConfig = {
+        version: 1,
+        activeGameId: 'custom-idle',
+        globalMuted: true,
+        profiles: [
+          {
+            id: 'profile-1',
+            label: 'Main Account',
+            partition: 'persist:profile-1',
+            chromeProfileHint: 'Default',
+          },
+          {
+            id: 'custom-alt',
+            label: 'Alt Custom Profile',
+            partition: 'persist:custom-alt',
+          },
+        ],
+        games: [
+          {
+            id: 'custom-idle',
+            name: 'Custom Idle Game',
+            url: 'https://example.com/idle',
+            profileIds: ['profile-1', 'custom-alt'],
+            maxProfiles: 2,
+            layoutMode: 'grid-2x2',
+            accentColor: '#3b82f6',
+          },
+        ],
+      };
+
+      const saved = saveConfig(configPath, customConfig);
+      assert.deepEqual(saved, customConfig);
+
+      // No leftover temporary files should remain after atomic rename.
+      const filesInDir = fs.readdirSync(path.dirname(configPath));
+      assert.deepEqual(filesInDir, ['config.json']);
+
+      const loaded = loadConfig(configPath);
+      assert.deepEqual(loaded, customConfig);
+    } finally {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('prevents duplicate normalized partitions across profiles', () => {
+    const base = createDefaultConfig();
+    const raw = {
+      ...base,
+      profiles: [
+        {
+          id: 'profile-1',
+          label: 'Profile 1',
+          partition: 'persist:shared',
+        },
+        {
+          id: 'profile-2',
+          label: 'Profile 2',
+          partition: '  persist:shared  ',
+        },
+        {
+          id: 'profile-3',
+          label: 'Profile 3',
+          partition: 'persist:profile-2',
+        },
+        {
+          id: 'profile-4',
+          label: 'Profile 4',
+          partition: 'persist:shared',
+        },
+      ],
+    };
+
+    const normalized = validateAndNormalizeConfig(raw);
+    const partitions = normalized.profiles.map((p) => p.partition);
+
+    assert.equal(partitions.length, 4);
+    assert.equal(new Set(partitions).size, 4);
+    assert.equal(partitions[0], 'persist:shared');
+  });
+
+  it('caps every game to at most 4 profiles while respecting explicit maxProfiles on custom games', () => {
+    const base = createDefaultConfig();
+    const fiveProfiles = [
+      ...base.profiles,
+      {
+        id: 'profile-5',
+        label: 'Profile 5',
+        partition: 'persist:profile-5',
+      },
+    ];
+    const raw = {
+      ...base,
+      profiles: fiveProfiles,
+      games: [
+        ...base.games.map((game) =>
+          game.id === 'pokeidle' || game.id === 'farmricochet'
+            ? {
+                ...game,
+                profileIds: ['profile-1', 'profile-2', 'profile-3', 'profile-4', 'profile-5'],
+                maxProfiles: 6,
+              }
+            : game,
+        ),
+        {
+          id: 'custom-limited',
+          name: 'Custom Limited',
+          url: 'https://example.com/limited',
+          profileIds: ['profile-1', 'profile-2', 'profile-3', 'profile-4'],
+          maxProfiles: 2,
+          layoutMode: 'grid-2x2' as const,
+        },
+      ],
+    };
+
+    const normalized = validateAndNormalizeConfig(raw);
+    const pokeidle = normalized.games.find((g) => g.id === 'pokeidle');
+    const farm = normalized.games.find((g) => g.id === 'farmricochet');
+    const customLimited = normalized.games.find((g) => g.id === 'custom-limited');
+
+    assert.ok(pokeidle);
+    assert.equal(pokeidle.profileIds.length, 4);
+    assert.deepEqual(pokeidle.profileIds, ['profile-1', 'profile-2', 'profile-3', 'profile-4']);
+    assert.equal(pokeidle.maxProfiles, 4);
+
+    assert.ok(farm);
+    assert.equal(farm.maxProfiles, 4);
+    assert.deepEqual(farm.profileIds, ['profile-1', 'profile-2', 'profile-3', 'profile-4']);
+
+    assert.ok(customLimited);
+    assert.equal(customLimited.maxProfiles, 2);
+    assert.deepEqual(customLimited.profileIds, ['profile-1', 'profile-2']);
+  });
+});
