@@ -27,6 +27,8 @@ Baixe o executável pronto na aba **[Releases](https://github.com/muinoscaio/idl
 - **Linux (x86_64):**
   - `Idle-Multi-Viewer-x.x.x-Linux-x86_64.AppImage` (`chmod +x` e executar).
 
+> **Segurança e transparência:** todos os executáveis da aba *Releases* são compilados automaticamente pelo [GitHub Actions](.github/workflows/release.yml) direto a partir deste código-fonte aberto. Se preferir, você pode inspecionar todo o código e rodar localmente com `npm start` abaixo.
+
 ---
 
 ## Rodar a partir do código-fonte (Windows / Linux / macOS)
