@@ -7,6 +7,7 @@ import {
   LIVES_PARTITION,
   MAX_OPEN_LIVE_STREAMS,
   parseLiveChannelInput,
+  selectTargetLiveChannels,
   type LiveAuthStatus,
   type LiveChannel,
   type LiveLayoutMode,
@@ -329,10 +330,10 @@ export class LiveManager {
       !filterGameId && liveCandidates.length === 0
         ? channels.filter((c) => c.pinned)
         : [];
-    const targetList = (liveCandidates.length > 0 ? liveCandidates : fallbackPinned).slice(
-      0,
-      maxOpen,
-    );
+    const { selected: balancedLive, skippedUnauthenticatedPlatforms } =
+      selectTargetLiveChannels(liveCandidates, auth, maxOpen);
+    const targetList =
+      liveCandidates.length > 0 ? balancedLive : fallbackPinned.slice(0, maxOpen);
 
     if (targetList.length === 0) {
       const gameLabel = filterGameId
@@ -397,12 +398,18 @@ export class LiveManager {
     this.layout();
 
     if (liveCandidates.length > 0) {
+      const skippedHint =
+        skippedUnauthenticatedPlatforms.length > 0
+          ? ` (Entre na ${skippedUnauthenticatedPlatforms
+              .map((p) => (p === 'twitch' ? 'Twitch' : 'Kick'))
+              .join(' / ')} se quiser abrir lives de lá também.)`
+          : '';
       if (openedCount > 0) {
         return {
           openedCount,
           liveFoundCount: liveCandidates.length,
           authPrompted,
-          message: `${openedCount} live(s) ao vivo aberta(s) com áudio mutado no app.`,
+          message: `${openedCount} live(s) ao vivo aberta(s) com áudio mutado no app.${skippedHint}`,
         };
       }
       if (alreadyOpenCount > 0) {
@@ -410,7 +417,7 @@ export class LiveManager {
           openedCount: 0,
           liveFoundCount: liveCandidates.length,
           authPrompted,
-          message: `As ${alreadyOpenCount} live(s) ao vivo encontradas já estão abertas.`,
+          message: `As ${alreadyOpenCount} live(s) ao vivo encontradas já estão abertas.${skippedHint}`,
         };
       }
       return {

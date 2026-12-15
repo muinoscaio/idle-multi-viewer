@@ -234,6 +234,80 @@ export function parseLiveChannelInput(
 }
 
 /**
+ * Selects up to `maxOpen` live channels balancing across platforms (Twitch & Kick)
+ * and games so high-viewer channels on one platform never starve the other.
+ * When at least one live platform is already authenticated, prioritizes
+ * authenticated platforms first.
+ */
+export function selectTargetLiveChannels(
+  liveCandidates: readonly LiveChannel[],
+  auth: Record<LivePlatform, LiveAuthStatus>,
+  maxOpen: number,
+): { selected: LiveChannel[]; skippedUnauthenticatedPlatforms: LivePlatform[] } {
+  const limit = Math.max(1, maxOpen);
+  if (liveCandidates.length === 0) {
+    return { selected: [], skippedUnauthenticatedPlatforms: [] };
+  }
+
+  const byPlatform: Record<LivePlatform, LiveChannel[]> = {
+    twitch: liveCandidates.filter((c) => c.platform === 'twitch'),
+    kick: liveCandidates.filter((c) => c.platform === 'kick'),
+  };
+
+  const platformsWithLives = (['twitch', 'kick'] as const).filter(
+    (p) => byPlatform[p].length > 0,
+  );
+  const authedPlatforms = platformsWithLives.filter((p) => auth[p] === 'authenticated');
+  const unauthedPlatforms = platformsWithLives.filter((p) => auth[p] !== 'authenticated');
+
+  // If the user already authenticated at least one platform that has live streams,
+  // fill exclusively from authenticated platforms first (avoiding unwanted login popups
+  // for a platform the user hasn't connected).
+  const activePlatforms = authedPlatforms.length > 0 ? authedPlatforms : platformsWithLives;
+  const skippedUnauthenticatedPlatforms =
+    authedPlatforms.length > 0 ? unauthedPlatforms : [];
+
+  const selected: LiveChannel[] = [];
+  const seen = new Set<string>();
+
+  const tryPush = (ch: LiveChannel): boolean => {
+    if (selected.length >= limit || seen.has(ch.id)) return false;
+    seen.add(ch.id);
+    selected.push(ch);
+    return true;
+  };
+
+  // Pass 1: pick the top live stream for each (platform, primary game) so every game
+  // and every active platform gets represented before filling extra slots.
+  const coveredPlatformGame = new Set<string>();
+  const orderedPlatformQueues = activePlatforms.map((p) => byPlatform[p]);
+  let maxLen = Math.max(...orderedPlatformQueues.map((q) => q.length), 0);
+
+  for (let i = 0; i < maxLen && selected.length < limit; i += 1) {
+    for (const queue of orderedPlatformQueues) {
+      const ch = queue[i];
+      if (!ch) continue;
+      const primaryGame = ch.gameIds[0] ?? 'other';
+      const key = `${ch.platform}:${primaryGame}`;
+      if (!coveredPlatformGame.has(key)) {
+        coveredPlatformGame.add(key);
+        tryPush(ch);
+      }
+    }
+  }
+
+  // Pass 2: round-robin remaining channels across active platforms by viewer order.
+  for (let i = 0; i < maxLen && selected.length < limit; i += 1) {
+    for (const queue of orderedPlatformQueues) {
+      const ch = queue[i];
+      if (ch) tryPush(ch);
+    }
+  }
+
+  return { selected, skippedUnauthenticatedPlatforms };
+}
+
+/**
  * Validates that an external URL opened from the Lives UI points exclusively
  * to an HTTP(S) Twitch or Kick host.
  */

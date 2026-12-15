@@ -6,7 +6,7 @@ Hub desktop multi-perfil em **Electron + TypeScript** para rodar, organizar e al
 
 ## Principais recursos
 
-- **🔴 Central de Lives (Twitch & Kick) (`v1.1.3`):**
+- **🔴 Central de Lives (Twitch & Kick) (`v1.1.4`):**
   - Aba dedicada **`🔴 Lives`** (`Ctrl+0`) no início da barra superior com **seletor de sessão (`P1`–`P4` ou `Isolada`)** — reaproveita por padrão a sessão do seu `Perfil 1` (compartilhando contas já conectadas sem interferir nos saves dos jogos) ou roda numa sessão isolada (`persist:lives`).
   - **Botão 1 clique (`⚡ Carregar Lives Online` e `⚡ Lives` direto na barra dos jogos):** valida seu login (com orientação automática caso o Google bloqueie novos logins embutidos, além de botão **`↗`** para abrir qualquer live no navegador padrão se preferir), detecta parceiros ao vivo nos jogos suportados (**PokeIdle**, **Farm Ricochet** e **UOIdle**) e abre as lives direto no hub.
   - **Clique em live dentro do jogo:** ao clicar em qualquer link de canal da Twitch ou Kick dentro do jogo, a live abre direto na aba **`🔴 Lives`** (silenciada no app, mantendo sua sessão da Twitch/Kick) sem interromper o jogo nem afetar links de OAuth/vínculo de conta.

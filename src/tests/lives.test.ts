@@ -9,6 +9,8 @@ import {
   LIVES_PARTITION,
   parseInterceptableLiveChannelUrl,
   parseLiveChannelInput,
+  selectTargetLiveChannels,
+  type LiveChannel,
 } from '../shared/lives';
 
 describe('parseLiveChannelInput', () => {
@@ -219,5 +221,63 @@ describe('config store lives support', () => {
     assert.equal(isAllowedLiveExternalUrl('https://evil.example.com/twitch.tv'), false);
     assert.equal(isAllowedLiveExternalUrl('file:///etc/passwd'), false);
     assert.equal(isAllowedLiveExternalUrl('javascript:alert(1)'), false);
+  });
+
+  it('prioritizes authenticated platforms and balances Twitch + Kick without viewer starvation', () => {
+    const mk = (
+      platform: 'twitch' | 'kick',
+      slug: string,
+      gameId: string,
+      viewers: number,
+    ): LiveChannel => ({
+      id: `${platform}:${slug}`,
+      platform,
+      slug,
+      name: slug,
+      url: platform === 'twitch' ? `https://www.twitch.tv/${slug}` : `https://kick.com/${slug}`,
+      gameIds: [gameId],
+      live: true,
+      viewers,
+      pinned: false,
+      source: 'auto',
+      updatedAt: 1,
+    });
+
+    const candidates: LiveChannel[] = [
+      mk('kick', 'axt', 'pokeidle', 8000),
+      mk('kick', 'biscoitao', 'pokeidle', 7500),
+      mk('kick', 'yoda', 'pokeidle', 7000),
+      mk('kick', 'yetz', 'pokeidle', 5000),
+      mk('twitch', 'kennzy', 'pokeidle', 1600),
+      mk('twitch', 'rodil', 'pokeidle', 1200),
+      mk('kick', 'muke', 'farmricochet', 50),
+      mk('twitch', 'mabiquacks', 'farmricochet', 7),
+    ];
+
+    // Case 1: Only Twitch authenticated -> opens Twitch lives across both games, never forces Kick login
+    const twitchOnly = selectTargetLiveChannels(
+      candidates,
+      { twitch: 'authenticated', kick: 'anonymous' },
+      4,
+    );
+    assert.deepEqual(
+      twitchOnly.selected.map((c) => c.id),
+      ['twitch:kennzy', 'twitch:mabiquacks', 'twitch:rodil'],
+    );
+    assert.deepEqual(twitchOnly.skippedUnauthenticatedPlatforms, ['kick']);
+
+    // Case 2: Both platforms authenticated -> balances Twitch + Kick across games instead of 4 Kick
+    const bothAuthed = selectTargetLiveChannels(
+      candidates,
+      { twitch: 'authenticated', kick: 'authenticated' },
+      4,
+    );
+    const platforms = bothAuthed.selected.map((c) => c.platform);
+    assert.equal(bothAuthed.selected.length, 4);
+    assert.equal(platforms.filter((p) => p === 'twitch').length, 2);
+    assert.equal(platforms.filter((p) => p === 'kick').length, 2);
+    assert.ok(bothAuthed.selected.some((c) => c.id === 'twitch:kennzy'));
+    assert.ok(bothAuthed.selected.some((c) => c.id === 'twitch:mabiquacks'));
+    assert.deepEqual(bothAuthed.skippedUnauthenticatedPlatforms, []);
   });
 });
