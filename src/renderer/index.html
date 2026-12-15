@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,7 +8,42 @@
   </head>
   <body>
     <header id="top-bar">
-      <nav id="game-tabs" aria-label="Jogos"></nav>
+      <div class="nav-strip">
+        <button
+          id="btn-lives-tab"
+          type="button"
+          class="game-tab game-tab--lives"
+          title="Central de Lives — Twitch e Kick (Ctrl+0)"
+        >
+          <span class="game-tab-dot" aria-hidden="true"></span>
+          <span class="game-tab-name">Lives</span>
+          <span id="lives-tab-badge" class="game-tab-badge hidden">0</span>
+        </button>
+
+        <span class="bar-divider" aria-hidden="true"></span>
+
+        <div id="tabs-scroll-wrap" class="tabs-scroll-wrap">
+          <button
+            id="btn-tabs-left"
+            type="button"
+            class="tabs-scroll-btn hidden"
+            aria-label="Rolar abas para a esquerda"
+            title="Abas à esquerda"
+          >
+            ‹
+          </button>
+          <nav id="game-tabs" aria-label="Jogos"></nav>
+          <button
+            id="btn-tabs-right"
+            type="button"
+            class="tabs-scroll-btn hidden"
+            aria-label="Rolar abas para a direita"
+            title="Abas à direita"
+          >
+            ›
+          </button>
+        </div>
+      </div>
 
       <div id="global-controls">
         <div
@@ -38,10 +73,12 @@
           <span class="btn-label">Sair Foco</span>
         </button>
 
+        <span id="divider-games-actions" class="bar-divider" aria-hidden="true"></span>
+
         <button
           id="btn-layout"
           type="button"
-          class="ctrl-btn"
+          class="ctrl-btn ctrl-btn--ghost"
           title="Alternar disposição das telas"
         >
           <span class="btn-icon" aria-hidden="true">⊞</span>
@@ -51,21 +88,11 @@
         <button
           id="btn-reload-all"
           type="button"
-          class="ctrl-btn"
+          class="ctrl-btn ctrl-btn--ghost ctrl-btn--icon-only"
           title="Recarregar todas as telas do jogo ativo"
+          aria-label="Recarregar todas as telas do jogo ativo"
         >
           <span class="btn-icon" aria-hidden="true">↻</span>
-          <span class="btn-label">Recarregar</span>
-        </button>
-
-        <button
-          id="btn-hibernate-inactive"
-          type="button"
-          class="ctrl-btn"
-          title="Descarregar abas de outros jogos para economizar RAM (mantém logins e saves)"
-        >
-          <span class="btn-icon" aria-hidden="true">⏾</span>
-          <span class="btn-label">Economizar RAM</span>
         </button>
 
         <div class="zoom-group" role="group" aria-label="Zoom global do jogo">
@@ -100,21 +127,89 @@
         <button
           id="btn-global-mute"
           type="button"
-          class="ctrl-btn"
+          class="ctrl-btn ctrl-btn--ghost ctrl-btn--icon-only"
           title="Silenciar ou ativar áudio de todas as telas"
+          aria-label="Silenciar ou ativar áudio de todas as telas"
         >
           <span id="global-mute-icon" class="btn-icon" aria-hidden="true">🔊</span>
-          <span id="global-mute-label" class="btn-label">Som</span>
+          <span id="global-mute-label" class="sr-only">Som</span>
+        </button>
+
+        <div id="lives-top-controls" class="lives-top-controls hidden">
+          <button
+            id="btn-lives-auth-twitch"
+            type="button"
+            class="ctrl-btn live-auth-btn live-auth-btn--twitch"
+            title="Status do login da Twitch na sessão de Lives (clique para entrar)"
+          >
+            <span class="live-auth-dot" aria-hidden="true"></span>
+            <span id="lives-auth-twitch-label">Twitch</span>
+          </button>
+
+          <button
+            id="btn-lives-auth-kick"
+            type="button"
+            class="ctrl-btn live-auth-btn live-auth-btn--kick"
+            title="Status do login da Kick na sessão de Lives (clique para entrar)"
+          >
+            <span class="live-auth-dot" aria-hidden="true"></span>
+            <span id="lives-auth-kick-label">Kick</span>
+          </button>
+
+          <select
+            id="lives-session-select"
+            class="lives-select lives-session-select"
+            aria-label="Sessão usada pelas Lives"
+            title="Sessão usada pelas Lives (reaproveite P1–P4 para compartilhar contas já logadas ou escolha Isolada)"
+          ></select>
+
+          <select
+            id="lives-max-select"
+            class="lives-select lives-max-select"
+            aria-label="Quantidade máxima de lives abertas automaticamente"
+            title="Quantas lives abrir ao clicar em Carregar Lives Online (máximo seguro: 6 simultâneas)"
+          >
+            <option value="2">Máx: 2</option>
+            <option value="4">Máx: 4</option>
+            <option value="6">Máx: 6</option>
+          </select>
+        </div>
+
+        <span class="bar-divider" aria-hidden="true"></span>
+
+        <button
+          id="btn-hibernate-inactive"
+          type="button"
+          class="ctrl-btn ctrl-btn--ghost ctrl-btn--ram"
+          title="Economizar RAM: descarregar abas de outros jogos mantendo logins e saves"
+          aria-label="Economizar RAM"
+        >
+          <svg class="btn-svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="10" height="8" rx="1.5" />
+            <path d="M5.5 2v2M8 2v2M10.5 2v2M5.5 12v2M8 12v2M10.5 12v2" />
+          </svg>
+          <span class="btn-label btn-label--ram">RAM</span>
+        </button>
+
+        <button
+          id="btn-theme-toggle"
+          type="button"
+          class="ctrl-btn ctrl-btn--ghost ctrl-btn--icon-only"
+          title="Alternar para modo claro"
+          aria-label="Alternar tema claro ou escuro"
+        >
+          <span id="theme-toggle-icon" class="btn-icon" aria-hidden="true">☀</span>
         </button>
 
         <button
           id="btn-settings"
           type="button"
-          class="ctrl-btn ctrl-btn--primary"
+          class="ctrl-btn ctrl-btn--ghost ctrl-btn--settings"
           title="Configurar jogos e perfis"
+          aria-label="Configurar jogos e perfis"
         >
           <span class="btn-icon" aria-hidden="true">⚙</span>
-          <span class="btn-label">Configurar</span>
+          <span class="btn-label btn-label--settings">Configurar</span>
         </button>
       </div>
     </header>
@@ -125,111 +220,56 @@
           id="btn-lives-load-online"
           type="button"
           class="ctrl-btn ctrl-btn--live-cta"
-          title="Validar login na Twitch/Kick e abrir automaticamente as lives parceiras ao vivo agora"
+          title="Validar login e abrir automaticamente as lives parceiras ao vivo distribuídas entre jogos e plataformas"
         >
           <span class="btn-icon" aria-hidden="true">⚡</span>
           <span id="lives-load-label" class="btn-label">Carregar Lives Online</span>
         </button>
 
         <button
-          id="btn-lives-auth-twitch"
-          type="button"
-          class="ctrl-btn live-auth-btn live-auth-btn--twitch"
-          title="Status do login da Twitch na sessão de Lives (clique para entrar)"
-        >
-          <span class="live-auth-dot" aria-hidden="true"></span>
-          <span id="lives-auth-twitch-label">Twitch</span>
-        </button>
-
-        <button
-          id="btn-lives-auth-kick"
-          type="button"
-          class="ctrl-btn live-auth-btn live-auth-btn--kick"
-          title="Status do login da Kick na sessão de Lives (clique para entrar)"
-        >
-          <span class="live-auth-dot" aria-hidden="true"></span>
-          <span id="lives-auth-kick-label">Kick</span>
-        </button>
-
-        <select
-          id="lives-session-select"
-          class="lives-select lives-session-select"
-          aria-label="Sessão usada pelas Lives"
-          title="Sessão usada pelas Lives (reaproveite P1–P4 para compartilhar contas Google/Twitch/Kick já logadas ou escolha Isolada)"
-        ></select>
-
-        <select
-          id="lives-max-select"
-          class="lives-select lives-max-select"
-          aria-label="Quantidade máxima de lives abertas automaticamente"
-          title="Quantas lives abrir ao clicar em Carregar Lives Online (máximo seguro: 6 simultâneas)"
-        >
-          <option value="2">Máx: 2</option>
-          <option value="4">Máx: 4</option>
-          <option value="6">Máx: 6</option>
-        </select>
-      </div>
-
-      <div class="lives-toolbar-right">
-        <form id="lives-add-form" class="lives-add-form" novalidate>
-          <select id="lives-add-platform" class="lives-select" aria-label="Plataforma do canal">
-            <option value="twitch">Twitch</option>
-            <option value="kick">Kick</option>
-          </select>
-          <input
-            id="lives-add-input"
-            type="text"
-            class="lives-input"
-            placeholder="Canal ou URL (ex: twitch.tv/canal)"
-            autocomplete="off"
-          />
-          <button type="submit" class="ctrl-btn ctrl-btn--primary" title="Abrir canal na aba Lives">
-            + Abrir
-          </button>
-        </form>
-
-        <button
           id="btn-lives-catalog"
           type="button"
           class="ctrl-btn"
-          title="Ver todos os canais parceiros detectados e favoritos"
+          title="Ver todos os canais parceiros detectados e adicionar canais manuais"
         >
           <span class="btn-icon" aria-hidden="true">📡</span>
           <span id="lives-catalog-label" class="btn-label">Canais</span>
         </button>
+      </div>
 
-        <div class="lives-mode-group" role="group" aria-label="Modo de exibição das lives">
-          <button
-            id="btn-lives-mode-hidden"
-            type="button"
-            class="lives-mode-btn"
-            title="Modo Oculto: as lives continuam rodando em segundo plano sem vídeo na tela"
-          >
-            🙈 Oculto
-          </button>
-          <button
-            id="btn-lives-mode-mini"
-            type="button"
-            class="lives-mode-btn"
-            title="Modo Mini Cantinho: quadros bem pequenos no cantinho inferior direito"
-          >
-            ◳ Mini
-          </button>
-          <button
-            id="btn-lives-mode-grid"
-            type="button"
-            class="lives-mode-btn"
-            title="Modo Grade: lives grandes lado a lado"
-          >
-            ⊞ Grade
-          </button>
-        </div>
+      <div class="lives-mode-group" role="group" aria-label="Modo de exibição das lives">
+        <button
+          id="btn-lives-mode-hidden"
+          type="button"
+          class="lives-mode-btn"
+          title="Modo Oculto: as lives continuam rodando em segundo plano sem vídeo na tela"
+        >
+          🙈 Oculto
+        </button>
+        <button
+          id="btn-lives-mode-mini"
+          type="button"
+          class="lives-mode-btn"
+          title="Modo Mini Cantinho: quadros bem pequenos no cantinho inferior direito"
+        >
+          ◳ Mini
+        </button>
+        <button
+          id="btn-lives-mode-grid"
+          type="button"
+          class="lives-mode-btn"
+          title="Modo Grade: lives grandes lado a lado"
+        >
+          ⊞ Grade
+        </button>
+      </div>
 
+      <div class="lives-toolbar-right">
         <button
           id="btn-lives-low-quality"
           type="button"
           class="ctrl-btn"
-          title="Forçar qualidade econômica (160p) na Twitch para gastar menos banda"
+          title="Qualidade econômica (160p) na Twitch para gastar menos banda"
         >
           <span class="btn-label" id="lives-low-quality-label">160p</span>
         </button>
@@ -237,21 +277,23 @@
         <button
           id="btn-lives-mute-all"
           type="button"
-          class="ctrl-btn"
+          class="ctrl-btn ctrl-btn--ghost"
           title="Silenciar todas as lives no navegador (mantém o player rodando sem mutar o site)"
         >
           <span class="btn-icon" aria-hidden="true">🔇</span>
-          <span class="btn-label">Mutar todas</span>
+          <span class="btn-label btn-label--lives-compact">Mutar todas</span>
         </button>
+
+        <span class="bar-divider" aria-hidden="true"></span>
 
         <button
           id="btn-lives-close-all"
           type="button"
-          class="ctrl-btn ctrl-btn--danger-soft"
+          class="ctrl-btn ctrl-btn--ghost ctrl-btn--danger-soft"
           title="Fechar todas as lives abertas e liberar RAM (mantém logins)"
         >
           <span class="btn-icon" aria-hidden="true">✕</span>
-          <span class="btn-label">Fechar todas</span>
+          <span class="btn-label btn-label--lives-compact">Fechar todas</span>
         </button>
       </div>
     </section>
@@ -272,30 +314,46 @@
 
     <section id="lives-empty-panel" class="lives-empty-panel hidden" aria-label="Descoberta de Lives">
       <div class="lives-empty-inner">
-        <div class="lives-hero">
-          <div class="lives-hero-badge">🔴 Central de Lives · Twitch &amp; Kick</div>
-          <h2>Assista lives parceiras sem atrapalhar seus idles</h2>
-          <p>
-            Cada live abre <strong>silenciada no navegador</strong> (com o player rodando
-            normalmente em segundo plano), em <strong>Modo Oculto</strong> ou <strong>Mini Cantinho</strong>. Clique em
-            <strong>⛶</strong> em qualquer quadro para assistir em tela cheia ou interagir no chat — ou em <strong>↗</strong> para abrir no navegador padrão.
-          </p>
-          <div class="lives-hero-actions">
-            <button id="btn-lives-hero-load" type="button" class="btn btn-live-cta">
-              ⚡ Carregar Lives Online
-            </button>
-            <button id="btn-lives-hero-refresh" type="button" class="btn btn-secondary">
-              ↻ Atualizar lista dos jogos
+        <div class="lives-catalog-top">
+          <div class="lives-catalog-heading">
+            <div class="lives-catalog-title-row">
+              <h2>Central de Lives</h2>
+              <span class="lives-hero-badge">Twitch &amp; Kick</span>
+            </div>
+            <p>
+              As lives abrem <strong>silenciadas no app</strong> (em <strong>Oculto</strong> ou <strong>Mini Cantinho</strong>). Clique em <strong>⛶</strong> para tela cheia ou <strong>↗</strong> para abrir no navegador.
+            </p>
+          </div>
+          <div class="lives-catalog-top-actions">
+            <span id="lives-last-updated" class="lives-last-updated"></span>
+            <button id="btn-lives-hero-refresh" type="button" class="btn btn-secondary btn-sm">
+              ↻ Atualizar lista
             </button>
           </div>
         </div>
+
+        <form id="lives-add-form" class="lives-add-form lives-add-form--catalog" novalidate>
+          <select id="lives-add-platform" class="lives-select" aria-label="Plataforma do canal">
+            <option value="twitch">Twitch</option>
+            <option value="kick">Kick</option>
+          </select>
+          <input
+            id="lives-add-input"
+            type="text"
+            class="lives-input"
+            placeholder="Abrir canal manual ou URL (ex: twitch.tv/canal ou kick.com/canal)"
+            autocomplete="off"
+          />
+          <button type="submit" class="btn btn-primary btn-sm" title="Abrir canal na aba Lives">
+            + Abrir canal
+          </button>
+        </form>
 
         <div class="lives-sources-row" id="lives-sources-list"></div>
 
         <div class="lives-channels-section">
           <div class="lives-channels-header">
-            <h3 id="lives-channels-title">Canais detectados e favoritos</h3>
-            <span id="lives-last-updated" class="lives-last-updated"></span>
+            <h3 id="lives-channels-title">Canais parceiros e favoritos</h3>
           </div>
           <div id="lives-channels-grid" class="lives-channels-grid"></div>
         </div>

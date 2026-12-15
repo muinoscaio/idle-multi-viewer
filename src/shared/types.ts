@@ -1,5 +1,7 @@
 import type { ActiveSection, LivesConfig, LivesSnapshot } from './lives';
 
+export type AppTheme = 'dark' | 'light';
+
 export type DefaultProfileId =
   | 'profile-1'
   | 'profile-2'
@@ -48,6 +50,7 @@ export interface AppConfig {
   profiles: ProfileConfig[];
   games: GameConfig[];
   globalMuted: boolean;
+  theme?: AppTheme;
   lives?: LivesConfig;
 }
 

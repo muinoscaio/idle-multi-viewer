@@ -31,10 +31,10 @@ const ZOOM_STEP = 0.1;
 
 const LAYOUT_LABELS: Record<LayoutMode, { short: string; full: string }> = {
   'grid-2x2': { short: '2×2', full: 'Grid 2×2' },
-  'three-wide': { short: '2 + 1 Largo', full: '2 em cima + 1 largo' },
-  'three-centered': { short: '3 Centro', full: '2 em cima + 1 centralizado' },
-  'single-full': { short: 'Tela Cheia', full: 'Tela Cheia' },
-  'single-quadrant': { short: 'Quadrante', full: 'Quadrante 1/4' },
+  'three-wide': { short: '2+1', full: '2 em cima + 1 largo' },
+  'three-centered': { short: '3C', full: '2 em cima + 1 centralizado' },
+  'single-full': { short: '1×1', full: 'Tela Cheia' },
+  'single-quadrant': { short: '¼', full: 'Quadrante 1/4' },
 };
 
 interface GameDraft {
@@ -183,11 +183,17 @@ class IdleViewerController {
   private toastTimer: number | null = null;
 
   private readonly topBarEl = getRequiredElement<HTMLElement>('top-bar');
+  private readonly btnLivesTab = getRequiredElement<HTMLButtonElement>('btn-lives-tab');
+  private readonly livesTabBadgeEl = getRequiredElement<HTMLElement>('lives-tab-badge');
+  private readonly tabsScrollWrapEl = getRequiredElement<HTMLElement>('tabs-scroll-wrap');
+  private readonly btnTabsLeft = getRequiredElement<HTMLButtonElement>('btn-tabs-left');
+  private readonly btnTabsRight = getRequiredElement<HTMLButtonElement>('btn-tabs-right');
   private readonly gameTabsEl = getRequiredElement<HTMLElement>('game-tabs');
   private readonly profileTogglesEl = getRequiredElement<HTMLElement>('profile-toggles');
   private readonly btnGameLoadLives = getRequiredElement<HTMLButtonElement>('btn-game-load-lives');
   private readonly gameLoadLivesLabelEl = getRequiredElement<HTMLElement>('game-load-lives-label');
   private readonly btnExitFocus = getRequiredElement<HTMLButtonElement>('btn-exit-focus');
+  private readonly dividerGamesActionsEl = getRequiredElement<HTMLElement>('divider-games-actions');
   private readonly btnLayout = getRequiredElement<HTMLButtonElement>('btn-layout');
   private readonly layoutLabelEl = getRequiredElement<HTMLElement>('layout-label');
   private readonly btnReloadAll = getRequiredElement<HTMLButtonElement>('btn-reload-all');
@@ -198,6 +204,9 @@ class IdleViewerController {
   private readonly btnGlobalMute = getRequiredElement<HTMLButtonElement>('btn-global-mute');
   private readonly globalMuteIconEl = getRequiredElement<HTMLElement>('global-mute-icon');
   private readonly globalMuteLabelEl = getRequiredElement<HTMLElement>('global-mute-label');
+  private readonly livesTopControlsEl = getRequiredElement<HTMLElement>('lives-top-controls');
+  private readonly btnThemeToggle = getRequiredElement<HTMLButtonElement>('btn-theme-toggle');
+  private readonly themeToggleIconEl = getRequiredElement<HTMLElement>('theme-toggle-icon');
   private readonly btnSettings = getRequiredElement<HTMLButtonElement>('btn-settings');
   private readonly panelLayerEl = getRequiredElement<HTMLElement>('panel-headers-layer');
   private readonly zoomGroupEl = this.btnZoomOut.parentElement as HTMLElement;
@@ -229,13 +238,13 @@ class IdleViewerController {
   private readonly livesRunningSubtitleEl = getRequiredElement<HTMLElement>('lives-running-subtitle');
   private readonly livesRunningCardsEl = getRequiredElement<HTMLElement>('lives-running-cards');
   private readonly livesEmptyPanelEl = getRequiredElement<HTMLElement>('lives-empty-panel');
-  private readonly btnLivesHeroLoad = getRequiredElement<HTMLButtonElement>('btn-lives-hero-load');
   private readonly btnLivesHeroRefresh = getRequiredElement<HTMLButtonElement>('btn-lives-hero-refresh');
   private readonly livesSourcesListEl = getRequiredElement<HTMLElement>('lives-sources-list');
   private readonly livesLastUpdatedEl = getRequiredElement<HTMLElement>('lives-last-updated');
   private readonly livesChannelsGridEl = getRequiredElement<HTMLElement>('lives-channels-grid');
   private isLoadingOnlineLives = false;
   private lastSeenLiveNotificationId = 0;
+  private lastRenderedGameId: string | null = null;
 
   private readonly modalEl = getRequiredElement<HTMLElement>('settings-modal');
   private readonly modalBackdropEl = getRequiredElement<HTMLElement>('modal-backdrop');
@@ -386,6 +395,40 @@ class IdleViewerController {
       this.runAction(this.api.toggleGlobalMute());
     });
 
+    this.btnThemeToggle.addEventListener('click', () => {
+      const currentTheme = this.state?.config.theme === 'light' ? 'light' : 'dark';
+      const nextTheme = currentTheme === 'light' ? 'dark' : 'light';
+      this.runAction(this.api.setTheme(nextTheme), 'Erro ao alternar tema.');
+    });
+
+    this.btnLivesTab.addEventListener('click', () => {
+      const firstOpen = this.state?.lives.lastDiscoveredAt === null;
+      this.runAction(
+        this.api.setActiveSection('lives').then(() => {
+          if (firstOpen) {
+            return this.api.livesDiscover(false);
+          }
+          return undefined;
+        }),
+      );
+    });
+
+    this.btnTabsLeft.addEventListener('click', () => {
+      this.gameTabsEl.scrollBy({ left: -220, behavior: 'smooth' });
+    });
+
+    this.btnTabsRight.addEventListener('click', () => {
+      this.gameTabsEl.scrollBy({ left: 220, behavior: 'smooth' });
+    });
+
+    this.gameTabsEl.addEventListener('scroll', () => {
+      this.updateTabsOverflowState();
+    });
+
+    window.addEventListener('resize', () => {
+      this.updateTabsOverflowState();
+    });
+
     this.btnSettings.addEventListener('click', () => {
       this.runAction(this.openModal());
     });
@@ -411,7 +454,6 @@ class IdleViewerController {
     };
 
     this.btnLivesLoadOnline.addEventListener('click', triggerLoadOnlineLives);
-    this.btnLivesHeroLoad.addEventListener('click', triggerLoadOnlineLives);
     this.btnGameLoadLives.addEventListener('click', () => {
       if (!this.state || this.isLoadingOnlineLives) return;
       const activeGame = findActiveGame(this.state);
@@ -672,6 +714,7 @@ class IdleViewerController {
     this.hideError(this.gameFormErrorEl);
     this.hideError(this.profilesFormErrorEl);
     await this.api.setModalOpen(false);
+    this.btnSettings.focus();
   }
 
   private initModalDrafts(state: ViewerStateSnapshot): void {
@@ -745,11 +788,8 @@ class IdleViewerController {
 
     const isLivesSection = nextState.activeSection === 'lives';
     const activeGame = findActiveGame(nextState);
-    if (isLivesSection) {
-      document.documentElement.style.setProperty('--accent', '#ef4444');
-    } else if (activeGame?.accentColor) {
-      document.documentElement.style.setProperty('--accent', activeGame.accentColor);
-    }
+    const activeTheme = nextState.config.theme === 'light' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = activeTheme;
 
     this.renderGameTabs(nextState, activeGame);
     this.renderGlobalControls(nextState, activeGame);
@@ -779,59 +819,45 @@ class IdleViewerController {
     }
   }
 
+  private updateTabsOverflowState(): void {
+    const el = this.gameTabsEl;
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    const hasOverflow = maxScroll > 2;
+    const canScrollLeft = hasOverflow && el.scrollLeft > 2;
+    const canScrollRight = hasOverflow && el.scrollLeft < maxScroll - 2;
+    this.btnTabsLeft.classList.toggle('hidden', !canScrollLeft);
+    this.btnTabsRight.classList.toggle('hidden', !canScrollRight);
+    this.tabsScrollWrapEl.classList.toggle('has-fade-left', canScrollLeft);
+    this.tabsScrollWrapEl.classList.toggle('has-fade-right', canScrollRight);
+  }
+
   private renderGameTabs(
     state: ViewerStateSnapshot,
     activeGame: GameConfig | undefined,
   ): void {
-    this.gameTabsEl.textContent = '';
-
-    // Dedicated Lives tab pinned first on the left (Ctrl+0)
-    const livesTab = document.createElement('button');
-    livesTab.type = 'button';
-    livesTab.className = 'game-tab game-tab--lives';
-    if (state.activeSection === 'lives') {
-      livesTab.classList.add('active');
-    }
+    // Fixed Lives tab pinned on the left outside the scrollable games strip
     const openLivesCount = state.lives.openChannelIds.length;
-    if (openLivesCount > 0) {
-      livesTab.classList.add('has-open-lives');
-    }
-    livesTab.title =
+    this.btnLivesTab.classList.toggle('active', state.activeSection === 'lives');
+    this.btnLivesTab.classList.toggle('has-open-lives', openLivesCount > 0);
+    this.btnLivesTab.title =
       openLivesCount > 0
         ? `Central de Lives — ${openLivesCount} live(s) aberta(s) (Ctrl+0)`
         : 'Central de Lives — Twitch e Kick (Ctrl+0)';
+    this.livesTabBadgeEl.textContent = String(openLivesCount);
+    this.livesTabBadgeEl.classList.toggle('hidden', openLivesCount === 0);
 
-    const livesDot = document.createElement('span');
-    livesDot.className = 'game-tab-dot';
+    const prevScrollLeft = this.gameTabsEl.scrollLeft;
+    this.gameTabsEl.textContent = '';
 
-    const livesName = document.createElement('span');
-    livesName.className = 'game-tab-name';
-    livesName.textContent = 'Lives';
-
-    const livesBadge = document.createElement('span');
-    livesBadge.className = 'game-tab-badge';
-    livesBadge.textContent = String(openLivesCount);
-
-    livesTab.append(livesDot, livesName, livesBadge);
-    livesTab.addEventListener('click', () => {
-      const firstOpen = state.lives.lastDiscoveredAt === null;
-      this.runAction(
-        this.api.setActiveSection('lives').then(() => {
-          if (firstOpen) {
-            return this.api.livesDiscover(false);
-          }
-          return undefined;
-        }),
-      );
-    });
-    this.gameTabsEl.appendChild(livesTab);
-
+    let activeTabEl: HTMLButtonElement | null = null;
     state.config.games.forEach((game, index) => {
       const tab = document.createElement('button');
       tab.type = 'button';
       tab.className = 'game-tab';
-      if (state.activeSection === 'games' && game.id === activeGame?.id) {
+      const isActive = state.activeSection === 'games' && game.id === activeGame?.id;
+      if (isActive) {
         tab.classList.add('active');
+        activeTabEl = tab;
       }
       if (game.accentColor) {
         tab.style.setProperty('--tab-accent', game.accentColor);
@@ -857,6 +883,19 @@ class IdleViewerController {
 
       this.gameTabsEl.appendChild(tab);
     });
+
+    this.gameTabsEl.scrollLeft = prevScrollLeft;
+    const currentGameKey = state.activeSection === 'games' ? (activeGame?.id ?? null) : null;
+    if (currentGameKey !== this.lastRenderedGameId) {
+      this.lastRenderedGameId = currentGameKey;
+      if (activeTabEl) {
+        (activeTabEl as HTMLButtonElement).scrollIntoView({
+          block: 'nearest',
+          inline: 'nearest',
+        });
+      }
+    }
+    this.updateTabsOverflowState();
   }
 
   private renderGlobalControls(
@@ -864,6 +903,12 @@ class IdleViewerController {
     activeGame: GameConfig | undefined,
   ): void {
     const isLives = state.activeSection === 'lives';
+    const isLight = state.config.theme === 'light';
+    this.themeToggleIconEl.textContent = isLight ? '🌙' : '☀';
+    this.btnThemeToggle.title = isLight
+      ? 'Alternar para modo escuro'
+      : 'Alternar para modo claro';
+
     const supportsGameLives =
       !isLives &&
       activeGame !== undefined &&
@@ -875,10 +920,12 @@ class IdleViewerController {
     if (supportsGameLives && activeGame) {
       this.btnGameLoadLives.title = `Buscar e abrir lives parceiras ao vivo de ${activeGame.name} na aba Lives`;
     }
+    this.dividerGamesActionsEl.classList.toggle('hidden', isLives);
     this.btnLayout.classList.toggle('hidden', isLives);
     this.btnReloadAll.classList.toggle('hidden', isLives);
     this.zoomGroupEl.classList.toggle('hidden', isLives);
     this.btnGlobalMute.classList.toggle('hidden', isLives);
+    this.livesTopControlsEl.classList.toggle('hidden', !isLives);
 
     const hasFocus = isLives
       ? state.lives.focusedChannelId !== null
@@ -996,7 +1043,6 @@ class IdleViewerController {
   private updateLivesLoadButtonState(): void {
     const busy = this.isLoadingOnlineLives || Boolean(this.state?.lives.isDiscovering);
     this.btnLivesLoadOnline.disabled = busy;
-    this.btnLivesHeroLoad.disabled = busy;
     this.btnGameLoadLives.disabled = busy;
     this.livesLoadLabelEl.textContent = busy ? 'Buscando lives...' : 'Carregar Lives Online';
     this.gameLoadLivesLabelEl.textContent = busy ? 'Buscando...' : 'Lives';
@@ -1051,9 +1097,12 @@ class IdleViewerController {
     }
 
     const liveNowCount = lives.discoveredChannels.filter((c) => c.live === true).length;
-    this.btnLivesCatalog.classList.toggle('ctrl-btn--accent', lives.catalogOpen);
-    this.livesCatalogLabelEl.textContent = lives.catalogOpen
-      ? 'Voltar p/ Lives'
+    const hasOpenLives = lives.openChannelIds.length > 0;
+    const showingBackToLives = lives.catalogOpen && hasOpenLives;
+    this.btnLivesCatalog.classList.toggle('ctrl-btn--accent', showingBackToLives);
+    this.btnLivesCatalog.disabled = !hasOpenLives && lives.catalogOpen;
+    this.livesCatalogLabelEl.textContent = showingBackToLives
+      ? 'Voltar às lives'
       : liveNowCount > 0
         ? `Canais (${liveNowCount} live)`
         : 'Canais';
@@ -1446,7 +1495,7 @@ class IdleViewerController {
       createPanelButton(
         '📌',
         panel?.pinned ? 'Desafixar canal' : 'Fixar canal nos favoritos',
-        panel?.pinned ? 'panel-btn--pin is-pinned' : 'panel-btn--pin',
+        panel?.pinned ? 'panel-btn--pin panel-btn--secondary is-pinned' : 'panel-btn--pin panel-btn--secondary',
         () => {
           this.runAction(this.api.livesTogglePin(rect.channelId));
         },
@@ -1467,13 +1516,13 @@ class IdleViewerController {
     );
 
     actions.appendChild(
-      createPanelButton('↻', 'Recarregar esta live', null, () => {
+      createPanelButton('↻', 'Recarregar esta live', 'panel-btn--secondary', () => {
         this.runAction(this.api.livesReloadChannel(rect.channelId));
       }),
     );
 
     actions.appendChild(
-      createPanelButton('↗', 'Abrir no navegador padrão (Chrome/Edge)', null, () => {
+      createPanelButton('↗', 'Abrir no navegador padrão (Chrome/Edge)', 'panel-btn--secondary', () => {
         this.runAction(this.api.livesOpenExternal(rect.channelId), 'Erro ao abrir no navegador.');
       }),
     );

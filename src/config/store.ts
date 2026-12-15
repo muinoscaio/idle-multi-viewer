@@ -13,6 +13,7 @@ import {
 import {
   LAYOUT_MODES,
   type AppConfig,
+  type AppTheme,
   type GameConfig,
   type LayoutMode,
   type ProfileConfig,
@@ -414,6 +415,7 @@ export function validateAndNormalizeConfig(raw: unknown): AppConfig {
 
   const globalMuted =
     typeof raw.globalMuted === 'boolean' ? raw.globalMuted : false;
+  const theme: AppTheme = raw.theme === 'light' ? 'light' : 'dark';
 
   const result: AppConfig = {
     version: 1,
@@ -421,6 +423,7 @@ export function validateAndNormalizeConfig(raw: unknown): AppConfig {
     profiles,
     games,
     globalMuted,
+    theme,
   };
   if (raw.lives !== undefined) {
     result.lives = normalizeLivesConfig(raw.lives, validProfileIds);

@@ -95,6 +95,7 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
     profileIds: [...game.profileIds],
   })),
   globalMuted: false,
+  theme: 'dark',
   lives: {
     ...DEFAULT_LIVES_CONFIG,
     pinnedChannels: [],
@@ -112,6 +113,7 @@ export function createDefaultConfig(): AppConfig {
       profileIds: [...game.profileIds],
     })),
     globalMuted: DEFAULT_APP_CONFIG.globalMuted,
+    theme: DEFAULT_APP_CONFIG.theme,
     lives: {
       ...DEFAULT_LIVES_CONFIG,
       pinnedChannels: [],

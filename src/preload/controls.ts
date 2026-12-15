@@ -8,6 +8,7 @@ import type {
 } from '../shared/lives';
 import type {
   AppConfig,
+  AppTheme,
   GameConfig,
   LayoutMode,
   ProfileConfig,
@@ -34,6 +35,7 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   setGameZoom: 'idle-viewer:set-game-zoom',
   togglePanelMute: 'idle-viewer:toggle-panel-mute',
   toggleGlobalMute: 'idle-viewer:toggle-global-mute',
+  setTheme: 'idle-viewer:set-theme',
   openPanelDevTools: 'idle-viewer:open-panel-devtools',
   focusPanelPopup: 'idle-viewer:focus-panel-popup',
   recoverPanel: 'idle-viewer:recover-panel',
@@ -135,6 +137,10 @@ const api: IdleViewerApi = {
 
   toggleGlobalMute(): Promise<ViewerStateSnapshot> {
     return ipcRenderer.invoke(IPC_CHANNELS.toggleGlobalMute);
+  },
+
+  setTheme(theme: AppTheme): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.setTheme, theme);
   },
 
   openPanelDevTools(gameId: string, profileId: ProfileId): Promise<void> {

@@ -167,6 +167,10 @@ export function registerIpc(
   state(IPC_CHANNELS.setGameZoom, (id, value) => panels.setGameZoom(game(id).id, zoom(value)));
   state(IPC_CHANNELS.togglePanelMute, panelAction((id, pid) => panels.togglePanelMute(id, pid)));
   state(IPC_CHANNELS.toggleGlobalMute, () => panels.toggleGlobalMute(persist));
+  state(IPC_CHANNELS.setTheme, (theme) => {
+    requireValid(theme === 'dark' || theme === 'light', 'Tema inválido');
+    save({ ...config(), theme });
+  });
   handle(IPC_CHANNELS.openPanelDevTools, panelAction((id, pid) => panels.openPanelDevTools(id, pid)));
   handle(IPC_CHANNELS.focusPanelPopup, panelAction((id, pid) => panels.focusPanelPopup(id, pid)));
   handle(IPC_CHANNELS.recoverPanel, panelAction((id, pid) => panels.recoverPanel(id, pid)));
@@ -181,7 +185,13 @@ export function registerIpc(
     requireValid(ids.size === games.length, 'IDs de jogo duplicados');
     requireValid(isText(value.activeGameId) && ids.has(value.activeGameId.trim()), 'Jogo ativo inválido');
     for (const entry of games) validateGameProfiles(entry, value.profiles);
-    save(validateAndNormalizeConfig({ ...value, lives: value.lives ?? config().lives }));
+    save(
+      validateAndNormalizeConfig({
+        ...value,
+        theme: value.theme ?? config().theme,
+        lives: value.lives ?? config().lives,
+      }),
+    );
   });
   state(IPC_CHANNELS.addGame, (value) => {
     requireValid(isGame(value), 'Jogo inválido');

@@ -11,13 +11,15 @@ import { PanelManager } from './views';
 
 export function createMainWindow(): BaseWindow {
   const configPath = path.join(app.getPath('userData'), 'config.json');
+  const initialConfig = loadConfig(configPath);
+  const windowBg = (theme?: 'dark' | 'light') => (theme === 'light' ? '#f2f5f9' : '#10141c');
   const window = new BaseWindow({
     width: 1600,
     height: 960,
     minWidth: 900,
     minHeight: 600,
     title: 'Idle Multi-Viewer',
-    backgroundColor: '#0f1117',
+    backgroundColor: windowBg(initialConfig.theme),
     show: false,
   });
   const uiView = new WebContentsView({
@@ -39,7 +41,13 @@ export function createMainWindow(): BaseWindow {
   let statePending = false;
   let activeSection: ActiveSection = 'games';
 
-  const persistConfig = (config: AppConfig) => saveConfig(configPath, config);
+  const persistConfig = (config: AppConfig) => {
+    const saved = saveConfig(configPath, config);
+    if (!window.isDestroyed()) {
+      window.setBackgroundColor(windowBg(saved.theme));
+    }
+    return saved;
+  };
   const discovery = new LiveDiscoveryService();
 
   let panels!: PanelManager;
@@ -72,7 +80,7 @@ export function createMainWindow(): BaseWindow {
 
   panels = new PanelManager(
     window,
-    loadConfig(configPath),
+    initialConfig,
     emitState,
     persistConfig,
     sizeControls,

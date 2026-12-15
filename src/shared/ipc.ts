@@ -6,6 +6,7 @@ import type {
 } from './lives';
 import type {
   AppConfig,
+  AppTheme,
   GameConfig,
   LayoutMode,
   ProfileConfig,
@@ -30,6 +31,7 @@ export const IPC_CHANNELS = {
   setGameZoom: 'idle-viewer:set-game-zoom',
   togglePanelMute: 'idle-viewer:toggle-panel-mute',
   toggleGlobalMute: 'idle-viewer:toggle-global-mute',
+  setTheme: 'idle-viewer:set-theme',
   openPanelDevTools: 'idle-viewer:open-panel-devtools',
   focusPanelPopup: 'idle-viewer:focus-panel-popup',
   recoverPanel: 'idle-viewer:recover-panel',
@@ -81,6 +83,7 @@ export interface IdleViewerApi {
   setGameZoom(gameId: string, zoomFactor: number): Promise<ViewerStateSnapshot>;
   togglePanelMute(gameId: string, profileId: ProfileId): Promise<ViewerStateSnapshot>;
   toggleGlobalMute(): Promise<ViewerStateSnapshot>;
+  setTheme(theme: AppTheme): Promise<ViewerStateSnapshot>;
   openPanelDevTools(gameId: string, profileId: ProfileId): Promise<void>;
   focusPanelPopup(gameId: string, profileId: ProfileId): Promise<void>;
   recoverPanel(gameId: string, profileId: ProfileId): Promise<void>;

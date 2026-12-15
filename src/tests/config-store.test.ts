@@ -102,6 +102,7 @@ describe('config store', () => {
         version: 1,
         activeGameId: 'custom-idle',
         globalMuted: true,
+        theme: 'dark',
         profiles: [
           {
             id: 'profile-1',
@@ -239,5 +240,19 @@ describe('config store', () => {
     assert.equal(pokeaway.url, 'https://pokeaway.online/game?ref=3MXdloCto08nR5ND');
     assert.equal(pokeaway.layoutMode, 'single-full');
     assert.deepEqual(pokeaway.profileIds, ['profile-1']);
+  });
+
+  it('defaults theme to dark, preserves light, and handles legacy configs without theme', () => {
+    const base = createDefaultConfig();
+    assert.equal(base.theme, 'dark');
+
+    const legacy = validateAndNormalizeConfig({ ...base, theme: undefined });
+    assert.equal(legacy.theme, 'dark');
+
+    const light = validateAndNormalizeConfig({ ...base, theme: 'light' });
+    assert.equal(light.theme, 'light');
+
+    const invalid = validateAndNormalizeConfig({ ...base, theme: 'neon' });
+    assert.equal(invalid.theme, 'dark');
   });
 });

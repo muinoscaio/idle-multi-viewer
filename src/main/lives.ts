@@ -573,8 +573,9 @@ export class LiveManager {
 
   setLayoutMode(layoutMode: LiveLayoutMode): void {
     this.updateLivesConfig((prev) => ({ ...prev, layoutMode }));
-    if (layoutMode === 'hidden') {
-      this.focusedChannelId = null;
+    this.focusedChannelId = null;
+    if (this.openOrder.length > 0) {
+      this.catalogOpen = false;
     }
     this.applyZoomForMode();
     this.layout();
