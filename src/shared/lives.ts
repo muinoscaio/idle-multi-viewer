@@ -10,7 +10,7 @@ export type LiveAuthStatus = 'authenticated' | 'anonymous' | 'unknown';
 
 export const LIVES_PARTITION = 'persist:lives';
 
-export const MAX_OPEN_LIVE_STREAMS = 24;
+export const MAX_OPEN_LIVE_STREAMS = 6;
 export const DEFAULT_MAX_OPEN_LIVE_STREAMS = 6;
 
 export interface PinnedLiveChannel {
@@ -277,30 +277,47 @@ export function selectTargetLiveChannels(
     return true;
   };
 
-  // Pass 1: pick the top live stream for each (platform, primary game) so every game
-  // and every active platform gets represented before filling extra slots.
-  const coveredPlatformGame = new Set<string>();
-  const orderedPlatformQueues = activePlatforms.map((p) => byPlatform[p]);
-  let maxLen = Math.max(...orderedPlatformQueues.map((q) => q.length), 0);
+  // Build round-robin buckets per (game, platform) so every game AND both platforms
+  // (Twitch & Kick) receive fair coverage before any single game or platform takes extra slots.
+  const buckets: LiveChannel[][] = [];
+  const bucketByKey = new Map<string, LiveChannel[]>();
 
-  for (let i = 0; i < maxLen && selected.length < limit; i += 1) {
-    for (const queue of orderedPlatformQueues) {
-      const ch = queue[i];
-      if (!ch) continue;
-      const primaryGame = ch.gameIds[0] ?? 'other';
-      const key = `${ch.platform}:${primaryGame}`;
-      if (!coveredPlatformGame.has(key)) {
-        coveredPlatformGame.add(key);
-        tryPush(ch);
+  // Discover distinct games in appearance order while interleaving platforms per game.
+  const seenGames: string[] = [];
+  for (const ch of liveCandidates) {
+    if (!activePlatforms.includes(ch.platform)) continue;
+    const g = ch.gameIds[0] ?? 'other';
+    if (!seenGames.includes(g)) seenGames.push(g);
+  }
+
+  for (const gameId of seenGames) {
+    for (const platform of activePlatforms) {
+      const key = `${gameId}:${platform}`;
+      const list = byPlatform[platform].filter((c) => c.gameIds.includes(gameId));
+      if (list.length > 0) {
+        bucketByKey.set(key, list);
+        buckets.push(list);
       }
     }
   }
 
-  // Pass 2: round-robin remaining channels across active platforms by viewer order.
-  for (let i = 0; i < maxLen && selected.length < limit; i += 1) {
-    for (const queue of orderedPlatformQueues) {
-      const ch = queue[i];
+  // Round-robin across all (game, platform) buckets:
+  // Round 0 covers 1 stream from EVERY (game, platform) pair (up to all 6 pairs:
+  // PokeIdle/Farm Ricochet/UOIdle × Twitch/Kick).
+  // Subsequent rounds distribute any remaining slots evenly across all buckets.
+  const maxBucketLen = Math.max(...buckets.map((b) => b.length), 0);
+  for (let round = 0; round < maxBucketLen && selected.length < limit; round += 1) {
+    for (const bucket of buckets) {
+      const ch = bucket[round];
       if (ch) tryPush(ch);
+    }
+  }
+
+  // Final safety pass in case any channel wasn't matched by game buckets
+  for (const platform of activePlatforms) {
+    for (const ch of byPlatform[platform]) {
+      if (selected.length >= limit) break;
+      tryPush(ch);
     }
   }
 

@@ -461,12 +461,7 @@ class IdleViewerController {
       if (!Number.isInteger(parsed) || parsed < 1) return;
       this.runAction(
         this.api.livesSetMaxOpenStreams(parsed).then(() => {
-          this.showToast(
-            parsed >= 24
-              ? 'Limite de lives ajustado para Todas (até 24 simultâneas).'
-              : `Limite de lives ajustado para até ${parsed} simultâneas.`,
-            'info',
-          );
+          this.showToast(`Limite de lives ajustado para até ${parsed} simultâneas.`, 'info');
         }),
         'Erro ao alterar limite de lives.',
       );
@@ -1047,9 +1042,9 @@ class IdleViewerController {
       this.livesSessionSelect.value = selectedSessionValue;
     }
 
-    const presetMaxValues = [4, 6, 8, 12, 24];
+    const presetMaxValues = [2, 4, 6];
     const nearestMax =
-      presetMaxValues.find((v) => v >= lives.maxOpenStreams) ?? 24;
+      presetMaxValues.find((v) => v >= lives.maxOpenStreams) ?? 6;
     if (this.livesMaxSelect.value !== String(nearestMax)) {
       this.livesMaxSelect.value = String(nearestMax);
     }

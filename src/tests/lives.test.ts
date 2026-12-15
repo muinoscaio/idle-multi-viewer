@@ -140,24 +140,29 @@ describe('computeLivePanelRects', () => {
     }
   });
 
-  it('scales grid mode cleanly beyond 6 streams (e.g. 12 open streams)', () => {
-    const ids = Array.from({ length: 12 }, (_, i) => `twitch:ch${i + 1}`);
-    const rects = computeLivePanelRects({
-      width: 1600,
-      height: 960,
-      topOffset,
-      panelHeaderHeight: PANEL_HEADER_HEIGHT,
-      channelIds: ids,
-      layoutMode: 'grid',
-      focusedChannelId: null,
+  it('caps maxOpenStreams safely at 6 in config normalization', () => {
+    const cfg = validateAndNormalizeConfig({
+      version: 1,
+      activeGameId: 'pokeidle',
+      globalMuted: false,
+      profiles: [{ id: 'profile-1', label: 'P1', partition: 'persist:profile-1' }],
+      games: [
+        {
+          id: 'pokeidle',
+          name: 'PokeIdle',
+          url: 'https://pokeidle.io/',
+          profileIds: ['profile-1'],
+          layoutMode: 'single-full',
+        },
+      ],
+      lives: {
+        layoutMode: 'mini',
+        muteByDefault: true,
+        maxOpenStreams: 24,
+        pinnedChannels: [],
+      },
     });
-    assert.equal(rects.length, 12);
-    for (const rect of rects) {
-      assert.ok(rect.width > 0 && rect.height > 0);
-      assert.ok(rect.x >= 0 && rect.y >= topOffset);
-      assert.ok(rect.x + rect.width <= 1600);
-      assert.ok(rect.y + rect.height <= 960);
-    }
+    assert.equal(cfg.lives?.maxOpenStreams, 6);
   });
 });
 
@@ -286,18 +291,26 @@ describe('config store lives support', () => {
     );
     assert.deepEqual(twitchOnly.skippedUnauthenticatedPlatforms, ['kick']);
 
-    // Case 2: Both platforms authenticated -> balances Twitch + Kick across games instead of 4 Kick
-    const bothAuthed = selectTargetLiveChannels(
-      candidates,
+    // Case 2: Both platforms authenticated across all 3 games -> fills all 6 (game × platform) pairs!
+    const withUoIdle: LiveChannel[] = [
+      ...candidates,
+      mk('twitch', 'uo_t1', 'uoidle', 30),
+      mk('kick', 'uo_k1', 'uoidle', 20),
+    ];
+    const allSix = selectTargetLiveChannels(
+      withUoIdle,
       { twitch: 'authenticated', kick: 'authenticated' },
-      4,
+      6,
     );
-    const platforms = bothAuthed.selected.map((c) => c.platform);
-    assert.equal(bothAuthed.selected.length, 4);
-    assert.equal(platforms.filter((p) => p === 'twitch').length, 2);
-    assert.equal(platforms.filter((p) => p === 'kick').length, 2);
-    assert.ok(bothAuthed.selected.some((c) => c.id === 'twitch:kennzy'));
-    assert.ok(bothAuthed.selected.some((c) => c.id === 'twitch:mabiquacks'));
-    assert.deepEqual(bothAuthed.skippedUnauthenticatedPlatforms, []);
+    assert.equal(allSix.selected.length, 6);
+    assert.equal(allSix.selected.filter((c) => c.platform === 'twitch').length, 3);
+    assert.equal(allSix.selected.filter((c) => c.platform === 'kick').length, 3);
+    assert.ok(allSix.selected.some((c) => c.id === 'twitch:kennzy'));
+    assert.ok(allSix.selected.some((c) => c.id === 'kick:axt'));
+    assert.ok(allSix.selected.some((c) => c.id === 'twitch:mabiquacks'));
+    assert.ok(allSix.selected.some((c) => c.id === 'kick:muke'));
+    assert.ok(allSix.selected.some((c) => c.id === 'twitch:uo_t1'));
+    assert.ok(allSix.selected.some((c) => c.id === 'kick:uo_k1'));
+    assert.deepEqual(allSix.skippedUnauthenticatedPlatforms, []);
   });
 });
