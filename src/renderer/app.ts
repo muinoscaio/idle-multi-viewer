@@ -211,11 +211,18 @@ class IdleViewerController {
   private readonly livesAddInput = getRequiredElement<HTMLInputElement>('lives-add-input');
   private readonly btnLivesCatalog = getRequiredElement<HTMLButtonElement>('btn-lives-catalog');
   private readonly livesCatalogLabelEl = getRequiredElement<HTMLElement>('lives-catalog-label');
-  private readonly btnLivesLayout = getRequiredElement<HTMLButtonElement>('btn-lives-layout');
-  private readonly livesLayoutLabelEl = getRequiredElement<HTMLElement>('lives-layout-label');
+  private readonly btnLivesModeHidden = getRequiredElement<HTMLButtonElement>('btn-lives-mode-hidden');
+  private readonly btnLivesModeMini = getRequiredElement<HTMLButtonElement>('btn-lives-mode-mini');
+  private readonly btnLivesModeGrid = getRequiredElement<HTMLButtonElement>('btn-lives-mode-grid');
+  private readonly btnLivesLowQuality = getRequiredElement<HTMLButtonElement>('btn-lives-low-quality');
+  private readonly livesLowQualityLabelEl = getRequiredElement<HTMLElement>('lives-low-quality-label');
   private readonly btnLivesMuteAll = getRequiredElement<HTMLButtonElement>('btn-lives-mute-all');
   private readonly btnLivesCloseAll = getRequiredElement<HTMLButtonElement>('btn-lives-close-all');
 
+  private readonly livesRunningPanelEl = getRequiredElement<HTMLElement>('lives-running-panel');
+  private readonly livesRunningTitleEl = getRequiredElement<HTMLElement>('lives-running-title');
+  private readonly livesRunningSubtitleEl = getRequiredElement<HTMLElement>('lives-running-subtitle');
+  private readonly livesRunningCardsEl = getRequiredElement<HTMLElement>('lives-running-cards');
   private readonly livesEmptyPanelEl = getRequiredElement<HTMLElement>('lives-empty-panel');
   private readonly btnLivesHeroLoad = getRequiredElement<HTMLButtonElement>('btn-lives-hero-load');
   private readonly btnLivesHeroRefresh = getRequiredElement<HTMLButtonElement>('btn-lives-hero-refresh');
@@ -435,10 +442,29 @@ class IdleViewerController {
       );
     });
 
-    this.btnLivesLayout.addEventListener('click', () => {
-      if (!this.state) return;
-      const nextMode = this.state.lives.layoutMode === 'pocket' ? 'grid' : 'pocket';
-      this.runAction(this.api.livesSetLayout(nextMode));
+    this.btnLivesModeHidden.addEventListener('click', () => {
+      this.runAction(this.api.livesSetLayout('hidden'));
+    });
+
+    this.btnLivesModeMini.addEventListener('click', () => {
+      this.runAction(this.api.livesSetLayout('mini'));
+    });
+
+    this.btnLivesModeGrid.addEventListener('click', () => {
+      this.runAction(this.api.livesSetLayout('grid'));
+    });
+
+    this.btnLivesLowQuality.addEventListener('click', () => {
+      this.runAction(
+        this.api.livesToggleLowQuality().then((next) => {
+          this.showToast(
+            next.lives.lowQualityTwitch
+              ? 'Qualidade econômica 160p ativada para Twitch.'
+              : 'Qualidade automática da Twitch restaurada.',
+            'info',
+          );
+        }),
+      );
     });
 
     this.btnLivesMuteAll.addEventListener('click', () => {
@@ -672,6 +698,7 @@ class IdleViewerController {
       this.renderLivesWorkspace(nextState);
     } else {
       this.livesEmptyPanelEl.classList.add('hidden');
+      this.livesRunningPanelEl.classList.add('hidden');
       this.renderPanelHeaders(nextState, activeGame);
     }
 
@@ -926,7 +953,13 @@ class IdleViewerController {
         ? `Canais (${liveNowCount} live)`
         : 'Canais';
 
-    this.livesLayoutLabelEl.textContent = lives.layoutMode === 'pocket' ? 'Pocket' : 'Grade';
+    this.btnLivesModeHidden.classList.toggle('is-active', lives.layoutMode === 'hidden');
+    this.btnLivesModeMini.classList.toggle('is-active', lives.layoutMode === 'mini');
+    this.btnLivesModeGrid.classList.toggle('is-active', lives.layoutMode === 'grid');
+
+    this.btnLivesLowQuality.classList.toggle('ctrl-btn--eco-on', lives.lowQualityTwitch);
+    this.livesLowQualityLabelEl.textContent = lives.lowQualityTwitch ? '160p ✓' : 'Auto';
+
     this.btnLivesCloseAll.disabled = lives.openChannelIds.length === 0;
     this.btnLivesMuteAll.disabled = lives.openChannelIds.length === 0;
   }
@@ -938,6 +971,7 @@ class IdleViewerController {
     this.panelLayerEl.textContent = '';
 
     if (showCatalog || state.modalOpen) {
+      this.livesRunningPanelEl.classList.add('hidden');
       this.livesEmptyPanelEl.classList.toggle('hidden', state.modalOpen);
       if (!state.modalOpen) {
         this.renderLivesDiscoveryPanel(lives);
@@ -946,8 +980,135 @@ class IdleViewerController {
     }
 
     this.livesEmptyPanelEl.classList.add('hidden');
+
+    const showRunningBackdrop =
+      lives.focusedChannelId === null &&
+      (lives.layoutMode === 'hidden' || lives.layoutMode === 'mini');
+    this.livesRunningPanelEl.classList.toggle('hidden', !showRunningBackdrop);
+    this.livesRunningPanelEl.classList.toggle('is-mini-bg', lives.layoutMode === 'mini');
+    if (showRunningBackdrop) {
+      this.renderLivesRunningCards(lives);
+    }
+
     for (const rect of lives.panelRects) {
       this.panelLayerEl.appendChild(this.buildLivePanelCell(lives, rect));
+    }
+  }
+
+  private describePlayerStatus(panel: LivesSnapshot['panels'][string] | undefined): {
+    label: string;
+    className: string;
+  } {
+    if (!panel) return { label: 'Carregando...', className: 'live-player-badge--muted' };
+    if (panel.isCrashed || panel.errorText) {
+      return { label: '⚠ Erro na página', className: 'live-player-badge--warn' };
+    }
+    if (panel.playerStatus === 'playing') {
+      return {
+        label: panel.isMuted ? '🟢 Rodando · App mudo' : '🟢 Rodando com som',
+        className: 'live-player-badge--playing',
+      };
+    }
+    if (panel.playerStatus === 'player-muted') {
+      return {
+        label: '🟡 Mutado no site — clique em ⛶',
+        className: 'live-player-badge--warn',
+      };
+    }
+    if (panel.playerStatus === 'paused') {
+      return {
+        label: '🟠 Pausado / precisa de ação — clique em ⛶',
+        className: 'live-player-badge--warn',
+      };
+    }
+    return {
+      label: panel.isMuted ? '🔇 App mudo · carregando...' : 'Carregando...',
+      className: 'live-player-badge--muted',
+    };
+  }
+
+  private renderLivesRunningCards(lives: LivesSnapshot): void {
+    const isHiddenMode = lives.layoutMode === 'hidden';
+    this.livesRunningTitleEl.textContent = isHiddenMode
+      ? `🙈 ${lives.openChannelIds.length} live(s) rodando ocultas em segundo plano`
+      : `◳ ${lives.openChannelIds.length} live(s) no Modo Mini Cantinho`;
+    this.livesRunningSubtitleEl.textContent = isHiddenMode
+      ? 'Nenhum vídeo aparece na tela — as transmissões seguem abertas em segundo plano. Clique em "Ver / Chat" para expandir qualquer uma.'
+      : 'Os mini-players estão encaixados no cantinho inferior direito. Troque para "Oculto" se não quiser nem ver o vídeo na tela.';
+
+    this.livesRunningCardsEl.textContent = '';
+    for (const channelId of lives.openChannelIds) {
+      const panel = lives.panels[channelId];
+      if (!panel) continue;
+
+      const card = document.createElement('div');
+      card.className = 'live-running-card';
+
+      const top = document.createElement('div');
+      top.className = 'live-running-card-top';
+
+      const titleWrap = document.createElement('div');
+      titleWrap.className = 'live-running-card-title';
+
+      const plat = document.createElement('span');
+      plat.className = `live-platform-pill live-platform-pill--${panel.platform}`;
+      plat.textContent = panel.platform === 'twitch' ? 'Twitch' : 'Kick';
+
+      const name = document.createElement('span');
+      name.className = 'live-channel-name';
+      name.textContent = panel.name;
+
+      titleWrap.append(plat, name);
+      for (const gid of panel.gameIds) {
+        const gp = document.createElement('span');
+        gp.className = 'live-game-pill';
+        gp.textContent = GAME_BADGE_LABELS[gid] ?? gid;
+        titleWrap.appendChild(gp);
+      }
+
+      top.appendChild(titleWrap);
+
+      const statusInfo = this.describePlayerStatus(panel);
+      const statusBadge = document.createElement('span');
+      statusBadge.className = `live-player-badge ${statusInfo.className}`;
+      statusBadge.textContent = statusInfo.label;
+
+      const actions = document.createElement('div');
+      actions.className = 'live-running-card-actions';
+
+      const focusBtn = document.createElement('button');
+      focusBtn.type = 'button';
+      focusBtn.className = 'btn btn-live-cta';
+      focusBtn.textContent = '⛶ Ver / Chat';
+      focusBtn.addEventListener('click', () => {
+        this.runAction(this.api.livesSetFocused(channelId));
+      });
+
+      const muteBtn = createPanelButton(
+        panel.isMuted ? '🔇' : '🔊',
+        panel.isMuted ? 'Ativar áudio no app' : 'Silenciar no navegador',
+        panel.isMuted ? 'panel-btn--muted' : null,
+        () => this.runAction(this.api.livesToggleMute(channelId)),
+      );
+
+      const pinBtn = createPanelButton(
+        '📌',
+        panel.pinned ? 'Desafixar' : 'Fixar favorito',
+        panel.pinned ? 'panel-btn--pin is-pinned' : 'panel-btn--pin',
+        () => this.runAction(this.api.livesTogglePin(channelId)),
+      );
+
+      const reloadBtn = createPanelButton('↻', 'Recarregar', null, () =>
+        this.runAction(this.api.livesReloadChannel(channelId)),
+      );
+
+      const closeBtn = createPanelButton('✕', 'Fechar live', 'panel-btn--close', () =>
+        this.runAction(this.api.livesCloseChannel(channelId)),
+      );
+
+      actions.append(focusBtn, muteBtn, pinBtn, reloadBtn, closeBtn);
+      card.append(top, statusBadge, actions);
+      this.livesRunningCardsEl.appendChild(card);
     }
   }
 
@@ -1144,10 +1305,18 @@ class IdleViewerController {
       left.appendChild(gamePill);
     }
 
-    if (panel?.isMuted) {
+    if (panel?.playerStatus === 'paused' || panel?.playerStatus === 'player-muted') {
+      const warnPill = document.createElement('span');
+      warnPill.className = 'panel-muted-pill';
+      warnPill.textContent =
+        panel.playerStatus === 'paused' ? '⚠ Pausado' : '⚠ Mudo no site';
+      warnPill.title = 'Clique em ⛶ para verificar ou despausar o player';
+      left.appendChild(warnPill);
+    } else if (panel?.isMuted) {
       const mutedPill = document.createElement('span');
       mutedPill.className = 'panel-muted-pill';
-      mutedPill.textContent = '🔇 App mudo';
+      mutedPill.textContent =
+        panel.playerStatus === 'playing' ? '🟢 Mudo no app' : '🔇 App mudo';
       mutedPill.title = 'Silenciado no navegador (o player continua rodando sem mutar o site)';
       left.appendChild(mutedPill);
     }

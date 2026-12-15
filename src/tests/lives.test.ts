@@ -42,26 +42,57 @@ describe('parseLiveChannelInput', () => {
 describe('computeLivePanelRects', () => {
   const topOffset = TOP_BAR_HEIGHT + LIVES_TOOLBAR_HEIGHT;
 
-  it('renders a compact pocket card when 1 stream is open in pocket mode', () => {
+  it('returns empty rects in hidden mode unless a channel is focused', () => {
+    const hiddenRects = computeLivePanelRects({
+      width: 1600,
+      height: 960,
+      topOffset,
+      panelHeaderHeight: PANEL_HEADER_HEIGHT,
+      channelIds: ['twitch:kennzy', 'kick:muke'],
+      layoutMode: 'hidden',
+      focusedChannelId: null,
+    });
+    assert.equal(hiddenRects.length, 0);
+
+    const focusedRects = computeLivePanelRects({
+      width: 1600,
+      height: 960,
+      topOffset,
+      panelHeaderHeight: PANEL_HEADER_HEIGHT,
+      channelIds: ['twitch:kennzy', 'kick:muke'],
+      layoutMode: 'hidden',
+      focusedChannelId: 'kick:muke',
+    });
+    assert.equal(focusedRects.length, 1);
+    assert.equal(focusedRects[0].width, 1600);
+    assert.equal(focusedRects[0].height, 960 - topOffset);
+  });
+
+  it('tucks compact mini tiles into the bottom-right corner in mini mode', () => {
     const rects = computeLivePanelRects({
       width: 1600,
       height: 960,
       topOffset,
       panelHeaderHeight: PANEL_HEADER_HEIGHT,
-      channelIds: ['twitch:gaules'],
-      layoutMode: 'pocket',
+      channelIds: ['twitch:kennzy', 'kick:muke'],
+      layoutMode: 'mini',
       focusedChannelId: null,
     });
 
-    assert.equal(rects.length, 1);
-    assert.ok(rects[0].width < 1600);
-    assert.ok(rects[0].height < 960 - topOffset);
-    assert.ok(rects[0].y >= topOffset);
+    assert.equal(rects.length, 2);
+    for (const rect of rects) {
+      assert.ok(rect.width <= 340);
+      assert.ok(rect.height <= 220);
+      assert.ok(rect.x > 800, `expected bottom-right corner x (${rect.x}) > 800`);
+      assert.ok(rect.y > 600, `expected bottom-right corner y (${rect.y}) > 600`);
+      assert.ok(rect.x + rect.width <= 1600);
+      assert.ok(rect.y + rect.height <= 960);
+    }
   });
 
-  it('renders up to 6 non-overlapping tiles in pocket/grid modes', () => {
+  it('renders up to 6 non-overlapping tiles in mini and grid modes', () => {
     const ids = ['twitch:a', 'twitch:b', 'kick:c', 'twitch:d', 'kick:e', 'twitch:f'];
-    for (const layoutMode of ['pocket', 'grid'] as const) {
+    for (const layoutMode of ['mini', 'grid'] as const) {
       const rects = computeLivePanelRects({
         width: 1600,
         height: 960,
@@ -80,32 +111,10 @@ describe('computeLivePanelRects', () => {
       }
     }
   });
-
-  it('expands focused channel to full usable area below toolbar', () => {
-    const rects = computeLivePanelRects({
-      width: 1600,
-      height: 960,
-      topOffset,
-      panelHeaderHeight: PANEL_HEADER_HEIGHT,
-      channelIds: ['twitch:a', 'kick:b'],
-      layoutMode: 'pocket',
-      focusedChannelId: 'kick:b',
-    });
-
-    assert.equal(rects.length, 1);
-    assert.deepEqual(rects[0], {
-      channelId: 'kick:b',
-      x: 0,
-      y: topOffset,
-      width: 1600,
-      height: 960 - topOffset,
-      headerHeight: PANEL_HEADER_HEIGHT,
-    });
-  });
 });
 
 describe('config store lives support', () => {
-  it('reserves persist:lives partition away from game profiles and preserves pinned channels', () => {
+  it('reserves persist:lives partition away from game profiles and maps legacy pocket mode to mini', () => {
     const cfg = validateAndNormalizeConfig({
       version: 1,
       activeGameId: 'pokeidle',
@@ -123,8 +132,9 @@ describe('config store lives support', () => {
         },
       ],
       lives: {
-        layoutMode: 'grid',
+        layoutMode: 'pocket',
         muteByDefault: true,
+        lowQualityTwitch: true,
         maxOpenStreams: 6,
         pinnedChannels: [
           { platform: 'twitch', slug: 'Gaules', name: 'Gaules' },
@@ -135,7 +145,8 @@ describe('config store lives support', () => {
     });
 
     assert.notEqual(cfg.profiles[0].partition, LIVES_PARTITION);
-    assert.equal(cfg.lives?.layoutMode, 'grid');
+    assert.equal(cfg.lives?.layoutMode, 'mini');
+    assert.equal(cfg.lives?.lowQualityTwitch, true);
     assert.equal(cfg.lives?.maxOpenStreams, 6);
     assert.equal(cfg.lives?.pinnedChannels.length, 2);
   });

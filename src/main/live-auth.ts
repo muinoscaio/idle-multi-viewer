@@ -66,11 +66,7 @@ export async function checkPlatformAuth(platform: LivePlatform): Promise<LiveAut
       const hasAuthToken = cookies.some(
         (c) => c.name === 'auth-token' && typeof c.value === 'string' && c.value.trim().length > 8,
       );
-      if (hasAuthToken) return 'authenticated';
-      const hasLoginCookie = cookies.some(
-        (c) => (c.name === 'login' || c.name === 'twilight-user') && c.value.trim().length > 0,
-      );
-      return hasLoginCookie ? 'authenticated' : 'anonymous';
+      return hasAuthToken ? 'authenticated' : 'anonymous';
     }
 
     const cookies = await liveSession.cookies.get({ domain: 'kick.com' });

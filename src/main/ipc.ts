@@ -39,7 +39,7 @@ function isLivePlatform(value: unknown): value is LivePlatform {
 }
 
 function isLiveLayout(value: unknown): value is LiveLayoutMode {
-  return value === 'pocket' || value === 'grid';
+  return value === 'hidden' || value === 'mini' || value === 'grid';
 }
 
 function isActiveSection(value: unknown): value is ActiveSection {
@@ -235,6 +235,9 @@ export function registerIpc(
   state(IPC_CHANNELS.livesSetLayout, (layoutMode) => {
     requireValid(isLiveLayout(layoutMode), 'Modo de layout inválido');
     lives.setLayoutMode(layoutMode);
+  });
+  state(IPC_CHANNELS.livesToggleLowQuality, async () => {
+    await lives.toggleLowQualityTwitch();
   });
   state(IPC_CHANNELS.livesSetFocused, (channelId) => {
     if (channelId !== null) requireValid(isText(channelId), 'Canal inválido');

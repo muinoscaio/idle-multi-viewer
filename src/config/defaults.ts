@@ -3,8 +3,9 @@ import { DEFAULT_MAX_OPEN_LIVE_STREAMS } from '../shared/lives';
 import type { AppConfig, GameConfig, ProfileConfig } from '../shared/types';
 
 export const DEFAULT_LIVES_CONFIG: LivesConfig = {
-  layoutMode: 'pocket',
+  layoutMode: 'mini',
   muteByDefault: true,
+  lowQualityTwitch: true,
   maxOpenStreams: DEFAULT_MAX_OPEN_LIVE_STREAMS,
   pinnedChannels: [],
 };

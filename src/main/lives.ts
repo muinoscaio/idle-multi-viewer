@@ -12,6 +12,7 @@ import {
   type LivePanelRect,
   type LivePanelRuntimeState,
   type LivePlatform,
+  type LivePlayerStatus,
   type LivesConfig,
   type LivesSnapshot,
   type LiveSourceDiagnostic,
@@ -32,13 +33,15 @@ interface LivePanel {
   displayed: boolean;
 }
 
-const POCKET_ZOOM = 0.75;
+const MINI_ZOOM = 0.55;
 const FULL_ZOOM = 1.0;
+const PLAYER_POLL_MS = 8000;
 
 export function getDefaultLivesConfig(): LivesConfig {
   return {
-    layoutMode: 'pocket',
+    layoutMode: 'mini',
     muteByDefault: true,
+    lowQualityTwitch: true,
     maxOpenStreams: DEFAULT_MAX_OPEN_LIVE_STREAMS,
     pinnedChannels: [],
   };
@@ -62,6 +65,7 @@ export class LiveManager {
   private lastDiscoveredAt: number | null = null;
   private discoveredChannels: LiveChannel[] = [];
   private sources: LiveSourceDiagnostic[] = [];
+  private playerPollTimer: NodeJS.Timeout | null = null;
 
   constructor(
     private readonly window: BaseWindow,
@@ -76,6 +80,9 @@ export class LiveManager {
     this.popups = new PopupManager(window);
     this.syncPinnedToDiscovered();
     void this.refreshAuth();
+    this.playerPollTimer = setInterval(() => {
+      void this.pollPlayerStatuses();
+    }, PLAYER_POLL_MS);
   }
 
   private get livesConfig(): LivesConfig {
@@ -90,6 +97,7 @@ export class LiveManager {
     return {
       layoutMode: cfg.layoutMode,
       muteByDefault: cfg.muteByDefault,
+      lowQualityTwitch: cfg.lowQualityTwitch ?? true,
       maxOpenStreams: cfg.maxOpenStreams,
       auth: { ...this.authStatus },
       isDiscovering: this.isDiscovering,
@@ -383,8 +391,30 @@ export class LiveManager {
 
   setLayoutMode(layoutMode: LiveLayoutMode): void {
     this.updateLivesConfig((prev) => ({ ...prev, layoutMode }));
+    if (layoutMode === 'hidden') {
+      this.focusedChannelId = null;
+    }
     this.applyZoomForMode();
     this.layout();
+  }
+
+  async toggleLowQualityTwitch(): Promise<void> {
+    const nextLow = !(this.livesConfig.lowQualityTwitch ?? true);
+    this.updateLivesConfig((prev) => ({ ...prev, lowQualityTwitch: nextLow }));
+    for (const panel of this.panels.values()) {
+      if (panel.state.platform !== 'twitch' || panel.view.webContents.isDestroyed()) continue;
+      try {
+        await panel.view.webContents.executeJavaScript(
+          nextLow
+            ? `localStorage.setItem('video-quality', '{"default":"160p30"}')`
+            : `localStorage.removeItem('video-quality')`,
+        );
+        panel.view.webContents.reload();
+      } catch {
+        // ignore if page isn't ready
+      }
+    }
+    this.onStateChange();
   }
 
   setFocusedChannel(channelId: string | null): void {
@@ -473,11 +503,46 @@ export class LiveManager {
   }
 
   dispose(): void {
+    if (this.playerPollTimer) {
+      clearInterval(this.playerPollTimer);
+      this.playerPollTimer = null;
+    }
     this.authManager.dispose();
     for (const [id, panel] of [...this.panels]) {
       this.removePanel(id, panel);
     }
     this.openOrder.length = 0;
+  }
+
+  private async pollPlayerStatuses(): Promise<void> {
+    if (this.panels.size === 0) return;
+    let changed = false;
+    await Promise.all(
+      [...this.panels.values()].map(async (panel) => {
+        const wc = panel.view.webContents;
+        if (wc.isDestroyed() || panel.state.isCrashed) return;
+        try {
+          const status = (await Promise.race([
+            wc.executeJavaScript(`(() => {
+              const videos = [...document.querySelectorAll('video')];
+              const active = videos.find(v => v.readyState >= 2 && v.videoWidth > 0) || videos[0];
+              if (!active) return 'unknown';
+              if (active.paused) return 'paused';
+              if (active.muted || active.volume === 0) return 'player-muted';
+              return 'playing';
+            })()`),
+            new Promise<LivePlayerStatus>((resolve) => setTimeout(() => resolve(panel.state.playerStatus), 1500)),
+          ])) as LivePlayerStatus;
+          if (status !== panel.state.playerStatus) {
+            panel.state.playerStatus = status;
+            changed = true;
+          }
+        } catch {
+          // ignore transient navigation errors
+        }
+      }),
+    );
+    if (changed) this.onStateChange();
   }
 
   private setChannelPinned(
@@ -539,7 +604,7 @@ export class LiveManager {
    */
   private currentTargetZoom(): number {
     if (this.focusedChannelId !== null) return FULL_ZOOM;
-    return this.livesConfig.layoutMode === 'pocket' ? POCKET_ZOOM : FULL_ZOOM;
+    return this.livesConfig.layoutMode === 'mini' ? MINI_ZOOM : FULL_ZOOM;
   }
 
   private applyZoomForMode(): void {
@@ -597,6 +662,7 @@ export class LiveManager {
       isCrashed: false,
       errorText: null,
       isMuted: initialMuted,
+      playerStatus: 'unknown',
       zoomFactor: initialZoom,
       hasPopup: false,
       pinned: channel.pinned,
@@ -631,6 +697,34 @@ export class LiveManager {
     );
 
     webContents.on('did-start-loading', () => update({ isLoading: true, errorText: null }));
+    let appliedTwitchLowQuality = false;
+    webContents.on('dom-ready', () => {
+      if (
+        channel.platform === 'twitch' &&
+        (this.livesConfig.lowQualityTwitch ?? true) &&
+        !appliedTwitchLowQuality &&
+        !webContents.isDestroyed()
+      ) {
+        appliedTwitchLowQuality = true;
+        void webContents
+          .executeJavaScript(
+            `(() => {
+              const cur = localStorage.getItem('video-quality');
+              if (cur !== '{"default":"160p30"}') {
+                localStorage.setItem('video-quality', '{"default":"160p30"}');
+                return true;
+              }
+              return false;
+            })()`,
+          )
+          .then((needsReload) => {
+            if (needsReload && !webContents.isDestroyed()) {
+              webContents.reload();
+            }
+          })
+          .catch(() => {});
+      }
+    });
     webContents.on('did-stop-loading', () => {
       update({ isLoading: false });
       const targetZoom = this.currentTargetZoom();
@@ -638,6 +732,9 @@ export class LiveManager {
         webContents.setZoomFactor(targetZoom);
         state.zoomFactor = targetZoom;
       }
+      setTimeout(() => {
+        void this.pollPlayerStatuses();
+      }, 2500);
     });
     webContents.on('did-fail-load', (_event, code, description, _url, isMainFrame) => {
       if (isMainFrame && code !== -3) update({ isLoading: false, errorText: description });

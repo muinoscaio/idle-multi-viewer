@@ -170,14 +170,40 @@
           <span id="lives-catalog-label" class="btn-label">Canais</span>
         </button>
 
+        <div class="lives-mode-group" role="group" aria-label="Modo de exibição das lives">
+          <button
+            id="btn-lives-mode-hidden"
+            type="button"
+            class="lives-mode-btn"
+            title="Modo Oculto: as lives continuam rodando em segundo plano sem vídeo na tela"
+          >
+            🙈 Oculto
+          </button>
+          <button
+            id="btn-lives-mode-mini"
+            type="button"
+            class="lives-mode-btn"
+            title="Modo Mini Cantinho: quadros bem pequenos no cantinho inferior direito"
+          >
+            ◳ Mini
+          </button>
+          <button
+            id="btn-lives-mode-grid"
+            type="button"
+            class="lives-mode-btn"
+            title="Modo Grade: lives grandes lado a lado"
+          >
+            ⊞ Grade
+          </button>
+        </div>
+
         <button
-          id="btn-lives-layout"
+          id="btn-lives-low-quality"
           type="button"
           class="ctrl-btn"
-          title="Alternar entre Modo Pocket (compacto) e Grade completa"
+          title="Forçar qualidade econômica (160p) na Twitch para gastar menos banda"
         >
-          <span class="btn-icon" aria-hidden="true">⊞</span>
-          <span id="lives-layout-label" class="btn-label">Pocket</span>
+          <span class="btn-label" id="lives-low-quality-label">160p</span>
         </button>
 
         <button
@@ -199,6 +225,20 @@
           <span class="btn-icon" aria-hidden="true">✕</span>
           <span class="btn-label">Fechar todas</span>
         </button>
+      </div>
+    </section>
+
+    <section id="lives-running-panel" class="lives-running-panel hidden" aria-label="Lives rodando em segundo plano">
+      <div class="lives-running-inner">
+        <div class="lives-running-header">
+          <div>
+            <h3 id="lives-running-title">Lives rodando em segundo plano</h3>
+            <p id="lives-running-subtitle">
+              Silenciadas no aplicativo, sem ocupar a tela. Clique em <strong>⛶ Ver / Chat</strong> em qualquer canal para abrir em tela cheia.
+            </p>
+          </div>
+        </div>
+        <div id="lives-running-cards" class="lives-running-cards"></div>
       </div>
     </section>
 

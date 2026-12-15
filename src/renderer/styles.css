@@ -1476,3 +1476,155 @@ button {
   font-weight: 600;
   white-space: nowrap;
 }
+
+/* 3-way Lives Mode Selector & Background Status Cards (v1.1.1) */
+.lives-mode-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  background-color: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.lives-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.lives-mode-btn:hover {
+  color: var(--text);
+  background-color: var(--surface-hover);
+}
+
+.lives-mode-btn.is-active {
+  color: #fff;
+  background-color: #9146ff;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.ctrl-btn--eco-on {
+  border-color: rgba(16, 185, 129, 0.5);
+  background-color: rgba(16, 185, 129, 0.15);
+  color: #6ee7b7;
+}
+
+.lives-running-panel {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 88px;
+  bottom: 0;
+  z-index: 8;
+  overflow-y: auto;
+  padding: 20px 24px;
+  background: radial-gradient(circle at top left, rgba(145, 70, 255, 0.07), transparent 40%),
+    var(--bg);
+}
+
+.lives-running-panel.is-mini-bg {
+  pointer-events: auto;
+}
+
+.lives-running-inner {
+  max-width: 960px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.lives-running-header h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.lives-running-header p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.lives-running-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 10px;
+}
+
+.live-running-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.live-running-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.live-running-card-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.live-player-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.live-player-badge--playing {
+  background-color: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  color: #6ee7b7;
+}
+
+.live-player-badge--warn {
+  background-color: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fcd34d;
+}
+
+.live-player-badge--muted {
+  background-color: rgba(145, 70, 255, 0.16);
+  border: 1px solid rgba(145, 70, 255, 0.38);
+  color: #d8b4fe;
+}
+
+.live-running-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.live-running-card-actions .btn {
+  flex: 1;
+  height: 28px;
+  font-size: 12px;
+}

@@ -6,15 +6,15 @@ Hub desktop multi-perfil em **Electron + TypeScript** para rodar, organizar e al
 
 ## Principais recursos
 
-- **🔴 Central de Lives (Twitch & Kick) com Modo Pocket (`v1.1.0`):**
+- **🔴 Central de Lives (Twitch & Kick) (`v1.1.1`):**
   - Aba dedicada **`🔴 Lives`** (`Ctrl+0`) no início da barra superior com sessão persistente própria (`persist:lives`) — faça login 1 vez na Twitch e na Kick.
   - **Botão 1 clique (`⚡ Carregar Lives Online`):** valida seu login (abrindo a janelinha de login automaticamente se precisar), detecta parceiros ao vivo nos jogos suportados (**PokeIdle**, **Farm Ricochet** e **UOIdle**) e abre as lives direto no hub.
-  - **Mutado no navegador (player ativo):** cada live abre silenciada no `WebContents` do aplicativo (`🔇 App mudo`), mantendo o player interno da Twitch/Kick desmutado e rodando normalmente em segundo plano enquanto você joga nas outras abas.
-  - **Modo Pocket + Chat + Tela Cheia:** visualize até 6 lives em quadros compactos leves, adicione/fixe canais manuais da Twitch ou Kick e clique em **`⛶`** em qualquer live para expandir em tela cheia e interagir no chat (`Esc` volta ao Pocket).
+  - **3 modos de exibição:** **`🙈 Oculto`** (as lives rodam em segundo plano sem vídeo na tela, só com cards de status real do player), **`◳ Mini`** (quadros bem pequenos encaixados no cantinho inferior direito) e **`⊞ Grade`** — além do botão **`⛶ Ver / Chat`** para expandir qualquer live em tela cheia (`Esc` volta).
+  - **Mutado no navegador + Qualidade 160p (Twitch):** cada live abre silenciada no `WebContents` do aplicativo (`🟢 Rodando · App mudo`) sem mutar o player do site, com aviso automático se o vídeo pausar ou pedir ação, e opção **`160p`** na Twitch para economizar banda.
 - **Perfis isolados (`persist:profile-1` a `persist:profile-4`):** cookies, contas Google e saves separados por perfil, sem conflito entre abas.
 - **Ligar / desligar perfis em 1 clique:** botões **`P1` `P2` `P3` `P4`** na barra superior (e botão **`✕`** no cabeçalho de cada painel) para ativar ou desativar rapidamente só as contas que você realmente joga naquele jogo — desligar um perfil já libera a memória dele na hora.
-- **Economia real de RAM e CPU sem pausar o idle:**
-  - Abas ocultas e janela minimizada reduzem automaticamente a renderização para **2 FPS** mantendo os timers JS e WebSockets ativos (`backgroundThrottling: false`), evitando que jogos em segundo plano travem a CPU.
+- **Economia real de RAM sem pausar o idle:**
+  - Mantém timers JS e WebSockets ativos em segundo plano (`backgroundThrottling: false`) enquanto oculta a renderização das abas inativas.
   - Botão **`⏾ Economizar RAM`** na barra superior para hibernar abas de outros jogos e limpar cache HTTP com 1 clique (sem perder logins nem saves).
   - Limite de heap V8 por painel (`--max-old-space-size=256`) para evitar vazamento de memória em sessões longas.
 - **Troca de conta Google corrigida:** User-Agent limpo de Chrome, permissão `storage-access` e recuperação automática de `Error 400` limpando apenas cookies do Google (preservando seus saves locais).

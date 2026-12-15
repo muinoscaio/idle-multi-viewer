@@ -77,7 +77,11 @@ export class LiveDiscoveryService {
         if (method !== 'Network.webSocketFrameReceived') return;
         const response = params.response as { payloadData?: unknown } | undefined;
         const payload = response?.payloadData;
-        if (typeof payload !== 'string' || payload.length < 20) return;
+        if (typeof payload !== 'string' || payload.length < 16) return;
+        // Refresh cache freshness on any PokeIdle `estado` delta frame even when `oficiais` didn't change
+        if (this.pokeIdleCache && payload.includes('"t":"estado"')) {
+          this.pokeIdleCache.updatedAt = Date.now();
+        }
         if (!payload.includes('"oficiais"') || (!payload.includes('"twitch"') && !payload.includes('"kick"'))) {
           return;
         }

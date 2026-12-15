@@ -50,6 +50,7 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   livesCloseChannel: 'idle-viewer:lives-close-channel',
   livesCloseAll: 'idle-viewer:lives-close-all',
   livesSetLayout: 'idle-viewer:lives-set-layout',
+  livesToggleLowQuality: 'idle-viewer:lives-toggle-low-quality',
   livesSetFocused: 'idle-viewer:lives-set-focused',
   livesSetCatalogOpen: 'idle-viewer:lives-set-catalog-open',
   livesToggleMute: 'idle-viewer:lives-toggle-mute',
@@ -199,6 +200,10 @@ const api: IdleViewerApi = {
 
   livesSetLayout(layoutMode: LiveLayoutMode): Promise<ViewerStateSnapshot> {
     return ipcRenderer.invoke(IPC_CHANNELS.livesSetLayout, layoutMode);
+  },
+
+  livesToggleLowQuality(): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.livesToggleLowQuality);
   },
 
   livesSetFocused(channelId: string | null): Promise<ViewerStateSnapshot> {

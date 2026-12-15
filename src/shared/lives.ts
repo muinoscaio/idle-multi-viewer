@@ -2,7 +2,9 @@ export type ActiveSection = 'games' | 'lives';
 
 export type LivePlatform = 'twitch' | 'kick';
 
-export type LiveLayoutMode = 'pocket' | 'grid';
+export type LiveLayoutMode = 'hidden' | 'mini' | 'grid';
+
+export type LivePlayerStatus = 'playing' | 'player-muted' | 'paused' | 'unknown';
 
 export type LiveAuthStatus = 'authenticated' | 'anonymous' | 'unknown';
 
@@ -20,6 +22,7 @@ export interface PinnedLiveChannel {
 export interface LivesConfig {
   layoutMode: LiveLayoutMode;
   muteByDefault: boolean;
+  lowQualityTwitch?: boolean;
   maxOpenStreams: number;
   pinnedChannels: PinnedLiveChannel[];
 }
@@ -69,6 +72,7 @@ export interface LivePanelRuntimeState {
   isCrashed: boolean;
   errorText: string | null;
   isMuted: boolean;
+  playerStatus: LivePlayerStatus;
   zoomFactor: number;
   hasPopup: boolean;
   pinned: boolean;
@@ -77,6 +81,7 @@ export interface LivePanelRuntimeState {
 export interface LivesSnapshot {
   layoutMode: LiveLayoutMode;
   muteByDefault: boolean;
+  lowQualityTwitch: boolean;
   maxOpenStreams: number;
   auth: Record<LivePlatform, LiveAuthStatus>;
   isDiscovering: boolean;

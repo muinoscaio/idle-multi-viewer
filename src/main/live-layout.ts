@@ -40,44 +40,41 @@ export function computeLivePanelRects(params: LiveLayoutParams): LivePanelRect[]
     return [rect(focusedChannelId, 0, 0, width, height)];
   }
 
+  // Hidden (background-only) mode: no video views drawn on screen;
+  // streams continue running silently in the background with status cards in the UI.
+  if (layoutMode === 'hidden') {
+    return [];
+  }
+
   const visible = channelIds.slice(0, 6);
   const count = visible.length;
-  const gap = Math.min(4, width, height);
+  const gap = Math.min(6, width, height);
 
-  if (layoutMode === 'pocket') {
-    // Pocket mode keeps compact tiles (smaller footprint even with 1–2 streams open)
-    // so users can keep multiple muted streams running lightly and still click chat or expand.
-    const cols = count <= 2 ? Math.max(2, count) : count <= 4 ? 2 : 3;
-    const rows = count <= 2 ? 2 : 2;
-    const tileW = Math.floor((width - gap * (cols - 1)) / cols);
-    const tileH = Math.floor((height - gap * (rows - 1)) / rows);
+  if (layoutMode === 'mini') {
+    // Mini Cantinho: ultra-compact tiles tucked neatly into the bottom-right corner!
+    const margin = Math.min(12, Math.floor(width / 20), Math.floor(height / 20));
+    const usableW = Math.max(0, width - margin * 2);
+    const usableH = Math.max(0, height - margin * 2);
 
-    if (count === 1) {
-      const pocketW = Math.min(width, Math.max(420, Math.min(620, tileW)));
-      const pocketH = Math.min(height, Math.max(300, Math.min(400, tileH)));
-      const x = Math.floor((width - pocketW) / 2);
-      const y = Math.floor(Math.min(24, Math.max(0, (height - pocketH) / 4)));
-      return [rect(visible[0], x, y, pocketW, pocketH)];
-    }
+    const maxCols = count <= 2 ? count : count <= 4 ? 2 : 3;
+    const rows = Math.ceil(count / maxCols);
+    const tileW = Math.min(340, Math.max(240, Math.floor((usableW - gap * (maxCols - 1)) / maxCols)));
+    const tileH = Math.min(220, Math.max(170, Math.floor((usableH - gap * (rows - 1)) / rows)));
+    const finalW = Math.min(tileW, Math.floor((usableW - gap * (maxCols - 1)) / maxCols));
+    const finalH = Math.min(tileH, Math.floor((usableH - gap * (rows - 1)) / rows));
 
-    if (count === 2) {
-      const pocketH = Math.min(height, Math.max(320, Math.min(440, tileH)));
-      const y = Math.floor(Math.min(20, Math.max(0, (height - pocketH) / 4)));
-      return [
-        rect(visible[0], 0, y, tileW, pocketH),
-        rect(visible[1], tileW + gap, y, width - (tileW + gap), pocketH),
-      ];
-    }
+    const totalGridW = maxCols * finalW + gap * (maxCols - 1);
+    const totalGridH = rows * finalH + gap * (rows - 1);
+    const startX = Math.max(margin, width - margin - totalGridW);
+    const startY = Math.max(margin, height - margin - totalGridH);
 
     const rects: LivePanelRect[] = [];
     for (let index = 0; index < count; index += 1) {
-      const col = index % cols;
-      const row = Math.floor(index / cols);
-      const x = col * (tileW + gap);
-      const y = row * (tileH + gap);
-      const w = col === cols - 1 ? width - x : tileW;
-      const h = row === rows - 1 ? height - y : tileH;
-      rects.push(rect(visible[index], x, y, w, h));
+      const col = index % maxCols;
+      const row = Math.floor(index / maxCols);
+      const x = startX + col * (finalW + gap);
+      const y = startY + row * (finalH + gap);
+      rects.push(rect(visible[index], x, y, finalW, finalH));
     }
     return rects;
   }

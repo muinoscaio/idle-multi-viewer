@@ -457,10 +457,6 @@ export class PanelManager {
 
     view.setBounds(bounds);
     view.setVisible(displayed);
-    const activeOnScreen = displayed && !this.window.isMinimized() && this.window.isVisible();
-    const game = this.config.games.find(({ id }) => id === panel.state.gameId);
-    const backgroundFps = game?.keepBackgroundFps ? 30 : 2;
-    view.webContents.setFrameRate(activeOnScreen ? 60 : backgroundFps);
     if (parking) {
       parking.contentView.removeChildView(view);
       const children = this.window.contentView.children;
@@ -485,7 +481,6 @@ export class PanelManager {
     });
     const { webContents } = view;
     webContents.setUserAgent(getCleanChromeUserAgent(webContents.getUserAgent()));
-    webContents.setFrameRate(2);
     const state: PanelRuntimeState = {
       gameId: game.id,
       profileId: profile.id,

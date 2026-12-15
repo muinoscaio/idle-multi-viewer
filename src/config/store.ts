@@ -323,13 +323,21 @@ function normalizeLivesConfig(rawLives: unknown): LivesConfig {
     return { ...DEFAULT_LIVES_CONFIG, pinnedChannels: [] };
   }
   const layoutMode: LiveLayoutMode =
-    rawLives.layoutMode === 'grid' || rawLives.layoutMode === 'pocket'
+    rawLives.layoutMode === 'hidden' ||
+    rawLives.layoutMode === 'mini' ||
+    rawLives.layoutMode === 'grid'
       ? rawLives.layoutMode
-      : DEFAULT_LIVES_CONFIG.layoutMode;
+      : rawLives.layoutMode === 'pocket'
+        ? 'mini'
+        : DEFAULT_LIVES_CONFIG.layoutMode;
   const muteByDefault =
     typeof rawLives.muteByDefault === 'boolean'
       ? rawLives.muteByDefault
       : DEFAULT_LIVES_CONFIG.muteByDefault;
+  const lowQualityTwitch =
+    typeof rawLives.lowQualityTwitch === 'boolean'
+      ? rawLives.lowQualityTwitch
+      : true;
   const maxOpenStreams =
     typeof rawLives.maxOpenStreams === 'number' &&
     Number.isInteger(rawLives.maxOpenStreams) &&
@@ -358,6 +366,7 @@ function normalizeLivesConfig(rawLives: unknown): LivesConfig {
   return {
     layoutMode,
     muteByDefault,
+    lowQualityTwitch,
     maxOpenStreams,
     pinnedChannels,
   };
