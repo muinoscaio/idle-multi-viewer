@@ -109,6 +109,131 @@
       </div>
     </header>
 
+    <section id="lives-toolbar" class="lives-toolbar hidden" aria-label="Controles das Lives">
+      <div class="lives-toolbar-left">
+        <button
+          id="btn-lives-load-online"
+          type="button"
+          class="ctrl-btn ctrl-btn--live-cta"
+          title="Validar login na Twitch/Kick e abrir automaticamente as lives parceiras ao vivo agora"
+        >
+          <span class="btn-icon" aria-hidden="true">⚡</span>
+          <span id="lives-load-label" class="btn-label">Carregar Lives Online</span>
+        </button>
+
+        <button
+          id="btn-lives-auth-twitch"
+          type="button"
+          class="ctrl-btn live-auth-btn live-auth-btn--twitch"
+          title="Status do login da Twitch na sessão de Lives (clique para entrar)"
+        >
+          <span class="live-auth-dot" aria-hidden="true"></span>
+          <span id="lives-auth-twitch-label">Twitch</span>
+        </button>
+
+        <button
+          id="btn-lives-auth-kick"
+          type="button"
+          class="ctrl-btn live-auth-btn live-auth-btn--kick"
+          title="Status do login da Kick na sessão de Lives (clique para entrar)"
+        >
+          <span class="live-auth-dot" aria-hidden="true"></span>
+          <span id="lives-auth-kick-label">Kick</span>
+        </button>
+      </div>
+
+      <div class="lives-toolbar-right">
+        <form id="lives-add-form" class="lives-add-form" novalidate>
+          <select id="lives-add-platform" class="lives-select" aria-label="Plataforma do canal">
+            <option value="twitch">Twitch</option>
+            <option value="kick">Kick</option>
+          </select>
+          <input
+            id="lives-add-input"
+            type="text"
+            class="lives-input"
+            placeholder="Canal ou URL (ex: twitch.tv/canal)"
+            autocomplete="off"
+          />
+          <button type="submit" class="ctrl-btn ctrl-btn--primary" title="Abrir canal na aba Lives">
+            + Abrir
+          </button>
+        </form>
+
+        <button
+          id="btn-lives-catalog"
+          type="button"
+          class="ctrl-btn"
+          title="Ver todos os canais parceiros detectados e favoritos"
+        >
+          <span class="btn-icon" aria-hidden="true">📡</span>
+          <span id="lives-catalog-label" class="btn-label">Canais</span>
+        </button>
+
+        <button
+          id="btn-lives-layout"
+          type="button"
+          class="ctrl-btn"
+          title="Alternar entre Modo Pocket (compacto) e Grade completa"
+        >
+          <span class="btn-icon" aria-hidden="true">⊞</span>
+          <span id="lives-layout-label" class="btn-label">Pocket</span>
+        </button>
+
+        <button
+          id="btn-lives-mute-all"
+          type="button"
+          class="ctrl-btn"
+          title="Silenciar todas as lives no navegador (mantém o player rodando sem mutar o site)"
+        >
+          <span class="btn-icon" aria-hidden="true">🔇</span>
+          <span class="btn-label">Mutar todas</span>
+        </button>
+
+        <button
+          id="btn-lives-close-all"
+          type="button"
+          class="ctrl-btn ctrl-btn--danger-soft"
+          title="Fechar todas as lives abertas e liberar RAM (mantém logins)"
+        >
+          <span class="btn-icon" aria-hidden="true">✕</span>
+          <span class="btn-label">Fechar todas</span>
+        </button>
+      </div>
+    </section>
+
+    <section id="lives-empty-panel" class="lives-empty-panel hidden" aria-label="Descoberta de Lives">
+      <div class="lives-empty-inner">
+        <div class="lives-hero">
+          <div class="lives-hero-badge">🔴 Central de Lives · Twitch &amp; Kick</div>
+          <h2>Assista lives parceiras sem atrapalhar seus idles</h2>
+          <p>
+            Cada live abre <strong>silenciada no navegador</strong> (com o player rodando
+            normalmente em segundo plano), em <strong>Modo Pocket</strong> compacto. Clique em
+            <strong>⛶</strong> em qualquer quadro para assistir em tela cheia ou interagir no chat.
+          </p>
+          <div class="lives-hero-actions">
+            <button id="btn-lives-hero-load" type="button" class="btn btn-live-cta">
+              ⚡ Carregar Lives Online
+            </button>
+            <button id="btn-lives-hero-refresh" type="button" class="btn btn-secondary">
+              ↻ Atualizar lista dos jogos
+            </button>
+          </div>
+        </div>
+
+        <div class="lives-sources-row" id="lives-sources-list"></div>
+
+        <div class="lives-channels-section">
+          <div class="lives-channels-header">
+            <h3 id="lives-channels-title">Canais detectados e favoritos</h3>
+            <span id="lives-last-updated" class="lives-last-updated"></span>
+          </div>
+          <div id="lives-channels-grid" class="lives-channels-grid"></div>
+        </div>
+      </div>
+    </section>
+
     <main id="panel-headers-layer" aria-label="Cabeçalhos dos painéis"></main>
 
     <div

@@ -55,6 +55,7 @@ export class PanelManager {
   private readonly popups: PopupManager;
   private focusedProfileId: string | null = null;
   private modalOpen = false;
+  private sectionActive = true;
   private panelRects: PanelRect[] = [];
 
   constructor(
@@ -63,6 +64,8 @@ export class PanelManager {
     private readonly onStateChange: () => void,
     private readonly persistConfig?: (config: AppConfig) => AppConfig,
     private readonly onBeforeLayout?: (bounds: { width: number; height: number }) => void,
+    private readonly onPanelCreated?: (gameId: string, webContents: WebContents) => void,
+    private readonly onSwitchToLives?: () => void,
   ) {
     this.popups = new PopupManager(window);
     window.on('minimize', this.placePanels);
@@ -72,7 +75,7 @@ export class PanelManager {
     this.setConfig(config);
   }
 
-  get snapshot(): ViewerStateSnapshot {
+  get baseSnapshot(): Omit<ViewerStateSnapshot, 'activeSection' | 'lives'> {
     return {
       config: this.config,
       activeGameId: this.config.activeGameId,
@@ -83,6 +86,27 @@ export class PanelManager {
       panelRects: this.panelRects,
       panels: Object.fromEntries([...this.panels].map(([key, panel]) => [key, { ...panel.state }])),
     };
+  }
+
+  get currentConfig(): AppConfig {
+    return this.config;
+  }
+
+  getGameWebContents(gameId: string): WebContents[] {
+    const list: WebContents[] = [];
+    for (const panel of this.panels.values()) {
+      if (panel.state.gameId === gameId && !panel.view.webContents.isDestroyed()) {
+        list.push(panel.view.webContents);
+      }
+    }
+    return list;
+  }
+
+  setSectionActive(active: boolean): void {
+    if (this.sectionActive === active) return;
+    this.sectionActive = active;
+    if (!active) this.focusedProfileId = null;
+    this.layout();
   }
 
   get controlStatus() {
@@ -215,7 +239,7 @@ export class PanelManager {
 
     const visibleRects = new Map(this.panelRects.map((rect) => [rect.profileId, rect]));
     for (const panel of this.panels.values()) {
-      const rect = !this.modalOpen && panel.state.gameId === game?.id
+      const rect = this.sectionActive && !this.modalOpen && panel.state.gameId === game?.id
         ? visibleRects.get(panel.state.profileId)
         : undefined;
       panel.displayed = rect !== undefined;
@@ -434,7 +458,9 @@ export class PanelManager {
     view.setBounds(bounds);
     view.setVisible(displayed);
     const activeOnScreen = displayed && !this.window.isMinimized() && this.window.isVisible();
-    view.webContents.setFrameRate(activeOnScreen ? 60 : 2);
+    const game = this.config.games.find(({ id }) => id === panel.state.gameId);
+    const backgroundFps = game?.keepBackgroundFps ? 30 : 2;
+    view.webContents.setFrameRate(activeOnScreen ? 60 : backgroundFps);
     if (parking) {
       parking.contentView.removeChildView(view);
       const children = this.window.contentView.children;
@@ -527,6 +553,12 @@ export class PanelManager {
         return;
       }
 
+      if ((input.control || input.meta) && !input.alt && !input.shift && input.key === '0') {
+        event.preventDefault();
+        this.onSwitchToLives?.();
+        return;
+      }
+
       if ((input.control || input.meta) && !input.alt && !input.shift && /^[1-9]$/.test(input.key)) {
         const targetGame = this.config.games[Number(input.key) - 1];
         if (targetGame) {
@@ -538,6 +570,7 @@ export class PanelManager {
       }
     });
 
+    this.onPanelCreated?.(game.id, webContents);
     void webContents.loadURL(game.url).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== 'ERR_ABORTED' && !state.isCrashed && state.errorText === null) {
         update({ isLoading: false, errorText: error.message });

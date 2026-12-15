@@ -2,8 +2,11 @@ import * as path from 'node:path';
 import { app, BaseWindow, WebContentsView } from 'electron';
 import { loadConfig, saveConfig } from '../config/store';
 import { IPC_CHANNELS } from '../shared/ipc';
-import type { AppConfig } from '../shared/types';
+import type { ActiveSection, LivesConfig } from '../shared/lives';
+import type { AppConfig, ViewerStateSnapshot } from '../shared/types';
 import { registerIpc } from './ipc';
+import { LiveDiscoveryService } from './live-discovery';
+import { getDefaultLivesConfig, LiveManager } from './lives';
 import { PanelManager } from './views';
 
 export function createMainWindow(): BaseWindow {
@@ -34,25 +37,93 @@ export function createMainWindow(): BaseWindow {
 
   let closing = false;
   let statePending = false;
+  let activeSection: ActiveSection = 'games';
+
+  const persistConfig = (config: AppConfig) => saveConfig(configPath, config);
+  const discovery = new LiveDiscoveryService();
+
+  let panels!: PanelManager;
+  let lives!: LiveManager;
+
+  const getSnapshot = (): ViewerStateSnapshot => ({
+    ...panels.baseSnapshot,
+    activeSection,
+    lives: lives.snapshot,
+  });
+
   const emitState = () => {
-    if (closing || statePending) return;
+    if (closing || statePending || !panels || !lives) return;
     statePending = true;
     queueMicrotask(() => {
       statePending = false;
       if (!closing && !controls.isDestroyed()) {
-        controls.send(IPC_CHANNELS.onStateChanged, panels.snapshot);
+        controls.send(IPC_CHANNELS.onStateChanged, getSnapshot());
       }
     });
   };
-  const persistConfig = (config: AppConfig) => saveConfig(configPath, config);
-  const panels = new PanelManager(window, loadConfig(configPath), emitState, persistConfig, sizeControls);
-  const unregisterIpc = registerIpc(controls, panels, persistConfig);
+
+  const setActiveSection = (section: ActiveSection) => {
+    if (activeSection === section) return;
+    activeSection = section;
+    panels.setSectionActive(section === 'games');
+    lives.setActive(section === 'lives');
+    emitState();
+  };
+
+  panels = new PanelManager(
+    window,
+    loadConfig(configPath),
+    emitState,
+    persistConfig,
+    sizeControls,
+    (gameId, wc) => {
+      if (gameId === 'pokeidle') {
+        discovery.observePokeIdleWebContents(wc);
+      }
+    },
+    () => setActiveSection('lives'),
+  );
+
+  lives = new LiveManager(
+    window,
+    discovery,
+    {
+      getConfig: () => panels.currentConfig,
+      getGameWebContents: (gameId) => panels.getGameWebContents(gameId),
+    },
+    emitState,
+    (updater: (prev: LivesConfig) => LivesConfig) => {
+      const current = panels.currentConfig;
+      const nextLives = updater(current.lives ?? getDefaultLivesConfig());
+      const saved = persistConfig({ ...current, lives: nextLives });
+      panels.setConfig(saved);
+      return saved;
+    },
+    () => panels.currentConfig,
+    (index) => {
+      const targetGame = panels.currentConfig.games[index];
+      if (targetGame) {
+        setActiveSection('games');
+        panels.switchGame(targetGame.id);
+      }
+    },
+  );
+
+  const unregisterIpc = registerIpc(
+    controls,
+    panels,
+    lives,
+    getSnapshot,
+    setActiveSection,
+    persistConfig,
+  );
 
   controls.setWindowOpenHandler(() => ({ action: 'deny' }));
   controls.on('will-frame-navigate', (event) => event.preventDefault());
   controls.on('will-redirect', (event) => event.preventDefault());
   const relayout = () => {
     panels.layout();
+    lives.layout();
   };
   controls.on('did-finish-load', relayout);
   window.on('resize', relayout);
@@ -64,6 +135,7 @@ export function createMainWindow(): BaseWindow {
   window.on('closed', () => {
     closing = true;
     unregisterIpc();
+    lives.dispose();
     panels.dispose();
     if (!controls.isDestroyed()) controls.close();
     app.quit();

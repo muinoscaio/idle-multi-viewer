@@ -1,4 +1,10 @@
 import type {
+  ActiveSection,
+  LiveLayoutMode,
+  LivePlatform,
+  LoadOnlineLivesResult,
+} from './lives';
+import type {
   AppConfig,
   GameConfig,
   LayoutMode,
@@ -10,6 +16,7 @@ import type {
 export const IPC_CHANNELS = {
   getState: 'idle-viewer:get-state',
   onStateChanged: 'idle-viewer:state-changed',
+  setActiveSection: 'idle-viewer:set-active-section',
   switchGame: 'idle-viewer:switch-game',
   setModalOpen: 'idle-viewer:set-modal-open',
   setFocusedProfile: 'idle-viewer:set-focused-profile',
@@ -31,6 +38,20 @@ export const IPC_CHANNELS = {
   updateGame: 'idle-viewer:update-game',
   deleteGame: 'idle-viewer:delete-game',
   updateProfiles: 'idle-viewer:update-profiles',
+  livesDiscover: 'idle-viewer:lives-discover',
+  livesLoadOnline: 'idle-viewer:lives-load-online',
+  livesOpenLogin: 'idle-viewer:lives-open-login',
+  livesOpenChannel: 'idle-viewer:lives-open-channel',
+  livesOpenChannelById: 'idle-viewer:lives-open-channel-by-id',
+  livesCloseChannel: 'idle-viewer:lives-close-channel',
+  livesCloseAll: 'idle-viewer:lives-close-all',
+  livesSetLayout: 'idle-viewer:lives-set-layout',
+  livesSetFocused: 'idle-viewer:lives-set-focused',
+  livesSetCatalogOpen: 'idle-viewer:lives-set-catalog-open',
+  livesToggleMute: 'idle-viewer:lives-toggle-mute',
+  livesMuteAll: 'idle-viewer:lives-mute-all',
+  livesReloadChannel: 'idle-viewer:lives-reload-channel',
+  livesTogglePin: 'idle-viewer:lives-toggle-pin',
 } as const;
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS];
@@ -38,6 +59,7 @@ export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS];
 export interface IdleViewerApi {
   getState(): Promise<ViewerStateSnapshot>;
   onStateChanged(listener: (state: ViewerStateSnapshot) => void): () => void;
+  setActiveSection(section: ActiveSection): Promise<ViewerStateSnapshot>;
   switchGame(gameId: string): Promise<ViewerStateSnapshot>;
   setModalOpen(open: boolean): Promise<ViewerStateSnapshot>;
   setFocusedProfile(profileId: ProfileId | null): Promise<ViewerStateSnapshot>;
@@ -63,6 +85,24 @@ export interface IdleViewerApi {
   updateGame(game: GameConfig): Promise<ViewerStateSnapshot>;
   deleteGame(gameId: string): Promise<ViewerStateSnapshot>;
   updateProfiles(profiles: ProfileConfig[]): Promise<ViewerStateSnapshot>;
+  livesDiscover(force?: boolean): Promise<ViewerStateSnapshot>;
+  livesLoadOnline(): Promise<LoadOnlineLivesResult>;
+  livesOpenLogin(platform: LivePlatform): Promise<ViewerStateSnapshot>;
+  livesOpenChannel(
+    input: string,
+    fallbackPlatform?: LivePlatform,
+    pin?: boolean,
+  ): Promise<ViewerStateSnapshot>;
+  livesOpenChannelById(channelId: string): Promise<ViewerStateSnapshot>;
+  livesCloseChannel(channelId: string): Promise<ViewerStateSnapshot>;
+  livesCloseAll(): Promise<ViewerStateSnapshot>;
+  livesSetLayout(layoutMode: LiveLayoutMode): Promise<ViewerStateSnapshot>;
+  livesSetFocused(channelId: string | null): Promise<ViewerStateSnapshot>;
+  livesSetCatalogOpen(open: boolean): Promise<ViewerStateSnapshot>;
+  livesToggleMute(channelId: string): Promise<ViewerStateSnapshot>;
+  livesMuteAll(): Promise<ViewerStateSnapshot>;
+  livesReloadChannel(channelId: string): Promise<void>;
+  livesTogglePin(channelId: string): Promise<ViewerStateSnapshot>;
 }
 
 declare global {

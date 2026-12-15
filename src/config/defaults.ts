@@ -1,4 +1,13 @@
+import type { LivesConfig } from '../shared/lives';
+import { DEFAULT_MAX_OPEN_LIVE_STREAMS } from '../shared/lives';
 import type { AppConfig, GameConfig, ProfileConfig } from '../shared/types';
+
+export const DEFAULT_LIVES_CONFIG: LivesConfig = {
+  layoutMode: 'pocket',
+  muteByDefault: true,
+  maxOpenStreams: DEFAULT_MAX_OPEN_LIVE_STREAMS,
+  pinnedChannels: [],
+};
 
 export const DEFAULT_PROFILES: readonly ProfileConfig[] = [
   {
@@ -47,6 +56,7 @@ export const DEFAULT_GAMES: readonly GameConfig[] = [
     profileIds: ['profile-1'],
     layoutMode: 'single-full',
     accentColor: '#10b981',
+    keepBackgroundFps: true,
   },
   {
     id: 'pokeafk',
@@ -75,6 +85,10 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
     profileIds: [...game.profileIds],
   })),
   globalMuted: false,
+  lives: {
+    ...DEFAULT_LIVES_CONFIG,
+    pinnedChannels: [],
+  },
 };
 
 /** Returns a fresh deep copy of the default application configuration. */
@@ -88,5 +102,9 @@ export function createDefaultConfig(): AppConfig {
       profileIds: [...game.profileIds],
     })),
     globalMuted: DEFAULT_APP_CONFIG.globalMuted,
+    lives: {
+      ...DEFAULT_LIVES_CONFIG,
+      pinnedChannels: [],
+    },
   };
 }

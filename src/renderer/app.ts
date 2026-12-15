@@ -1,5 +1,11 @@
 import type { IdleViewerApi } from '../shared/ipc.js';
 import type {
+  LiveChannel,
+  LivePanelRect,
+  LivePlatform,
+  LivesSnapshot,
+} from '../shared/lives.js';
+import type {
   GameConfig,
   LayoutMode,
   PanelRect,
@@ -8,6 +14,15 @@ import type {
   ProfileId,
   ViewerStateSnapshot,
 } from '../shared/types.js';
+
+const GAME_BADGE_LABELS: Record<string, string> = {
+  pokeidle: 'PokeIdle',
+  farmricochet: 'Farm',
+  uoidle: 'UOIdle',
+  pokeafk: 'PokeAFK',
+  pokehunt: 'PokeHunt',
+  manual: 'Manual',
+};
 
 const ZOOM_MIN = 0.5;
 const ZOOM_MAX = 2.0;
@@ -182,6 +197,32 @@ class IdleViewerController {
   private readonly globalMuteLabelEl = getRequiredElement<HTMLElement>('global-mute-label');
   private readonly btnSettings = getRequiredElement<HTMLButtonElement>('btn-settings');
   private readonly panelLayerEl = getRequiredElement<HTMLElement>('panel-headers-layer');
+  private readonly zoomGroupEl = this.btnZoomOut.parentElement as HTMLElement;
+
+  private readonly livesToolbarEl = getRequiredElement<HTMLElement>('lives-toolbar');
+  private readonly btnLivesLoadOnline = getRequiredElement<HTMLButtonElement>('btn-lives-load-online');
+  private readonly livesLoadLabelEl = getRequiredElement<HTMLElement>('lives-load-label');
+  private readonly btnLivesAuthTwitch = getRequiredElement<HTMLButtonElement>('btn-lives-auth-twitch');
+  private readonly livesAuthTwitchLabelEl = getRequiredElement<HTMLElement>('lives-auth-twitch-label');
+  private readonly btnLivesAuthKick = getRequiredElement<HTMLButtonElement>('btn-lives-auth-kick');
+  private readonly livesAuthKickLabelEl = getRequiredElement<HTMLElement>('lives-auth-kick-label');
+  private readonly livesAddForm = getRequiredElement<HTMLFormElement>('lives-add-form');
+  private readonly livesAddPlatform = getRequiredElement<HTMLSelectElement>('lives-add-platform');
+  private readonly livesAddInput = getRequiredElement<HTMLInputElement>('lives-add-input');
+  private readonly btnLivesCatalog = getRequiredElement<HTMLButtonElement>('btn-lives-catalog');
+  private readonly livesCatalogLabelEl = getRequiredElement<HTMLElement>('lives-catalog-label');
+  private readonly btnLivesLayout = getRequiredElement<HTMLButtonElement>('btn-lives-layout');
+  private readonly livesLayoutLabelEl = getRequiredElement<HTMLElement>('lives-layout-label');
+  private readonly btnLivesMuteAll = getRequiredElement<HTMLButtonElement>('btn-lives-mute-all');
+  private readonly btnLivesCloseAll = getRequiredElement<HTMLButtonElement>('btn-lives-close-all');
+
+  private readonly livesEmptyPanelEl = getRequiredElement<HTMLElement>('lives-empty-panel');
+  private readonly btnLivesHeroLoad = getRequiredElement<HTMLButtonElement>('btn-lives-hero-load');
+  private readonly btnLivesHeroRefresh = getRequiredElement<HTMLButtonElement>('btn-lives-hero-refresh');
+  private readonly livesSourcesListEl = getRequiredElement<HTMLElement>('lives-sources-list');
+  private readonly livesLastUpdatedEl = getRequiredElement<HTMLElement>('lives-last-updated');
+  private readonly livesChannelsGridEl = getRequiredElement<HTMLElement>('lives-channels-grid');
+  private isLoadingOnlineLives = false;
 
   private readonly modalEl = getRequiredElement<HTMLElement>('settings-modal');
   private readonly modalBackdropEl = getRequiredElement<HTMLElement>('modal-backdrop');
@@ -238,7 +279,7 @@ class IdleViewerController {
     });
   }
 
-  private showToast(message: string): void {
+  private showToast(message: string, kind: 'info' | 'error' = 'error'): void {
     if (!this.toastEl) {
       const toast = document.createElement('div');
       toast.className = 'action-toast hidden';
@@ -255,7 +296,8 @@ class IdleViewerController {
       window.clearTimeout(this.toastTimer);
     }
 
-    this.toastEl.textContent = `⚠ ${message}`;
+    this.toastEl.classList.toggle('action-toast--info', kind === 'info');
+    this.toastEl.textContent = kind === 'info' ? `✓ ${message}` : `⚠ ${message}`;
     this.toastEl.title = `${message} (clique para dispensar)`;
     this.toastEl.classList.remove('hidden');
 
@@ -277,7 +319,11 @@ class IdleViewerController {
 
   private bindEvents(): void {
     this.btnExitFocus.addEventListener('click', () => {
-      this.runAction(this.api.setFocusedProfile(null));
+      if (this.state?.activeSection === 'lives') {
+        this.runAction(this.api.livesSetFocused(null));
+      } else {
+        this.runAction(this.api.setFocusedProfile(null));
+      }
     });
 
     this.btnLayout.addEventListener('click', () => {
@@ -302,6 +348,7 @@ class IdleViewerController {
             count > 0
               ? `RAM liberada: ${count} painel(is) de jogos inativos hibernados.`
               : 'Nenhum jogo inativo em memória no momento.',
+            'info',
           );
         }),
       );
@@ -328,6 +375,82 @@ class IdleViewerController {
 
     this.btnSettings.addEventListener('click', () => {
       this.runAction(this.openModal());
+    });
+
+    const triggerLoadOnlineLives = () => {
+      if (this.isLoadingOnlineLives) return;
+      this.isLoadingOnlineLives = true;
+      this.updateLivesLoadButtonState();
+      this.runAction(
+        this.api
+          .livesLoadOnline()
+          .then((result) => {
+            if (result.message) {
+              this.showToast(result.message, result.openedCount > 0 || result.liveFoundCount > 0 ? 'info' : 'error');
+            }
+          })
+          .finally(() => {
+            this.isLoadingOnlineLives = false;
+            this.updateLivesLoadButtonState();
+          }),
+        'Erro ao carregar lives online.',
+      );
+    };
+
+    this.btnLivesLoadOnline.addEventListener('click', triggerLoadOnlineLives);
+    this.btnLivesHeroLoad.addEventListener('click', triggerLoadOnlineLives);
+    this.btnLivesHeroRefresh.addEventListener('click', () => {
+      this.runAction(this.api.livesDiscover(true), 'Erro ao atualizar lista de lives.');
+    });
+
+    this.btnLivesAuthTwitch.addEventListener('click', () => {
+      this.runAction(this.api.livesOpenLogin('twitch'), 'Erro ao abrir login da Twitch.');
+    });
+
+    this.btnLivesAuthKick.addEventListener('click', () => {
+      this.runAction(this.api.livesOpenLogin('kick'), 'Erro ao abrir login da Kick.');
+    });
+
+    this.livesAddForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const raw = this.livesAddInput.value.trim();
+      if (!raw) return;
+      const platform = this.livesAddPlatform.value === 'kick' ? 'kick' : 'twitch';
+      this.runAction(
+        this.api.livesOpenChannel(raw, platform, false).then(() => {
+          this.livesAddInput.value = '';
+        }),
+        'Canal inválido. Informe o nome ou link da Twitch/Kick.',
+      );
+    });
+
+    this.btnLivesCatalog.addEventListener('click', () => {
+      if (!this.state) return;
+      const nextOpen = !this.state.lives.catalogOpen;
+      this.runAction(
+        this.api.livesSetCatalogOpen(nextOpen).then(() => {
+          if (nextOpen) return this.api.livesDiscover(false);
+          return undefined;
+        }),
+      );
+    });
+
+    this.btnLivesLayout.addEventListener('click', () => {
+      if (!this.state) return;
+      const nextMode = this.state.lives.layoutMode === 'pocket' ? 'grid' : 'pocket';
+      this.runAction(this.api.livesSetLayout(nextMode));
+    });
+
+    this.btnLivesMuteAll.addEventListener('click', () => {
+      this.runAction(
+        this.api.livesMuteAll().then(() => {
+          this.showToast('Todas as lives silenciadas no navegador (players ativos).', 'info');
+        }),
+      );
+    });
+
+    this.btnLivesCloseAll.addEventListener('click', () => {
+      this.runAction(this.api.livesCloseAll());
     });
 
     this.modalBackdropEl.addEventListener('click', () => {
@@ -418,6 +541,12 @@ class IdleViewerController {
       if (this.state.modalOpen) {
         event.preventDefault();
         this.runAction(this.closeModal());
+      } else if (this.state.activeSection === 'lives' && this.state.lives.catalogOpen) {
+        event.preventDefault();
+        this.runAction(this.api.livesSetCatalogOpen(false));
+      } else if (this.state.activeSection === 'lives' && this.state.lives.focusedChannelId !== null) {
+        event.preventDefault();
+        this.runAction(this.api.livesSetFocused(null));
       } else if (this.state.focusedProfileId !== null) {
         event.preventDefault();
         this.runAction(this.api.setFocusedProfile(null));
@@ -436,6 +565,12 @@ class IdleViewerController {
         target.tagName === 'TEXTAREA' ||
         target.tagName === 'SELECT')
     ) {
+      return;
+    }
+
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key === '0') {
+      event.preventDefault();
+      this.runAction(this.api.setActiveSection('lives'));
       return;
     }
 
@@ -521,14 +656,24 @@ class IdleViewerController {
       this.topBarEl.style.height = `${nextState.topBarHeight}px`;
     }
 
+    const isLivesSection = nextState.activeSection === 'lives';
     const activeGame = findActiveGame(nextState);
-    if (activeGame?.accentColor) {
+    if (isLivesSection) {
+      document.documentElement.style.setProperty('--accent', '#ef4444');
+    } else if (activeGame?.accentColor) {
       document.documentElement.style.setProperty('--accent', activeGame.accentColor);
     }
 
     this.renderGameTabs(nextState, activeGame);
     this.renderGlobalControls(nextState, activeGame);
-    this.renderPanelHeaders(nextState, activeGame);
+    this.renderLivesToolbar(nextState);
+
+    if (isLivesSection) {
+      this.renderLivesWorkspace(nextState);
+    } else {
+      this.livesEmptyPanelEl.classList.add('hidden');
+      this.renderPanelHeaders(nextState, activeGame);
+    }
 
     if (nextState.modalOpen && !wasModalOpen) {
       if (!this.gameDraft || this.profileDrafts.length === 0) {
@@ -552,11 +697,52 @@ class IdleViewerController {
   ): void {
     this.gameTabsEl.textContent = '';
 
+    // Dedicated Lives tab pinned first on the left (Ctrl+0)
+    const livesTab = document.createElement('button');
+    livesTab.type = 'button';
+    livesTab.className = 'game-tab game-tab--lives';
+    if (state.activeSection === 'lives') {
+      livesTab.classList.add('active');
+    }
+    const openLivesCount = state.lives.openChannelIds.length;
+    if (openLivesCount > 0) {
+      livesTab.classList.add('has-open-lives');
+    }
+    livesTab.title =
+      openLivesCount > 0
+        ? `Central de Lives — ${openLivesCount} live(s) aberta(s) (Ctrl+0)`
+        : 'Central de Lives — Twitch e Kick (Ctrl+0)';
+
+    const livesDot = document.createElement('span');
+    livesDot.className = 'game-tab-dot';
+
+    const livesName = document.createElement('span');
+    livesName.className = 'game-tab-name';
+    livesName.textContent = 'Lives';
+
+    const livesBadge = document.createElement('span');
+    livesBadge.className = 'game-tab-badge';
+    livesBadge.textContent = String(openLivesCount);
+
+    livesTab.append(livesDot, livesName, livesBadge);
+    livesTab.addEventListener('click', () => {
+      const firstOpen = state.lives.lastDiscoveredAt === null;
+      this.runAction(
+        this.api.setActiveSection('lives').then(() => {
+          if (firstOpen) {
+            return this.api.livesDiscover(false);
+          }
+          return undefined;
+        }),
+      );
+    });
+    this.gameTabsEl.appendChild(livesTab);
+
     state.config.games.forEach((game, index) => {
       const tab = document.createElement('button');
       tab.type = 'button';
       tab.className = 'game-tab';
-      if (game.id === activeGame?.id) {
+      if (state.activeSection === 'games' && game.id === activeGame?.id) {
         tab.classList.add('active');
       }
       if (game.accentColor) {
@@ -589,8 +775,21 @@ class IdleViewerController {
     state: ViewerStateSnapshot,
     activeGame: GameConfig | undefined,
   ): void {
+    const isLives = state.activeSection === 'lives';
+    this.profileTogglesEl.classList.toggle('hidden', isLives);
+    this.btnLayout.classList.toggle('hidden', isLives);
+    this.btnReloadAll.classList.toggle('hidden', isLives);
+    this.zoomGroupEl.classList.toggle('hidden', isLives);
+    this.btnGlobalMute.classList.toggle('hidden', isLives);
+
+    const hasFocus = isLives
+      ? state.lives.focusedChannelId !== null
+      : state.focusedProfileId !== null;
+    this.btnExitFocus.classList.toggle('hidden', !hasFocus);
+
+    if (isLives) return;
+
     this.renderProfileToggles(state, activeGame);
-    this.btnExitFocus.classList.toggle('hidden', state.focusedProfileId === null);
 
     if (activeGame) {
       const allowedLayouts = getAllowedLayoutsForCount(activeGame.profileIds.length);
@@ -694,6 +893,318 @@ class IdleViewerController {
         layoutMode: nextLayout,
       }),
     );
+  }
+
+  private updateLivesLoadButtonState(): void {
+    const busy = this.isLoadingOnlineLives || Boolean(this.state?.lives.isDiscovering);
+    this.btnLivesLoadOnline.disabled = busy;
+    this.btnLivesHeroLoad.disabled = busy;
+    this.livesLoadLabelEl.textContent = busy ? 'Buscando lives...' : 'Carregar Lives Online';
+  }
+
+  private renderLivesToolbar(state: ViewerStateSnapshot): void {
+    const isLives = state.activeSection === 'lives';
+    this.livesToolbarEl.classList.toggle('hidden', !isLives);
+    if (!isLives) return;
+
+    const { lives } = state;
+    this.updateLivesLoadButtonState();
+
+    const twitchAuthed = lives.auth.twitch === 'authenticated';
+    this.btnLivesAuthTwitch.classList.toggle('is-auth', twitchAuthed);
+    this.livesAuthTwitchLabelEl.textContent = twitchAuthed ? 'Twitch ✓' : 'Entrar Twitch';
+
+    const kickAuthed = lives.auth.kick === 'authenticated';
+    this.btnLivesAuthKick.classList.toggle('is-auth', kickAuthed);
+    this.livesAuthKickLabelEl.textContent = kickAuthed ? 'Kick ✓' : 'Entrar Kick';
+
+    const liveNowCount = lives.discoveredChannels.filter((c) => c.live === true).length;
+    this.btnLivesCatalog.classList.toggle('ctrl-btn--accent', lives.catalogOpen);
+    this.livesCatalogLabelEl.textContent = lives.catalogOpen
+      ? 'Voltar p/ Lives'
+      : liveNowCount > 0
+        ? `Canais (${liveNowCount} live)`
+        : 'Canais';
+
+    this.livesLayoutLabelEl.textContent = lives.layoutMode === 'pocket' ? 'Pocket' : 'Grade';
+    this.btnLivesCloseAll.disabled = lives.openChannelIds.length === 0;
+    this.btnLivesMuteAll.disabled = lives.openChannelIds.length === 0;
+  }
+
+  private renderLivesWorkspace(state: ViewerStateSnapshot): void {
+    const { lives } = state;
+    const hasOpen = lives.openChannelIds.length > 0;
+    const showCatalog = (!hasOpen || lives.catalogOpen) && !state.modalOpen;
+    this.panelLayerEl.textContent = '';
+
+    if (showCatalog || state.modalOpen) {
+      this.livesEmptyPanelEl.classList.toggle('hidden', state.modalOpen);
+      if (!state.modalOpen) {
+        this.renderLivesDiscoveryPanel(lives);
+      }
+      return;
+    }
+
+    this.livesEmptyPanelEl.classList.add('hidden');
+    for (const rect of lives.panelRects) {
+      this.panelLayerEl.appendChild(this.buildLivePanelCell(lives, rect));
+    }
+  }
+
+  private renderLivesDiscoveryPanel(lives: LivesSnapshot): void {
+    this.livesSourcesListEl.textContent = '';
+    if (lives.sources.length === 0) {
+      const defaults = [
+        { name: 'PokeIdle', msg: 'Clique em "Carregar Lives Online" para detectar parceiros ao vivo.' },
+        { name: 'Farm Ricochet', msg: 'Usa sua sessão logada do jogo para listar canais da Twitch e Kick.' },
+        { name: 'UOIdle', msg: 'Detecta lives oficiais na Kick e na Twitch.' },
+      ];
+      for (const item of defaults) {
+        const card = document.createElement('div');
+        card.className = 'live-source-card';
+        const top = document.createElement('div');
+        top.className = 'live-source-card-top';
+        const name = document.createElement('span');
+        name.className = 'live-source-name';
+        name.textContent = item.name;
+        const badge = document.createElement('span');
+        badge.className = 'live-source-badge';
+        badge.textContent = 'Pronto';
+        top.append(name, badge);
+        const msg = document.createElement('div');
+        msg.className = 'live-source-msg';
+        msg.textContent = item.msg;
+        card.append(top, msg);
+        this.livesSourcesListEl.appendChild(card);
+      }
+    } else {
+      for (const src of lives.sources) {
+        const card = document.createElement('div');
+        card.className = 'live-source-card';
+        const top = document.createElement('div');
+        top.className = 'live-source-card-top';
+        const name = document.createElement('span');
+        name.className = 'live-source-name';
+        name.textContent = src.gameName;
+        const badge = document.createElement('span');
+        badge.className =
+          src.liveCount > 0
+            ? 'live-source-badge is-live'
+            : src.status === 'ok'
+              ? 'live-source-badge'
+              : 'live-source-badge is-warn';
+        badge.textContent =
+          src.liveCount > 0
+            ? `${src.liveCount} ao vivo`
+            : src.status === 'ok'
+              ? `${src.totalCount} parceiro(s)`
+              : src.status === 'auth-required'
+                ? 'Login no jogo'
+                : src.status === 'waiting-game'
+                  ? 'Abrir jogo'
+                  : 'Indisponível';
+        top.append(name, badge);
+        const msg = document.createElement('div');
+        msg.className = 'live-source-msg';
+        msg.textContent = src.message ?? '';
+        card.append(top, msg);
+        this.livesSourcesListEl.appendChild(card);
+      }
+    }
+
+    if (lives.lastDiscoveredAt) {
+      const timeStr = new Date(lives.lastDiscoveredAt).toLocaleTimeString('pt-BR', {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      this.livesLastUpdatedEl.textContent = `Última verificação: ${timeStr}`;
+    } else {
+      this.livesLastUpdatedEl.textContent = '';
+    }
+
+    this.livesChannelsGridEl.textContent = '';
+    if (lives.discoveredChannels.length === 0) {
+      const note = document.createElement('div');
+      note.className = 'live-empty-note';
+      note.textContent =
+        'Nenhum canal carregado ainda. Clique em "Carregar Lives Online" acima ou adicione qualquer canal da Twitch/Kick na barra superior.';
+      this.livesChannelsGridEl.appendChild(note);
+      return;
+    }
+
+    for (const channel of lives.discoveredChannels) {
+      this.livesChannelsGridEl.appendChild(this.buildDiscoveredChannelCard(channel));
+    }
+  }
+
+  private buildDiscoveredChannelCard(channel: LiveChannel): HTMLElement {
+    const card = document.createElement('div');
+    card.className = channel.live === true ? 'live-channel-card is-live' : 'live-channel-card';
+
+    const top = document.createElement('div');
+    top.className = 'live-channel-card-top';
+
+    const name = document.createElement('span');
+    name.className = 'live-channel-name';
+    name.textContent = channel.name;
+    name.title = channel.url;
+
+    const plat = document.createElement('span');
+    plat.className = `live-platform-pill live-platform-pill--${channel.platform}`;
+    plat.textContent = channel.platform === 'twitch' ? 'Twitch' : 'Kick';
+
+    top.append(name, plat);
+
+    const meta = document.createElement('div');
+    meta.className = 'live-channel-meta';
+
+    if (channel.live === true) {
+      const livePill = document.createElement('span');
+      livePill.className = 'live-status-pill live-status-pill--online';
+      livePill.textContent =
+        typeof channel.viewers === 'number' ? `AO VIVO · ${channel.viewers}` : 'AO VIVO';
+      meta.appendChild(livePill);
+    } else if (channel.live === false) {
+      const offPill = document.createElement('span');
+      offPill.className = 'live-status-pill live-status-pill--offline';
+      offPill.textContent = 'Offline';
+      meta.appendChild(offPill);
+    }
+
+    for (const gid of channel.gameIds) {
+      const badge = document.createElement('span');
+      badge.className = 'live-game-pill';
+      badge.textContent = GAME_BADGE_LABELS[gid] ?? gid;
+      meta.appendChild(badge);
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'live-channel-actions';
+
+    const openBtn = document.createElement('button');
+    openBtn.type = 'button';
+    openBtn.className = channel.live === true ? 'btn btn-live-cta' : 'btn btn-secondary';
+    openBtn.textContent = 'Abrir no Pocket';
+    openBtn.addEventListener('click', () => {
+      this.runAction(this.api.livesOpenChannelById(channel.id));
+    });
+
+    const pinBtn = document.createElement('button');
+    pinBtn.type = 'button';
+    pinBtn.className = channel.pinned ? 'panel-btn panel-btn--pin is-pinned' : 'panel-btn panel-btn--pin';
+    pinBtn.textContent = '📌';
+    pinBtn.title = channel.pinned ? 'Remover dos favoritos' : 'Fixar nos favoritos';
+    pinBtn.addEventListener('click', () => {
+      this.runAction(this.api.livesTogglePin(channel.id));
+    });
+
+    actions.append(openBtn, pinBtn);
+    card.append(top, meta, actions);
+    return card;
+  }
+
+  private buildLivePanelCell(lives: LivesSnapshot, rect: LivePanelRect): HTMLElement {
+    const panel = lives.panels[rect.channelId];
+    const isFocused = lives.focusedChannelId === rect.channelId;
+    const hasError = Boolean(panel?.isCrashed || panel?.errorText);
+    const platform: LivePlatform = panel?.platform ?? 'twitch';
+
+    const cell = document.createElement('div');
+    cell.className = 'panel-cell';
+    if (isFocused) cell.classList.add('panel-cell--focused');
+    if (hasError) cell.classList.add('panel-cell--error');
+    cell.style.setProperty('--panel-accent', platform === 'twitch' ? '#9146ff' : '#53fc18');
+    cell.style.left = `${rect.x}px`;
+    cell.style.top = `${rect.y}px`;
+    cell.style.width = `${rect.width}px`;
+    cell.style.height = `${rect.height}px`;
+
+    const header = document.createElement('div');
+    header.className = hasError ? 'panel-header panel-header--error' : 'panel-header';
+    header.style.height = `${rect.headerHeight}px`;
+
+    const left = document.createElement('div');
+    left.className = 'panel-header-left';
+
+    const platPill = document.createElement('span');
+    platPill.className = `live-platform-pill live-platform-pill--${platform}`;
+    platPill.textContent = platform === 'twitch' ? 'Twitch' : 'Kick';
+
+    const nameEl = document.createElement('span');
+    nameEl.className = 'panel-profile-name';
+    nameEl.textContent = panel?.name ?? rect.channelId;
+    nameEl.title = panel?.url ?? '';
+
+    left.append(platPill, nameEl);
+
+    for (const gid of panel?.gameIds ?? []) {
+      const gamePill = document.createElement('span');
+      gamePill.className = 'live-game-pill';
+      gamePill.textContent = GAME_BADGE_LABELS[gid] ?? gid;
+      left.appendChild(gamePill);
+    }
+
+    if (panel?.isMuted) {
+      const mutedPill = document.createElement('span');
+      mutedPill.className = 'panel-muted-pill';
+      mutedPill.textContent = '🔇 App mudo';
+      mutedPill.title = 'Silenciado no navegador (o player continua rodando sem mutar o site)';
+      left.appendChild(mutedPill);
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'panel-actions';
+
+    actions.appendChild(
+      createPanelButton(
+        '📌',
+        panel?.pinned ? 'Desafixar canal' : 'Fixar canal nos favoritos',
+        panel?.pinned ? 'panel-btn--pin is-pinned' : 'panel-btn--pin',
+        () => {
+          this.runAction(this.api.livesTogglePin(rect.channelId));
+        },
+      ),
+    );
+
+    actions.appendChild(
+      createPanelButton(
+        panel?.isMuted ? '🔇' : '🔊',
+        panel?.isMuted
+          ? 'Ativar áudio desta live no app'
+          : 'Silenciar esta live no navegador (mantém o player rodando)',
+        panel?.isMuted ? 'panel-btn--muted' : null,
+        () => {
+          this.runAction(this.api.livesToggleMute(rect.channelId));
+        },
+      ),
+    );
+
+    actions.appendChild(
+      createPanelButton('↻', 'Recarregar esta live', null, () => {
+        this.runAction(this.api.livesReloadChannel(rect.channelId));
+      }),
+    );
+
+    actions.appendChild(
+      createPanelButton(
+        isFocused ? '⤢' : '⛶',
+        isFocused ? 'Voltar para o Modo Pocket (Esc)' : 'Assistir em Tela Cheia / Interagir no chat',
+        isFocused ? 'panel-btn--active' : null,
+        () => {
+          this.runAction(this.api.livesSetFocused(isFocused ? null : rect.channelId));
+        },
+      ),
+    );
+
+    actions.appendChild(
+      createPanelButton('✕', 'Fechar esta live e liberar RAM', 'panel-btn--close', () => {
+        this.runAction(this.api.livesCloseChannel(rect.channelId));
+      }),
+    );
+
+    header.append(left, actions);
+    cell.appendChild(header);
+    return cell;
   }
 
   private renderPanelHeaders(

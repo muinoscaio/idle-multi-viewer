@@ -12,6 +12,17 @@ export function restrictWebNavigation(contents: WebContents): void {
   contents.on('will-redirect', restrictMainFrame);
 }
 
+function parseWindowFeatures(features: string): { width?: number; height?: number } {
+  const widthMatch = /(?:^|,)\s*width=(\d+)/i.exec(features);
+  const heightMatch = /(?:^|,)\s*height=(\d+)/i.exec(features);
+  const width = widthMatch ? Number(widthMatch[1]) : undefined;
+  const height = heightMatch ? Number(heightMatch[1]) : undefined;
+  return {
+    width: width && Number.isFinite(width) && width >= 180 && width <= 1920 ? width : undefined,
+    height: height && Number.isFinite(height) && height >= 120 && height <= 1200 ? height : undefined,
+  };
+}
+
 export class PopupManager {
   private readonly windows = new Map<string, BrowserWindow>();
 
@@ -32,7 +43,7 @@ export class PopupManager {
       nodeIntegrationInWorker: false,
       webviewTag: false,
     };
-    contents.setWindowOpenHandler(({ url }) => {
+    contents.setWindowOpenHandler(({ url, features }) => {
       if (url !== '' && url !== 'about:blank' && !isValidHttpUrl(url)) {
         return { action: 'deny' };
       }
@@ -42,13 +53,20 @@ export class PopupManager {
         return { action: 'deny' };
       }
 
+      const requested = parseWindowFeatures(features ?? '');
+      const isCompactPip =
+        (url === '' || url === 'about:blank') &&
+        requested.width !== undefined &&
+        requested.width <= 720;
+
       return {
         action: 'allow',
         overrideBrowserWindowOptions: {
-          parent: this.parent,
+          parent: isCompactPip ? undefined : this.parent,
+          alwaysOnTop: isCompactPip,
           modal: false,
-          width: 1100,
-          height: 780,
+          width: requested.width ?? 1100,
+          height: requested.height ?? 780,
           autoHideMenuBar: true,
           webPreferences: {
             ...webPreferences,

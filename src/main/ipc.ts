@@ -1,7 +1,21 @@
 import { ipcMain, type IpcMainInvokeEvent, type WebContents } from 'electron';
 import { isValidHttpUrl, validateAndNormalizeConfig } from '../config/store';
 import { IPC_CHANNELS, type IpcChannel } from '../shared/ipc';
-import { LAYOUT_MODES, type AppConfig, type GameConfig, type LayoutMode, type ProfileConfig } from '../shared/types';
+import {
+  LIVES_PARTITION,
+  type ActiveSection,
+  type LiveLayoutMode,
+  type LivePlatform,
+} from '../shared/lives';
+import {
+  LAYOUT_MODES,
+  type AppConfig,
+  type GameConfig,
+  type LayoutMode,
+  type ProfileConfig,
+  type ViewerStateSnapshot,
+} from '../shared/types';
+import type { LiveManager } from './lives';
 import type { PanelManager } from './views';
 
 function requireValid(condition: unknown, message: string): asserts condition {
@@ -20,11 +34,24 @@ function isLayout(value: unknown): value is LayoutMode {
   return LAYOUT_MODES.some((mode) => mode === value);
 }
 
+function isLivePlatform(value: unknown): value is LivePlatform {
+  return value === 'twitch' || value === 'kick';
+}
+
+function isLiveLayout(value: unknown): value is LiveLayoutMode {
+  return value === 'pocket' || value === 'grid';
+}
+
+function isActiveSection(value: unknown): value is ActiveSection {
+  return value === 'games' || value === 'lives';
+}
+
 function isGame(value: unknown): value is GameConfig {
   return isRecord(value) && isText(value.id) && isText(value.name) && isValidHttpUrl(value.url)
     && Array.isArray(value.profileIds) && value.profileIds.length > 0 && value.profileIds.every(isText)
     && isLayout(value.layoutMode)
     && (value.accentColor === undefined || isText(value.accentColor))
+    && (value.keepBackgroundFps === undefined || typeof value.keepBackgroundFps === 'boolean')
     && (value.maxProfiles === undefined
       || (typeof value.maxProfiles === 'number' && Number.isSafeInteger(value.maxProfiles) && value.maxProfiles >= 1));
 }
@@ -32,6 +59,7 @@ function isGame(value: unknown): value is GameConfig {
 function isProfile(value: unknown): value is ProfileConfig {
   return isRecord(value) && isText(value.id) && isText(value.label)
     && typeof value.partition === 'string' && value.partition.trim().startsWith('persist:')
+    && value.partition.trim() !== LIVES_PARTITION
     && isText(value.partition.trim().slice('persist:'.length))
     && (value.chromeProfileHint === undefined || isText(value.chromeProfileHint));
 }
@@ -56,10 +84,13 @@ type Handler = (...args: unknown[]) => unknown;
 export function registerIpc(
   controls: WebContents,
   panels: PanelManager,
+  lives: LiveManager,
+  getSnapshot: () => ViewerStateSnapshot,
+  setActiveSection: (section: ActiveSection) => void,
   persist: (config: AppConfig) => AppConfig,
 ): () => void {
   const channels: IpcChannel[] = [];
-  const config = () => panels.snapshot.config;
+  const config = () => panels.currentConfig;
   const handle = (channel: IpcChannel, handler: Handler): void => {
     ipcMain.handle(channel, (event: IpcMainInvokeEvent, ...args: unknown[]) => {
       requireValid(event.sender === controls && event.senderFrame === controls.mainFrame, 'Origem IPC inválida');
@@ -68,9 +99,9 @@ export function registerIpc(
     channels.push(channel);
   };
   const state = (channel: IpcChannel, handler: Handler): void => {
-    handle(channel, (...args) => {
-      handler(...args);
-      return panels.snapshot;
+    handle(channel, async (...args) => {
+      await handler(...args);
+      return getSnapshot();
     });
   };
   const save = (next: AppConfig): void => panels.setConfig(persist(next));
@@ -89,11 +120,19 @@ export function registerIpc(
     requireValid(entry.profileIds.every((id) => ids.has(id.trim())), 'O jogo contém um perfil inválido');
   };
 
-  handle(IPC_CHANNELS.getState, () => panels.snapshot);
-  state(IPC_CHANNELS.switchGame, (id) => save({ ...config(), activeGameId: game(id).id }));
+  handle(IPC_CHANNELS.getState, () => getSnapshot());
+  state(IPC_CHANNELS.setActiveSection, (section) => {
+    requireValid(isActiveSection(section), 'Seção inválida');
+    setActiveSection(section);
+  });
+  state(IPC_CHANNELS.switchGame, (id) => {
+    setActiveSection('games');
+    save({ ...config(), activeGameId: game(id).id });
+  });
   state(IPC_CHANNELS.setModalOpen, (open) => {
     requireValid(typeof open === 'boolean', 'Estado do modal inválido');
     panels.setModalOpen(open);
+    lives.setModalOpen(open);
   });
   state(IPC_CHANNELS.setFocusedProfile, (id) => {
     panels.setFocusedProfile(id === null ? null : profile(game(config().activeGameId), id));
@@ -141,7 +180,7 @@ export function registerIpc(
     requireValid(ids.size === games.length, 'IDs de jogo duplicados');
     requireValid(isText(value.activeGameId) && ids.has(value.activeGameId.trim()), 'Jogo ativo inválido');
     for (const entry of games) validateGameProfiles(entry, value.profiles);
-    save(validateAndNormalizeConfig(value));
+    save(validateAndNormalizeConfig({ ...value, lives: value.lives ?? config().lives }));
   });
   state(IPC_CHANNELS.addGame, (value) => {
     requireValid(isGame(value), 'Jogo inválido');
@@ -166,6 +205,59 @@ export function registerIpc(
   state(IPC_CHANNELS.updateProfiles, (value) => {
     validateProfiles(value);
     save({ ...config(), profiles: value });
+  });
+
+  // Lives IPC handlers
+  state(IPC_CHANNELS.livesDiscover, async (force) => {
+    await lives.discoverChannels(force !== false);
+  });
+  handle(IPC_CHANNELS.livesLoadOnline, () => lives.loadOnlineLives());
+  state(IPC_CHANNELS.livesOpenLogin, async (platform) => {
+    requireValid(isLivePlatform(platform), 'Plataforma inválida');
+    await lives.openPlatformLogin(platform);
+  });
+  state(IPC_CHANNELS.livesOpenChannel, (input, fallbackPlatform, pin) => {
+    requireValid(isText(input), 'Canal inválido');
+    const platform: LivePlatform = isLivePlatform(fallbackPlatform) ? fallbackPlatform : 'twitch';
+    lives.openChannel(input, platform, pin === true);
+  });
+  state(IPC_CHANNELS.livesOpenChannelById, (channelId) => {
+    requireValid(isText(channelId), 'Canal inválido');
+    lives.openChannelById(channelId);
+  });
+  state(IPC_CHANNELS.livesCloseChannel, (channelId) => {
+    requireValid(isText(channelId), 'Canal inválido');
+    lives.closeChannel(channelId);
+  });
+  state(IPC_CHANNELS.livesCloseAll, () => {
+    lives.closeAllChannels();
+  });
+  state(IPC_CHANNELS.livesSetLayout, (layoutMode) => {
+    requireValid(isLiveLayout(layoutMode), 'Modo de layout inválido');
+    lives.setLayoutMode(layoutMode);
+  });
+  state(IPC_CHANNELS.livesSetFocused, (channelId) => {
+    if (channelId !== null) requireValid(isText(channelId), 'Canal inválido');
+    lives.setFocusedChannel(channelId);
+  });
+  state(IPC_CHANNELS.livesSetCatalogOpen, (open) => {
+    requireValid(typeof open === 'boolean', 'Estado do catálogo inválido');
+    lives.setCatalogOpen(open);
+  });
+  state(IPC_CHANNELS.livesToggleMute, (channelId) => {
+    requireValid(isText(channelId), 'Canal inválido');
+    lives.toggleChannelMute(channelId);
+  });
+  state(IPC_CHANNELS.livesMuteAll, () => {
+    lives.muteAllChannels();
+  });
+  handle(IPC_CHANNELS.livesReloadChannel, (channelId) => {
+    requireValid(isText(channelId), 'Canal inválido');
+    lives.reloadChannel(channelId);
+  });
+  state(IPC_CHANNELS.livesTogglePin, (channelId) => {
+    requireValid(isText(channelId), 'Canal inválido');
+    lives.togglePinChannel(channelId);
   });
 
   return () => {

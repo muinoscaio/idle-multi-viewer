@@ -1,6 +1,16 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
+  buildLiveChannelId,
+  DEFAULT_MAX_OPEN_LIVE_STREAMS,
+  LIVES_PARTITION,
+  MAX_OPEN_LIVE_STREAMS,
+  type LiveLayoutMode,
+  type LivePlatform,
+  type LivesConfig,
+  type PinnedLiveChannel,
+} from '../shared/lives';
+import {
   LAYOUT_MODES,
   type AppConfig,
   type GameConfig,
@@ -11,6 +21,7 @@ import {
 import {
   createDefaultConfig,
   DEFAULT_GAMES,
+  DEFAULT_LIVES_CONFIG,
   DEFAULT_PROFILES,
 } from './defaults';
 
@@ -61,6 +72,7 @@ function resolveUniquePartition(
   const validRaw =
     rawPartition &&
     rawPartition.startsWith('persist:') &&
+    rawPartition !== LIVES_PARTITION &&
     rawPartition.slice('persist:'.length).trim().length > 0
       ? rawPartition
       : null;
@@ -241,6 +253,11 @@ function normalizeGame(
   const accentColor =
     asNonEmptyString(rawGame.accentColor) ?? defaultGame?.accentColor;
 
+  const keepBackgroundFps =
+    typeof rawGame.keepBackgroundFps === 'boolean'
+      ? rawGame.keepBackgroundFps
+      : defaultGame?.keepBackgroundFps;
+
   const game: GameConfig = {
     id,
     name,
@@ -254,6 +271,9 @@ function normalizeGame(
   }
   if (accentColor) {
     game.accentColor = accentColor;
+  }
+  if (keepBackgroundFps !== undefined) {
+    game.keepBackgroundFps = keepBackgroundFps;
   }
 
   return game;
@@ -298,6 +318,51 @@ function normalizeGames(
   return normalized;
 }
 
+function normalizeLivesConfig(rawLives: unknown): LivesConfig {
+  if (!isPlainObject(rawLives)) {
+    return { ...DEFAULT_LIVES_CONFIG, pinnedChannels: [] };
+  }
+  const layoutMode: LiveLayoutMode =
+    rawLives.layoutMode === 'grid' || rawLives.layoutMode === 'pocket'
+      ? rawLives.layoutMode
+      : DEFAULT_LIVES_CONFIG.layoutMode;
+  const muteByDefault =
+    typeof rawLives.muteByDefault === 'boolean'
+      ? rawLives.muteByDefault
+      : DEFAULT_LIVES_CONFIG.muteByDefault;
+  const maxOpenStreams =
+    typeof rawLives.maxOpenStreams === 'number' &&
+    Number.isInteger(rawLives.maxOpenStreams) &&
+    rawLives.maxOpenStreams >= 1 &&
+    rawLives.maxOpenStreams <= MAX_OPEN_LIVE_STREAMS
+      ? rawLives.maxOpenStreams
+      : DEFAULT_MAX_OPEN_LIVE_STREAMS;
+
+  const pinnedChannels: PinnedLiveChannel[] = [];
+  const seen = new Set<string>();
+  if (Array.isArray(rawLives.pinnedChannels)) {
+    for (const item of rawLives.pinnedChannels) {
+      if (!isPlainObject(item)) continue;
+      const platform: LivePlatform | null =
+        item.platform === 'twitch' || item.platform === 'kick' ? item.platform : null;
+      const slug = asNonEmptyString(item.slug);
+      if (!platform || !slug || !/^[a-zA-Z0-9_-]{2,40}$/.test(slug)) continue;
+      const id = buildLiveChannelId(platform, slug);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const name = asNonEmptyString(item.name);
+      pinnedChannels.push(name ? { platform, slug, name } : { platform, slug });
+    }
+  }
+
+  return {
+    layoutMode,
+    muteByDefault,
+    maxOpenStreams,
+    pinnedChannels,
+  };
+}
+
 /**
  * Validates and normalizes an untrusted configuration object, merging missing
  * fields with safe defaults, rejecting unsafe URLs, and enforcing `maxProfiles`.
@@ -320,13 +385,17 @@ export function validateAndNormalizeConfig(raw: unknown): AppConfig {
   const globalMuted =
     typeof raw.globalMuted === 'boolean' ? raw.globalMuted : false;
 
-  return {
+  const result: AppConfig = {
     version: 1,
     activeGameId,
     profiles,
     games,
     globalMuted,
   };
+  if (raw.lives !== undefined) {
+    result.lives = normalizeLivesConfig(raw.lives);
+  }
+  return result;
 }
 
 /**

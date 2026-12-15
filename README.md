@@ -6,6 +6,11 @@ Hub desktop multi-perfil em **Electron + TypeScript** para rodar, organizar e al
 
 ## Principais recursos
 
+- **🔴 Central de Lives (Twitch & Kick) com Modo Pocket (`v1.1.0`):**
+  - Aba dedicada **`🔴 Lives`** (`Ctrl+0`) no início da barra superior com sessão persistente própria (`persist:lives`) — faça login 1 vez na Twitch e na Kick.
+  - **Botão 1 clique (`⚡ Carregar Lives Online`):** valida seu login (abrindo a janelinha de login automaticamente se precisar), detecta parceiros ao vivo nos jogos suportados (**PokeIdle**, **Farm Ricochet** e **UOIdle**) e abre as lives direto no hub.
+  - **Mutado no navegador (player ativo):** cada live abre silenciada no `WebContents` do aplicativo (`🔇 App mudo`), mantendo o player interno da Twitch/Kick desmutado e rodando normalmente em segundo plano enquanto você joga nas outras abas.
+  - **Modo Pocket + Chat + Tela Cheia:** visualize até 6 lives em quadros compactos leves, adicione/fixe canais manuais da Twitch ou Kick e clique em **`⛶`** em qualquer live para expandir em tela cheia e interagir no chat (`Esc` volta ao Pocket).
 - **Perfis isolados (`persist:profile-1` a `persist:profile-4`):** cookies, contas Google e saves separados por perfil, sem conflito entre abas.
 - **Ligar / desligar perfis em 1 clique:** botões **`P1` `P2` `P3` `P4`** na barra superior (e botão **`✕`** no cabeçalho de cada painel) para ativar ou desativar rapidamente só as contas que você realmente joga naquele jogo — desligar um perfil já libera a memória dele na hora.
 - **Economia real de RAM e CPU sem pausar o idle:**
@@ -69,6 +74,12 @@ O hub já vem pronto com 5 jogos idle populares pré-cadastrados para você test
 ## Privacidade e dados locais
 
 Todos os seus logins, cookies, saves e configurações (`config.json`) ficam salvos **exclusivamente no seu computador** dentro do diretório padrão do sistema operacional (`%APPDATA%/idle-multi-viewer` no Windows ou `~/.config/idle-multi-viewer` no Linux). Nenhuma telemetria ou credencial é enviada para fora.
+
+- **Como funciona a detecção de lives parceiras (somente leitura, 100% local):**
+  - **Farm Ricochet:** consulta os endpoints oficiais de canais parceiros usando apenas os cookies da sua própria sessão logada do jogo.
+  - **UOIdle:** consulta o endpoint público da Kick e, se a aba do UOIdle estiver aberta e logada, consulta o status oficial da Twitch dentro da própria origem do jogo (o token nunca sai do navegador nem é salvo em logs).
+  - **PokeIdle:** observa de forma passiva (somente leitura) a lista de canais oficiais recebida na aba aberta do jogo, sem alterar nada no cliente.
+  - Nenhum dado é enviado para servidores de terceiros além das próprias APIs oficiais dos jogos.
 
 ---
 

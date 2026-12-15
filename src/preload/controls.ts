@@ -1,6 +1,12 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 import type { IPC_CHANNELS as SharedIpcChannels, IdleViewerApi } from '../shared/ipc';
 import type {
+  ActiveSection,
+  LiveLayoutMode,
+  LivePlatform,
+  LoadOnlineLivesResult,
+} from '../shared/lives';
+import type {
   AppConfig,
   GameConfig,
   LayoutMode,
@@ -14,6 +20,7 @@ import type {
 const IPC_CHANNELS: typeof SharedIpcChannels = {
   getState: 'idle-viewer:get-state',
   onStateChanged: 'idle-viewer:state-changed',
+  setActiveSection: 'idle-viewer:set-active-section',
   switchGame: 'idle-viewer:switch-game',
   setModalOpen: 'idle-viewer:set-modal-open',
   setFocusedProfile: 'idle-viewer:set-focused-profile',
@@ -35,6 +42,20 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   updateGame: 'idle-viewer:update-game',
   deleteGame: 'idle-viewer:delete-game',
   updateProfiles: 'idle-viewer:update-profiles',
+  livesDiscover: 'idle-viewer:lives-discover',
+  livesLoadOnline: 'idle-viewer:lives-load-online',
+  livesOpenLogin: 'idle-viewer:lives-open-login',
+  livesOpenChannel: 'idle-viewer:lives-open-channel',
+  livesOpenChannelById: 'idle-viewer:lives-open-channel-by-id',
+  livesCloseChannel: 'idle-viewer:lives-close-channel',
+  livesCloseAll: 'idle-viewer:lives-close-all',
+  livesSetLayout: 'idle-viewer:lives-set-layout',
+  livesSetFocused: 'idle-viewer:lives-set-focused',
+  livesSetCatalogOpen: 'idle-viewer:lives-set-catalog-open',
+  livesToggleMute: 'idle-viewer:lives-toggle-mute',
+  livesMuteAll: 'idle-viewer:lives-mute-all',
+  livesReloadChannel: 'idle-viewer:lives-reload-channel',
+  livesTogglePin: 'idle-viewer:lives-toggle-pin',
 };
 
 const api: IdleViewerApi = {
@@ -50,6 +71,10 @@ const api: IdleViewerApi = {
     return () => {
       ipcRenderer.removeListener(IPC_CHANNELS.onStateChanged, handler);
     };
+  },
+
+  setActiveSection(section: ActiveSection): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.setActiveSection, section);
   },
 
   switchGame(gameId: string): Promise<ViewerStateSnapshot> {
@@ -138,6 +163,66 @@ const api: IdleViewerApi = {
 
   updateProfiles(profiles: ProfileConfig[]): Promise<ViewerStateSnapshot> {
     return ipcRenderer.invoke(IPC_CHANNELS.updateProfiles, profiles);
+  },
+
+  livesDiscover(force?: boolean): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.livesDiscover, force);
+  },
+
+  livesLoadOnline(): Promise<LoadOnlineLivesResult> {
+    return ipcRenderer.invoke(IPC_CHANNELS.livesLoadOnline);
+  },
+
+  livesOpenLogin(platform: LivePlatform): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.livesOpenLogin, platform);
+  },
+
+  livesOpenChannel(
+    input: string,
+    fallbackPlatform?: LivePlatform,
+    pin?: boolean,
+  ): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.livesOpenChannel, input, fallbackPlatform, pin);
+  },
+
+  livesOpenChannelById(channelId: string): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.livesOpenChannelById, channelId);
+  },
+
+  livesCloseChannel(channelId: string): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.livesCloseChannel, channelId);
+  },
+
+  livesCloseAll(): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.livesCloseAll);
+  },
+
+  livesSetLayout(layoutMode: LiveLayoutMode): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.livesSetLayout, layoutMode);
+  },
+
+  livesSetFocused(channelId: string | null): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.livesSetFocused, channelId);
+  },
+
+  livesSetCatalogOpen(open: boolean): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.livesSetCatalogOpen, open);
+  },
+
+  livesToggleMute(channelId: string): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.livesToggleMute, channelId);
+  },
+
+  livesMuteAll(): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.livesMuteAll);
+  },
+
+  livesReloadChannel(channelId: string): Promise<void> {
+    return ipcRenderer.invoke(IPC_CHANNELS.livesReloadChannel, channelId);
+  },
+
+  livesTogglePin(channelId: string): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.livesTogglePin, channelId);
   },
 };
 

@@ -1,3 +1,5 @@
+import type { ActiveSection, LivesConfig, LivesSnapshot } from './lives';
+
 export type DefaultProfileId =
   | 'profile-1'
   | 'profile-2'
@@ -36,6 +38,8 @@ export interface GameConfig {
   maxProfiles?: number;
   layoutMode: LayoutMode;
   accentColor?: string;
+  /** Keep smooth background FPS (e.g. 30 FPS) for physics/canvas games like Farm Ricochet. */
+  keepBackgroundFps?: boolean;
 }
 
 export interface AppConfig {
@@ -44,6 +48,7 @@ export interface AppConfig {
   profiles: ProfileConfig[];
   games: GameConfig[];
   globalMuted: boolean;
+  lives?: LivesConfig;
 }
 
 export interface PanelRect {
@@ -70,6 +75,7 @@ export interface PanelRuntimeState {
 
 export interface ViewerStateSnapshot {
   config: AppConfig;
+  activeSection: ActiveSection;
   activeGameId: string;
   focusedProfileId: ProfileId | null;
   modalOpen: boolean;
@@ -77,4 +83,5 @@ export interface ViewerStateSnapshot {
   panelHeaderHeight: number;
   panelRects: PanelRect[];
   panels: Record<string, PanelRuntimeState>;
+  lives: LivesSnapshot;
 }
