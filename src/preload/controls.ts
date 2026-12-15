@@ -57,6 +57,8 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   livesMuteAll: 'idle-viewer:lives-mute-all',
   livesReloadChannel: 'idle-viewer:lives-reload-channel',
   livesTogglePin: 'idle-viewer:lives-toggle-pin',
+  livesSetSessionProfile: 'idle-viewer:lives-set-session-profile',
+  livesOpenExternal: 'idle-viewer:lives-open-external',
 };
 
 const api: IdleViewerApi = {
@@ -228,6 +230,14 @@ const api: IdleViewerApi = {
 
   livesTogglePin(channelId: string): Promise<ViewerStateSnapshot> {
     return ipcRenderer.invoke(IPC_CHANNELS.livesTogglePin, channelId);
+  },
+
+  livesSetSessionProfile(profileId: ProfileId | null): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.livesSetSessionProfile, profileId);
+  },
+
+  livesOpenExternal(channelId: string): Promise<void> {
+    return ipcRenderer.invoke(IPC_CHANNELS.livesOpenExternal, channelId);
   },
 };
 

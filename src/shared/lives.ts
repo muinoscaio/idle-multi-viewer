@@ -24,6 +24,8 @@ export interface LivesConfig {
   muteByDefault: boolean;
   lowQualityTwitch?: boolean;
   maxOpenStreams: number;
+  /** Profile ID whose Electron partition is shared by Lives (`null` = isolated `persist:lives`). */
+  sessionProfileId?: string | null;
   pinnedChannels: PinnedLiveChannel[];
 }
 
@@ -157,6 +159,7 @@ export interface LivesSnapshot {
   muteByDefault: boolean;
   lowQualityTwitch: boolean;
   maxOpenStreams: number;
+  sessionProfileId: string | null;
   auth: Record<LivePlatform, LiveAuthStatus>;
   isDiscovering: boolean;
   lastDiscoveredAt: number | null;
@@ -228,4 +231,25 @@ export function parseLiveChannelInput(
     slug: cleanSlug,
     url: buildLiveChannelUrl(fallbackPlatform, cleanSlug),
   };
+}
+
+/**
+ * Validates that an external URL opened from the Lives UI points exclusively
+ * to an HTTP(S) Twitch or Kick host.
+ */
+export function isAllowedLiveExternalUrl(rawUrl: string): boolean {
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    const host = parsed.hostname.toLowerCase();
+    return (
+      host === 'twitch.tv' ||
+      host.endsWith('.twitch.tv') ||
+      host === 'kick.com' ||
+      host.endsWith('.kick.com')
+    );
+  } catch {
+    return false;
+  }
 }

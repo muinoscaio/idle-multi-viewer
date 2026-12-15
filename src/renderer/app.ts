@@ -208,6 +208,7 @@ class IdleViewerController {
   private readonly livesAuthTwitchLabelEl = getRequiredElement<HTMLElement>('lives-auth-twitch-label');
   private readonly btnLivesAuthKick = getRequiredElement<HTMLButtonElement>('btn-lives-auth-kick');
   private readonly livesAuthKickLabelEl = getRequiredElement<HTMLElement>('lives-auth-kick-label');
+  private readonly livesSessionSelect = getRequiredElement<HTMLSelectElement>('lives-session-select');
   private readonly livesAddForm = getRequiredElement<HTMLFormElement>('lives-add-form');
   private readonly livesAddPlatform = getRequiredElement<HTMLSelectElement>('lives-add-platform');
   private readonly livesAddInput = getRequiredElement<HTMLInputElement>('lives-add-input');
@@ -443,6 +444,15 @@ class IdleViewerController {
 
     this.btnLivesAuthKick.addEventListener('click', () => {
       this.runAction(this.api.livesOpenLogin('kick'), 'Erro ao abrir login da Kick.');
+    });
+
+    this.livesSessionSelect.addEventListener('change', () => {
+      const value = this.livesSessionSelect.value;
+      const nextProfileId = value === '__isolated__' ? null : value;
+      this.runAction(
+        this.api.livesSetSessionProfile(nextProfileId),
+        'Erro ao trocar a sessão das lives.',
+      );
     });
 
     this.livesAddForm.addEventListener('submit', (event) => {
@@ -995,6 +1005,31 @@ class IdleViewerController {
     this.btnLivesAuthKick.classList.toggle('is-auth', kickAuthed);
     this.livesAuthKickLabelEl.textContent = kickAuthed ? 'Kick ✓' : 'Entrar Kick';
 
+    const selectedSessionValue = lives.sessionProfileId ?? '__isolated__';
+    const desiredOptions: Array<{ value: string; label: string }> = [
+      ...state.config.profiles.map((profile, idx) => ({
+        value: profile.id,
+        label: `Sessão: P${idx + 1}`,
+      })),
+      { value: '__isolated__', label: 'Sessão: Isolada' },
+    ];
+    const currentSignature = [...this.livesSessionSelect.options]
+      .map((opt) => `${opt.value}:${opt.textContent}`)
+      .join('|');
+    const nextSignature = desiredOptions.map((o) => `${o.value}:${o.label}`).join('|');
+    if (currentSignature !== nextSignature) {
+      this.livesSessionSelect.textContent = '';
+      for (const optData of desiredOptions) {
+        const opt = document.createElement('option');
+        opt.value = optData.value;
+        opt.textContent = optData.label;
+        this.livesSessionSelect.appendChild(opt);
+      }
+    }
+    if (this.livesSessionSelect.value !== selectedSessionValue) {
+      this.livesSessionSelect.value = selectedSessionValue;
+    }
+
     const liveNowCount = lives.discoveredChannels.filter((c) => c.live === true).length;
     this.btnLivesCatalog.classList.toggle('ctrl-btn--accent', lives.catalogOpen);
     this.livesCatalogLabelEl.textContent = lives.catalogOpen
@@ -1152,11 +1187,15 @@ class IdleViewerController {
         this.runAction(this.api.livesReloadChannel(channelId)),
       );
 
+      const externalBtn = createPanelButton('↗', 'Abrir no navegador padrão (Chrome/Edge)', null, () =>
+        this.runAction(this.api.livesOpenExternal(channelId), 'Erro ao abrir no navegador.'),
+      );
+
       const closeBtn = createPanelButton('✕', 'Fechar live', 'panel-btn--close', () =>
         this.runAction(this.api.livesCloseChannel(channelId)),
       );
 
-      actions.append(focusBtn, muteBtn, pinBtn, reloadBtn, closeBtn);
+      actions.append(focusBtn, muteBtn, pinBtn, reloadBtn, externalBtn, closeBtn);
       card.append(top, statusBadge, actions);
       this.livesRunningCardsEl.appendChild(card);
     }
@@ -1295,9 +1334,18 @@ class IdleViewerController {
     const openBtn = document.createElement('button');
     openBtn.type = 'button';
     openBtn.className = channel.live === true ? 'btn btn-live-cta' : 'btn btn-secondary';
-    openBtn.textContent = 'Abrir no Pocket';
+    openBtn.textContent = 'Abrir Live';
     openBtn.addEventListener('click', () => {
       this.runAction(this.api.livesOpenChannelById(channel.id));
+    });
+
+    const externalBtn = document.createElement('button');
+    externalBtn.type = 'button';
+    externalBtn.className = 'panel-btn';
+    externalBtn.textContent = '↗';
+    externalBtn.title = 'Abrir no navegador padrão (Chrome/Edge)';
+    externalBtn.addEventListener('click', () => {
+      this.runAction(this.api.livesOpenExternal(channel.id), 'Erro ao abrir no navegador.');
     });
 
     const pinBtn = document.createElement('button');
@@ -1309,7 +1357,7 @@ class IdleViewerController {
       this.runAction(this.api.livesTogglePin(channel.id));
     });
 
-    actions.append(openBtn, pinBtn);
+    actions.append(openBtn, externalBtn, pinBtn);
     card.append(top, meta, actions);
     return card;
   }
@@ -1405,9 +1453,15 @@ class IdleViewerController {
     );
 
     actions.appendChild(
+      createPanelButton('↗', 'Abrir no navegador padrão (Chrome/Edge)', null, () => {
+        this.runAction(this.api.livesOpenExternal(rect.channelId), 'Erro ao abrir no navegador.');
+      }),
+    );
+
+    actions.appendChild(
       createPanelButton(
         isFocused ? '⤢' : '⛶',
-        isFocused ? 'Voltar para o Modo Pocket (Esc)' : 'Assistir em Tela Cheia / Interagir no chat',
+        isFocused ? 'Sair da Tela Cheia (Esc)' : 'Assistir em Tela Cheia / Interagir no chat',
         isFocused ? 'panel-btn--active' : null,
         () => {
           this.runAction(this.api.livesSetFocused(isFocused ? null : rect.channelId));

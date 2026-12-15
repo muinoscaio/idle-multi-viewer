@@ -318,9 +318,17 @@ function normalizeGames(
   return normalized;
 }
 
-function normalizeLivesConfig(rawLives: unknown): LivesConfig {
+function normalizeLivesConfig(
+  rawLives: unknown,
+  validProfileIds: Set<string>,
+): LivesConfig {
+  const defaultSessionProfileId = validProfileIds.values().next().value ?? null;
   if (!isPlainObject(rawLives)) {
-    return { ...DEFAULT_LIVES_CONFIG, pinnedChannels: [] };
+    return {
+      ...DEFAULT_LIVES_CONFIG,
+      sessionProfileId: defaultSessionProfileId,
+      pinnedChannels: [],
+    };
   }
   const layoutMode: LiveLayoutMode =
     rawLives.layoutMode === 'hidden' ||
@@ -346,6 +354,18 @@ function normalizeLivesConfig(rawLives: unknown): LivesConfig {
       ? rawLives.maxOpenStreams
       : DEFAULT_MAX_OPEN_LIVE_STREAMS;
 
+  let sessionProfileId: string | null;
+  if (rawLives.sessionProfileId === null || rawLives.sessionProfileId === '') {
+    sessionProfileId = null;
+  } else if (
+    typeof rawLives.sessionProfileId === 'string' &&
+    validProfileIds.has(rawLives.sessionProfileId.trim())
+  ) {
+    sessionProfileId = rawLives.sessionProfileId.trim();
+  } else {
+    sessionProfileId = defaultSessionProfileId;
+  }
+
   const pinnedChannels: PinnedLiveChannel[] = [];
   const seen = new Set<string>();
   if (Array.isArray(rawLives.pinnedChannels)) {
@@ -368,6 +388,7 @@ function normalizeLivesConfig(rawLives: unknown): LivesConfig {
     muteByDefault,
     lowQualityTwitch,
     maxOpenStreams,
+    sessionProfileId,
     pinnedChannels,
   };
 }
@@ -402,7 +423,7 @@ export function validateAndNormalizeConfig(raw: unknown): AppConfig {
     globalMuted,
   };
   if (raw.lives !== undefined) {
-    result.lives = normalizeLivesConfig(raw.lives);
+    result.lives = normalizeLivesConfig(raw.lives, validProfileIds);
   }
   return result;
 }

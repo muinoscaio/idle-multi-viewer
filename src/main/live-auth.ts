@@ -1,65 +1,38 @@
-import { BaseWindow, BrowserWindow, session, type Session } from 'electron';
+import { BaseWindow, BrowserWindow, dialog, session, shell, type Session, type WebContents } from 'electron';
 import {
+  isAllowedLiveExternalUrl,
   LIVES_PARTITION,
   type LiveAuthStatus,
   type LivePlatform,
 } from '../shared/lives';
 import { restrictWebNavigation } from './popups';
-import { attachGoogle400Recovery, getCleanChromeUserAgent } from './sessions';
+import {
+  attachGoogle400Recovery,
+  configureCleanSession,
+  getCleanChromeUserAgent,
+} from './sessions';
 
-const configuredLiveSessions = new WeakSet<Session>();
-
-export function getLivesSession(): Session {
-  const liveSession = session.fromPartition(LIVES_PARTITION);
-  if (!configuredLiveSessions.has(liveSession)) {
-    const cleanUa = getCleanChromeUserAgent(liveSession.getUserAgent());
-    liveSession.setUserAgent(cleanUa);
-
-    liveSession.webRequest.onBeforeSendHeaders(
-      {
-        urls: [
-          '*://*.google.com/*',
-          '*://accounts.google.com/*',
-          '*://*.gstatic.com/*',
-          '*://*.twitch.tv/*',
-          '*://*.kick.com/*',
-        ],
-      },
-      (details, callback) => {
-        const headers = { ...details.requestHeaders };
-        headers['User-Agent'] = cleanUa;
-        for (const headerName of Object.keys(headers)) {
-          if (headerName.toLowerCase() === 'sec-ch-ua' && typeof headers[headerName] === 'string') {
-            headers[headerName] = headers[headerName]
-              .split(',')
-              .filter((part) => !/electron/i.test(part))
-              .join(',')
-              .trim();
-          }
-        }
-        callback({ requestHeaders: headers });
-      },
-    );
-
-    const allowedPermissions = new Set([
-      'storage-access',
-      'clipboard-sanitized-write',
-      'clipboard-read',
-      'fullscreen',
-    ]);
-    liveSession.setPermissionRequestHandler((_contents, permission, callback) => {
-      callback(allowedPermissions.has(permission));
-    });
-    liveSession.setPermissionCheckHandler((_contents, permission) =>
-      allowedPermissions.has(permission),
-    );
-    configuredLiveSessions.add(liveSession);
-  }
-  return liveSession;
+export function getLivesSession(partition: string = LIVES_PARTITION): Session {
+  const safePartition =
+    typeof partition === 'string' && partition.startsWith('persist:')
+      ? partition
+      : LIVES_PARTITION;
+  return configureCleanSession(session.fromPartition(safePartition));
 }
 
-export async function checkPlatformAuth(platform: LivePlatform): Promise<LiveAuthStatus> {
-  const liveSession = getLivesSession();
+export function isGoogleEmbeddedRejectionUrl(url: string): boolean {
+  if (!url) return false;
+  return (
+    /^https:\/\/accounts\.google\.com\/.*\/signin\/rejected/i.test(url) ||
+    (/^https:\/\/accounts\.google\.com\//i.test(url) && /disallowed_useragent/i.test(url))
+  );
+}
+
+export async function checkPlatformAuth(
+  platform: LivePlatform,
+  partition: string = LIVES_PARTITION,
+): Promise<LiveAuthStatus> {
+  const liveSession = getLivesSession(partition);
   try {
     if (platform === 'twitch') {
       const cookies = await liveSession.cookies.get({ domain: 'twitch.tv' });
@@ -101,10 +74,12 @@ export async function checkPlatformAuth(platform: LivePlatform): Promise<LiveAut
   }
 }
 
-export async function checkAllLiveAuth(): Promise<Record<LivePlatform, LiveAuthStatus>> {
+export async function checkAllLiveAuth(
+  partition: string = LIVES_PARTITION,
+): Promise<Record<LivePlatform, LiveAuthStatus>> {
   const [twitch, kick] = await Promise.all([
-    checkPlatformAuth('twitch'),
-    checkPlatformAuth('kick'),
+    checkPlatformAuth('twitch', partition),
+    checkPlatformAuth('kick', partition),
   ]);
   return { twitch, kick };
 }
@@ -116,23 +91,23 @@ export class LiveAuthManager {
 
   async openLoginWindow(
     platform: LivePlatform,
+    partition: string = LIVES_PARTITION,
     onAuthenticated?: (platform: LivePlatform) => void,
+    onGoogleBlocked?: (platform: LivePlatform) => void,
   ): Promise<LiveAuthStatus> {
     const existing = this.loginWindows.get(platform);
     if (existing && !existing.isDestroyed()) {
       if (existing.isMinimized()) existing.restore();
       existing.focus();
-      return checkPlatformAuth(platform);
+      return checkPlatformAuth(platform, partition);
     }
 
-    const liveSession = getLivesSession();
+    const liveSession = getLivesSession(partition);
     const cleanUa = getCleanChromeUserAgent(liveSession.getUserAgent());
     const loginUrl =
       platform === 'twitch' ? 'https://www.twitch.tv/login' : 'https://kick.com/';
-    const title =
-      platform === 'twitch'
-        ? 'Entrar na Twitch — Idle Multi-Viewer'
-        : 'Entrar na Kick — Idle Multi-Viewer';
+    const platformLabel = platform === 'twitch' ? 'Twitch' : 'Kick';
+    const title = `Entrar na ${platformLabel} — Idle Multi-Viewer`;
 
     return new Promise<LiveAuthStatus>((resolve) => {
       const win = new BrowserWindow({
@@ -152,6 +127,63 @@ export class LiveAuthManager {
       win.webContents.setUserAgent(cleanUa);
       restrictWebNavigation(win.webContents);
       attachGoogle400Recovery(win.webContents);
+
+      let googlePromptShown = false;
+      const handleGoogleBlocked = (rejectedWindow: BrowserWindow, isChildPopup: boolean) => {
+        if (googlePromptShown || win.isDestroyed()) return;
+        googlePromptShown = true;
+        onGoogleBlocked?.(platform);
+
+        if (isChildPopup && !rejectedWindow.isDestroyed()) {
+          rejectedWindow.close();
+        }
+        if (!win.isDestroyed()) {
+          win.focus();
+        }
+
+        void dialog
+          .showMessageBox(win, {
+            type: 'info',
+            title: `Login com Google na ${platformLabel}`,
+            message: 'O Google bloqueou "Continuar com Google" nesta sessão do app.',
+            detail:
+              'Isso é uma restrição oficial do próprio Google para logins novos em apps desktop (Electron).\n\n' +
+              'Como entrar agora sem perder sua conta nem seus drops:\n' +
+              `• Na barra de Lives, selecione em "Sessão" um perfil (P1–P4) onde o Google já esteja logado; ou\n` +
+              `• Entre na ${platformLabel} com seu e-mail/usuário e senha (se criou a conta pelo Google, use "Esqueci a senha" com o mesmo Gmail uma vez só para criar uma senha — o vínculo com o Google continua igual).\n` +
+              '• Se preferir, você também pode abrir as lives direto no Chrome/Edge pelo botão ↗.',
+            buttons: [`Entrar com E-mail na ${platformLabel}`, `Abrir ${platformLabel} no Navegador`],
+            defaultId: 0,
+            cancelId: 0,
+          })
+          .then(({ response }) => {
+            if (response === 1 && isAllowedLiveExternalUrl(loginUrl)) {
+              void shell.openExternal(loginUrl);
+            } else if (!win.isDestroyed()) {
+              if (!isChildPopup) {
+                void win.loadURL(loginUrl).catch(() => {});
+              }
+              win.focus();
+            }
+          })
+          .catch(() => {});
+      };
+
+      const watchGoogleRejection = (
+        contents: WebContents,
+        ownerWindow: BrowserWindow,
+        isChildPopup: boolean,
+      ) => {
+        const inspectUrl = (url: string) => {
+          if (isGoogleEmbeddedRejectionUrl(url)) {
+            handleGoogleBlocked(ownerWindow, isChildPopup);
+          }
+        };
+        contents.on('did-navigate', (_event, url) => inspectUrl(url));
+        contents.on('did-redirect-navigation', (_event, url) => inspectUrl(url));
+      };
+
+      watchGoogleRejection(win.webContents, win, false);
 
       const childPopups = new Set<BrowserWindow>();
       win.webContents.setWindowOpenHandler(({ url }) => {
@@ -180,6 +212,7 @@ export class LiveAuthManager {
         child.webContents.setUserAgent(cleanUa);
         restrictWebNavigation(child.webContents);
         attachGoogle400Recovery(child.webContents);
+        watchGoogleRejection(child.webContents, child, true);
         child.once('closed', () => childPopups.delete(child));
       });
       win.on('page-title-updated', (event) => event.preventDefault());
@@ -198,7 +231,7 @@ export class LiveAuthManager {
 
       const checkAndAutoClose = async () => {
         if (settled || win.isDestroyed()) return;
-        const status = await checkPlatformAuth(platform);
+        const status = await checkPlatformAuth(platform, partition);
         if (status === 'authenticated') {
           onAuthenticated?.(platform);
           finish('authenticated');
@@ -222,7 +255,7 @@ export class LiveAuthManager {
         }
         this.loginWindows.delete(platform);
         if (!settled) {
-          void checkPlatformAuth(platform).then((status) => {
+          void checkPlatformAuth(platform, partition).then((status) => {
             if (status === 'authenticated') onAuthenticated?.(platform);
             finish(status);
           });

@@ -1,8 +1,9 @@
-import { BaseWindow, WebContentsView, type Rectangle } from 'electron';
+import { BaseWindow, shell, WebContentsView, type Rectangle } from 'electron';
 import {
   buildLiveChannelId,
   buildLiveChannelUrl,
   DEFAULT_MAX_OPEN_LIVE_STREAMS,
+  isAllowedLiveExternalUrl,
   LIVES_PARTITION,
   MAX_OPEN_LIVE_STREAMS,
   parseLiveChannelInput,
@@ -43,6 +44,7 @@ export function getDefaultLivesConfig(): LivesConfig {
     muteByDefault: true,
     lowQualityTwitch: true,
     maxOpenStreams: DEFAULT_MAX_OPEN_LIVE_STREAMS,
+    sessionProfileId: 'profile-1',
     pinnedChannels: [],
   };
 }
@@ -91,6 +93,23 @@ export class LiveManager {
     return this.getAppConfig().lives ?? getDefaultLivesConfig();
   }
 
+  private resolveSessionProfileId(): string | null {
+    const raw = this.livesConfig.sessionProfileId;
+    if (raw === null) return null;
+    const profiles = this.getAppConfig().profiles;
+    if (typeof raw === 'string' && profiles.some((p) => p.id === raw)) {
+      return raw;
+    }
+    return profiles[0]?.id ?? null;
+  }
+
+  private currentPartition(): string {
+    const profileId = this.resolveSessionProfileId();
+    if (!profileId) return LIVES_PARTITION;
+    const profile = this.getAppConfig().profiles.find((p) => p.id === profileId);
+    return profile?.partition ?? LIVES_PARTITION;
+  }
+
   get snapshot(): LivesSnapshot {
     const cfg = this.livesConfig;
     const pinnedIds = new Set(
@@ -101,6 +120,7 @@ export class LiveManager {
       muteByDefault: cfg.muteByDefault,
       lowQualityTwitch: cfg.lowQualityTwitch ?? true,
       maxOpenStreams: cfg.maxOpenStreams,
+      sessionProfileId: this.resolveSessionProfileId(),
       auth: { ...this.authStatus },
       isDiscovering: this.isDiscovering,
       lastDiscoveredAt: this.lastDiscoveredAt,
@@ -157,17 +177,101 @@ export class LiveManager {
   }
 
   async refreshAuth(): Promise<Record<LivePlatform, LiveAuthStatus>> {
-    this.authStatus = await checkAllLiveAuth();
+    this.authStatus = await checkAllLiveAuth(this.currentPartition());
     this.onStateChange();
     return this.authStatus;
   }
 
+  async setSessionProfile(profileId: string | null): Promise<void> {
+    const profiles = this.getAppConfig().profiles;
+    const nextProfileId =
+      profileId === null
+        ? null
+        : profiles.some((p) => p.id === profileId)
+          ? profileId
+          : profiles[0]?.id ?? null;
+
+    if (nextProfileId === this.resolveSessionProfileId()) {
+      await this.refreshAuth();
+      return;
+    }
+
+    this.authManager.dispose();
+    this.updateLivesConfig((prev) => ({
+      ...prev,
+      sessionProfileId: nextProfileId,
+    }));
+
+    // Recreate any open live views so they attach to the newly selected Electron session.
+    const previousChannels: LiveChannel[] = [];
+    const previousFocus = this.focusedChannelId;
+    for (const id of [...this.openOrder]) {
+      const panel = this.panels.get(id);
+      if (!panel) continue;
+      const existingDiscovered = this.discoveredChannels.find((c) => c.id === id);
+      previousChannels.push(
+        existingDiscovered ?? {
+          id: panel.state.channelId,
+          platform: panel.state.platform,
+          slug: panel.state.slug,
+          name: panel.state.name,
+          url: panel.state.url,
+          gameIds: [...panel.state.gameIds],
+          live: null,
+          pinned: panel.state.pinned,
+          source: 'manual',
+          updatedAt: Date.now(),
+        },
+      );
+      this.removePanel(id, panel);
+    }
+    this.openOrder.length = 0;
+    this.focusedChannelId = null;
+
+    for (const ch of previousChannels) {
+      this.openChannelInternal(ch);
+    }
+    if (previousFocus && this.panels.has(previousFocus)) {
+      this.focusedChannelId = previousFocus;
+      this.applyZoomForMode();
+    }
+
+    await this.refreshAuth();
+    this.layout();
+
+    const label = nextProfileId
+      ? profiles.find((p) => p.id === nextProfileId)?.label ?? nextProfileId
+      : 'Isolada (Lives)';
+    this.notify(`Sessão das Lives alterada para ${label}.`, 'info');
+  }
+
+  async openChannelExternal(channelId: string): Promise<void> {
+    const openPanel = this.panels.get(channelId);
+    const discovered = this.discoveredChannels.find((c) => c.id === channelId);
+    const url = openPanel?.state.url ?? discovered?.url;
+    if (!url || !isAllowedLiveExternalUrl(url)) {
+      throw new Error('Canal inválido para abrir no navegador.');
+    }
+    await shell.openExternal(url);
+  }
+
   async openPlatformLogin(platform: LivePlatform): Promise<LiveAuthStatus> {
     const previousStatus = this.authStatus[platform];
-    const status = await this.authManager.openLoginWindow(platform, () => {
-      this.authStatus[platform] = 'authenticated';
-      this.onStateChange();
-    });
+    const partition = this.currentPartition();
+    const status = await this.authManager.openLoginWindow(
+      platform,
+      partition,
+      () => {
+        this.authStatus[platform] = 'authenticated';
+        this.onStateChange();
+      },
+      () => {
+        this.notify(
+          'Google bloqueou login novo no app — use e-mail/senha ou selecione um perfil já logado em "Sessão".',
+          'info',
+        );
+      },
+    );
     this.authStatus[platform] = status;
     // Reload open channels of that platform only when transitioning into authenticated state.
     if (previousStatus !== 'authenticated' && status === 'authenticated') {
@@ -705,7 +809,8 @@ export class LiveManager {
       }
     }
 
-    const liveSession = getLivesSession();
+    const activePartition = this.currentPartition();
+    const liveSession = getLivesSession(activePartition);
     const view = new WebContentsView({
       webPreferences: {
         session: liveSession,
@@ -763,9 +868,16 @@ export class LiveManager {
     webContents.setZoomFactor(initialZoom);
 
     restrictWebNavigation(webContents);
-    this.popups.watch(`live:${channel.id}`, webContents, LIVES_PARTITION, (hasPopup) =>
+    this.popups.watch(`live:${channel.id}`, webContents, activePartition, (hasPopup) =>
       update({ hasPopup }),
     );
+
+    // Refresh platform auth if the user signs in directly inside a live channel view.
+    webContents.on('did-navigate', () => {
+      if (this.authStatus[channel.platform] !== 'authenticated') {
+        void this.refreshAuth();
+      }
+    });
 
     webContents.on('did-start-loading', () => update({ isLoading: true, errorText: null }));
     let appliedTwitchLowQuality = false;

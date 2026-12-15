@@ -265,6 +265,19 @@ export function registerIpc(
     requireValid(isText(channelId), 'Canal inválido');
     lives.togglePinChannel(channelId);
   });
+  state(IPC_CHANNELS.livesSetSessionProfile, async (profileId) => {
+    if (profileId !== null) {
+      requireValid(
+        isText(profileId) && config().profiles.some((p) => p.id === profileId),
+        'Perfil de sessão inválido',
+      );
+    }
+    await lives.setSessionProfile(profileId === null ? null : profileId);
+  });
+  handle(IPC_CHANNELS.livesOpenExternal, (channelId) => {
+    requireValid(isText(channelId), 'Canal inválido');
+    return lives.openChannelExternal(channelId);
+  });
 
   return () => {
     for (const channel of channels) ipcMain.removeHandler(channel);

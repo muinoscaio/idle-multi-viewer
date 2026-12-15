@@ -5,6 +5,7 @@ import { computeLivePanelRects, LIVES_TOOLBAR_HEIGHT } from '../main/live-layout
 import { PANEL_HEADER_HEIGHT, TOP_BAR_HEIGHT } from '../main/layout';
 import {
   buildLiveChannelId,
+  isAllowedLiveExternalUrl,
   LIVES_PARTITION,
   parseInterceptableLiveChannelUrl,
   parseLiveChannelInput,
@@ -173,6 +174,50 @@ describe('config store lives support', () => {
     assert.equal(cfg.lives?.layoutMode, 'mini');
     assert.equal(cfg.lives?.lowQualityTwitch, true);
     assert.equal(cfg.lives?.maxOpenStreams, 6);
+    assert.equal(cfg.lives?.sessionProfileId, 'profile-1');
     assert.equal(cfg.lives?.pinnedChannels.length, 2);
+  });
+
+  it('preserves explicit isolated session (null) and falls back when a profile is deleted', () => {
+    const isolatedCfg = validateAndNormalizeConfig({
+      version: 1,
+      activeGameId: 'pokeidle',
+      globalMuted: false,
+      profiles: [{ id: 'profile-1', label: 'P1', partition: 'persist:profile-1' }],
+      games: [
+        {
+          id: 'pokeidle',
+          name: 'PokeIdle',
+          url: 'https://pokeidle.io/',
+          profileIds: ['profile-1'],
+          layoutMode: 'single-full',
+        },
+      ],
+      lives: {
+        layoutMode: 'hidden',
+        muteByDefault: true,
+        maxOpenStreams: 4,
+        sessionProfileId: null,
+        pinnedChannels: [],
+      },
+    });
+    assert.equal(isolatedCfg.lives?.sessionProfileId, null);
+
+    const staleCfg = validateAndNormalizeConfig({
+      ...isolatedCfg,
+      lives: {
+        ...isolatedCfg.lives,
+        sessionProfileId: 'deleted-profile',
+      },
+    });
+    assert.equal(staleCfg.lives?.sessionProfileId, 'profile-1');
+  });
+
+  it('validates external live URLs strictly to Twitch/Kick HTTP(S)', () => {
+    assert.equal(isAllowedLiveExternalUrl('https://www.twitch.tv/kennzy'), true);
+    assert.equal(isAllowedLiveExternalUrl('https://kick.com/muke'), true);
+    assert.equal(isAllowedLiveExternalUrl('https://evil.example.com/twitch.tv'), false);
+    assert.equal(isAllowedLiveExternalUrl('file:///etc/passwd'), false);
+    assert.equal(isAllowedLiveExternalUrl('javascript:alert(1)'), false);
   });
 });

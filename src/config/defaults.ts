@@ -7,6 +7,7 @@ export const DEFAULT_LIVES_CONFIG: LivesConfig = {
   muteByDefault: true,
   lowQualityTwitch: true,
   maxOpenStreams: DEFAULT_MAX_OPEN_LIVE_STREAMS,
+  sessionProfileId: 'profile-1',
   pinnedChannels: [],
 };
 

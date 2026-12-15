@@ -53,6 +53,8 @@ export const IPC_CHANNELS = {
   livesMuteAll: 'idle-viewer:lives-mute-all',
   livesReloadChannel: 'idle-viewer:lives-reload-channel',
   livesTogglePin: 'idle-viewer:lives-toggle-pin',
+  livesSetSessionProfile: 'idle-viewer:lives-set-session-profile',
+  livesOpenExternal: 'idle-viewer:lives-open-external',
 } as const;
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS];
@@ -105,6 +107,8 @@ export interface IdleViewerApi {
   livesMuteAll(): Promise<ViewerStateSnapshot>;
   livesReloadChannel(channelId: string): Promise<void>;
   livesTogglePin(channelId: string): Promise<ViewerStateSnapshot>;
+  livesSetSessionProfile(profileId: ProfileId | null): Promise<ViewerStateSnapshot>;
+  livesOpenExternal(channelId: string): Promise<void>;
 }
 
 declare global {

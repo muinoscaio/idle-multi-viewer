@@ -70,19 +70,30 @@ export function attachGoogle400Recovery(contents: WebContents, fallbackUrl?: str
   });
 }
 
-export function getProfileSession(profile: ProfileConfig): Session {
-  const profileSession = session.fromPartition(profile.partition);
-  if (!configuredSessions.has(profileSession)) {
-    const cleanUa = getCleanChromeUserAgent(profileSession.getUserAgent());
-    profileSession.setUserAgent(cleanUa);
+export function configureCleanSession(targetSession: Session): Session {
+  if (!configuredSessions.has(targetSession)) {
+    const cleanUa = getCleanChromeUserAgent(targetSession.getUserAgent());
+    targetSession.setUserAgent(cleanUa);
 
-    profileSession.webRequest.onBeforeSendHeaders(
-      { urls: ['*://*.google.com/*', '*://accounts.google.com/*', '*://*.gstatic.com/*'] },
+    targetSession.webRequest.onBeforeSendHeaders(
+      {
+        urls: [
+          '*://*.google.com/*',
+          '*://accounts.google.com/*',
+          '*://*.gstatic.com/*',
+          '*://*.twitch.tv/*',
+          '*://*.kick.com/*',
+        ],
+      },
       (details, callback) => {
         const headers = { ...details.requestHeaders };
         headers['User-Agent'] = cleanUa;
         for (const headerName of Object.keys(headers)) {
-          if (headerName.toLowerCase() === 'sec-ch-ua' && typeof headers[headerName] === 'string') {
+          const lower = headerName.toLowerCase();
+          if (
+            (lower === 'sec-ch-ua' || lower === 'sec-ch-ua-full-version-list') &&
+            typeof headers[headerName] === 'string'
+          ) {
             headers[headerName] = headers[headerName]
               .split(',')
               .filter((part) => !/electron/i.test(part))
@@ -98,14 +109,19 @@ export function getProfileSession(profile: ProfileConfig): Session {
       'storage-access',
       'clipboard-sanitized-write',
       'clipboard-read',
+      'fullscreen',
     ]);
-    profileSession.setPermissionRequestHandler((_contents, permission, callback) => {
+    targetSession.setPermissionRequestHandler((_contents, permission, callback) => {
       callback(allowedPermissions.has(permission));
     });
-    profileSession.setPermissionCheckHandler((_contents, permission) =>
+    targetSession.setPermissionCheckHandler((_contents, permission) =>
       allowedPermissions.has(permission),
     );
-    configuredSessions.add(profileSession);
+    configuredSessions.add(targetSession);
   }
-  return profileSession;
+  return targetSession;
+}
+
+export function getProfileSession(profile: ProfileConfig): Session {
+  return configureCleanSession(session.fromPartition(profile.partition));
 }
