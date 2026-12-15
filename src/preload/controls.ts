@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import type { DetectedBrowserProfile } from '../shared/external-browser';
 import type { IPC_CHANNELS as SharedIpcChannels, IdleViewerApi } from '../shared/ipc';
 import type {
   ActiveSection,
@@ -31,6 +32,7 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   setGameLayout: 'idle-viewer:set-game-layout',
   setGameLaunchMode: 'idle-viewer:set-game-launch-mode',
   openGameExternal: 'idle-viewer:open-game-external',
+  listBrowserProfiles: 'idle-viewer:list-browser-profiles',
   reloadPanel: 'idle-viewer:reload-panel',
   reloadActiveGame: 'idle-viewer:reload-active-game',
   hibernateInactiveGames: 'idle-viewer:hibernate-inactive-games',
@@ -117,6 +119,10 @@ const api: IdleViewerApi = {
     normalWindow = false,
   ): Promise<ExternalBrowserLaunchSummary> {
     return ipcRenderer.invoke(IPC_CHANNELS.openGameExternal, gameId, profileId, normalWindow);
+  },
+
+  listBrowserProfiles(): Promise<DetectedBrowserProfile[]> {
+    return ipcRenderer.invoke(IPC_CHANNELS.listBrowserProfiles);
   },
 
   reloadPanel(gameId: string, profileId: ProfileId): Promise<void> {

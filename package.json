@@ -1,6 +1,6 @@
 {
   "name": "idle-multi-viewer",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "description": "Hub multi-perfil leve em Electron para rodar e organizar jogos idle de navegador (Windows, Linux e macOS)",
   "main": "dist/main/index.js",
   "license": "MIT",

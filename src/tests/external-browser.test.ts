@@ -4,9 +4,45 @@ import { test } from 'node:test';
 import { validateAndNormalizeConfig } from '../config/store';
 import {
   buildExternalBrowserArgs,
+  isSafeBrowserProfileDirectory,
+  parseBrowserProfileSpec,
   resolveExternalProfileDir,
   sanitizeProfileSlug,
 } from '../shared/external-browser';
+
+test('parseBrowserProfileSpec validates canonical and legacy profile directory hints safely', () => {
+  assert.deepEqual(parseBrowserProfileSpec('chrome:Default'), {
+    browserId: 'chrome',
+    profileDirectory: 'Default',
+  });
+  assert.deepEqual(parseBrowserProfileSpec('edge:Profile 2'), {
+    browserId: 'edge',
+    profileDirectory: 'Profile 2',
+  });
+  assert.deepEqual(parseBrowserProfileSpec('Profile 7'), {
+    browserId: null,
+    profileDirectory: 'Profile 7',
+  });
+  assert.equal(parseBrowserProfileSpec(''), null);
+  assert.equal(parseBrowserProfileSpec('chrome:../evil'), null);
+  assert.equal(parseBrowserProfileSpec('unknown:Default'), null);
+  assert.equal(isSafeBrowserProfileDirectory('Profile 4'), true);
+  assert.equal(isSafeBrowserProfileDirectory('../cookies'), false);
+});
+
+test('buildExternalBrowserArgs supports official --profile-directory for existing Chrome/Edge profiles', () => {
+  const args = buildExternalBrowserArgs({
+    url: 'https://farmricochet.com/?ref=3mpxqi34',
+    profileDirectory: 'Profile 4',
+    bounds: { x: 0, y: 0, width: 960, height: 540 },
+  });
+  assert.deepEqual(args, [
+    '--profile-directory=Profile 4',
+    '--window-position=0,0',
+    '--window-size=960,540',
+    '--app=https://farmricochet.com/?ref=3mpxqi34',
+  ]);
+});
 
 test('sanitizeProfileSlug and resolveExternalProfileDir isolate directories per browser and profile', () => {
   assert.equal(sanitizeProfileSlug('../Profile 2!!'), 'profile2');

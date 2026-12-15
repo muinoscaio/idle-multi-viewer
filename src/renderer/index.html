@@ -396,6 +396,9 @@
           <button id="btn-external-launch-normal" type="button" class="btn btn-secondary" title="Abre janela completa com barra de extensões (útil para instalar Ronin Wallet)">
             🌐 Janela normal (extensões)
           </button>
+          <button id="btn-external-config-profiles" type="button" class="btn btn-secondary" title="Escolher se cada perfil usa pasta isolada ou um perfil já existente do seu Chrome/Edge">
+            ⚙ Perfis Chrome/Edge
+          </button>
         </div>
 
         <div id="external-game-profiles" class="external-game-profiles"></div>
@@ -587,9 +590,8 @@
             <form id="profiles-editor-form" class="editor-form" novalidate>
               <div class="info-banner">
                 Cada perfil utiliza uma sessão persistente e totalmente isolada
-                (<code>persist:profile-1</code> a <code>persist:profile-4</code>), mantendo logins,
-                cookies e saves separados entre contas.<br />
-                <strong>Dica de login:</strong> para jogos que exigem <strong>Conta Google</strong> ou extensões (como <strong>Farm Ricochet / Ronin Wallet</strong>), use o modo <strong>Chrome/Edge oficial</strong> — cada perfil <code>P1–P4</code> ganha uma pasta isolada no seu navegador oficial.
+                (<code>persist:profile-1</code> a <code>persist:profile-4</code>) dentro do hub.<br />
+                <strong>Modo Chrome/Edge (Login Google / Ronin):</strong> escolha abaixo se cada perfil abre numa <strong>pasta isolada do hub</strong> ou se usa um <strong>perfil já existente do seu Chrome/Edge</strong> (via <code>--profile-directory</code> oficial, sem copiar cookies).
               </div>
 
               <div id="profiles-list" class="profiles-editor-list"></div>

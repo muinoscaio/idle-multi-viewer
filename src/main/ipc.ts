@@ -16,6 +16,7 @@ import {
   type ProfileConfig,
   type ViewerStateSnapshot,
 } from '../shared/types';
+import { listInstalledBrowserProfiles } from './external-browser';
 import type { LiveManager } from './lives';
 import type { AppUpdater } from './updater';
 import type { PanelManager } from './views';
@@ -161,6 +162,7 @@ export function registerIpc(
     const validProfileId = pid === null || pid === undefined ? null : profile(target, pid);
     return panels.openGameInExternalBrowser(target.id, validProfileId, normalWindow === true);
   });
+  handle(IPC_CHANNELS.listBrowserProfiles, () => listInstalledBrowserProfiles());
 
   const panelAction = (action: (gameId: string, profileId: string) => unknown): Handler => (gameId, profileId) => {
     const target = game(gameId);

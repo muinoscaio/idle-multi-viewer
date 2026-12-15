@@ -1,3 +1,4 @@
+import type { DetectedBrowserProfile } from '../shared/external-browser.js';
 import type { IdleViewerApi } from '../shared/ipc.js';
 import type {
   LiveChannel,
@@ -181,6 +182,7 @@ class IdleViewerController {
   private activeModalTab: 'games' | 'profiles' = 'games';
   private gameDraft: GameDraft | null = null;
   private profileDrafts: ProfileConfig[] = [];
+  private detectedBrowserProfiles: DetectedBrowserProfile[] = [];
   private toastEl: HTMLElement | null = null;
   private toastTimer: number | null = null;
 
@@ -220,6 +222,7 @@ class IdleViewerController {
   private readonly externalGameDescEl = getRequiredElement<HTMLElement>('external-game-desc');
   private readonly btnExternalLaunchGrid = getRequiredElement<HTMLButtonElement>('btn-external-launch-grid');
   private readonly btnExternalLaunchNormal = getRequiredElement<HTMLButtonElement>('btn-external-launch-normal');
+  private readonly btnExternalConfigProfiles = getRequiredElement<HTMLButtonElement>('btn-external-config-profiles');
   private readonly externalGameProfilesEl = getRequiredElement<HTMLElement>('external-game-profiles');
   private readonly btnExternalSwitchEmbedded = getRequiredElement<HTMLButtonElement>('btn-external-switch-embedded');
   private readonly zoomGroupEl = this.btnZoomOut.parentElement as HTMLElement;
@@ -493,6 +496,10 @@ class IdleViewerController {
           this.showToast(res.message, res.isolated ? 'info' : 'error');
         }),
       );
+    });
+
+    this.btnExternalConfigProfiles.addEventListener('click', () => {
+      this.runAction(this.openModal('profiles'));
     });
 
     this.btnExternalSwitchEmbedded.addEventListener('click', () => {
@@ -777,9 +784,13 @@ class IdleViewerController {
     }
   }
 
-  private async openModal(): Promise<void> {
+  private async openModal(initialTab: 'games' | 'profiles' = 'games'): Promise<void> {
     if (!this.state) return;
+    this.activeModalTab = initialTab;
     this.initModalDrafts(this.state);
+    this.detectedBrowserProfiles = await this.api.listBrowserProfiles().catch(() => []);
+    this.switchModalTab(initialTab);
+    this.renderProfilesEditor();
     await this.api.setModalOpen(true);
   }
 
@@ -1685,7 +1696,11 @@ class IdleViewerController {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'btn btn-secondary btn-sm';
-      btn.textContent = `↗ Abrir só ${shortTag}${prof ? ` (${prof.label})` : ''}`;
+      const browserHint = prof?.chromeProfileHint ? ` · ${prof.chromeProfileHint}` : '';
+      btn.textContent = `↗ Abrir só ${shortTag}${browserHint}`;
+      btn.title = prof
+        ? `Abrir ${game.name} com ${prof.label}${prof.chromeProfileHint ? ` (${prof.chromeProfileHint})` : ' (perfil isolado)'}`
+        : `Abrir ${shortTag}`;
       btn.addEventListener('click', () => {
         this.runAction(
           this.api.openGameInExternalBrowser(game.id, pid, false).then((res) => {
@@ -2129,6 +2144,55 @@ class IdleViewerController {
 
       field.append(labelSpan, input);
 
+      const browserField = document.createElement('label');
+      browserField.className = 'field';
+
+      const browserLabel = document.createElement('span');
+      browserLabel.className = 'field-label';
+      browserLabel.textContent = 'Perfil no Chrome/Edge (Modo Externo)';
+
+      const browserSelect = document.createElement('select');
+      const isolatedOpt = document.createElement('option');
+      isolatedOpt.value = '';
+      isolatedOpt.textContent = 'Perfil isolado do hub (padrão)';
+      browserSelect.appendChild(isolatedOpt);
+
+      const currentHint = (profile.chromeProfileHint ?? '').trim();
+      let matchedCurrent = currentHint === '';
+
+      for (const detected of this.detectedBrowserProfiles) {
+        const opt = document.createElement('option');
+        opt.value = detected.id;
+        opt.textContent = detected.displayName;
+        if (
+          currentHint === detected.id ||
+          (!currentHint.includes(':') && currentHint.toLowerCase() === detected.profileDirectory.toLowerCase())
+        ) {
+          opt.selected = true;
+          matchedCurrent = true;
+        }
+        browserSelect.appendChild(opt);
+      }
+
+      if (!matchedCurrent && currentHint) {
+        const customOpt = document.createElement('option');
+        customOpt.value = currentHint;
+        customOpt.textContent = `Perfil configurado: ${currentHint}`;
+        customOpt.selected = true;
+        browserSelect.appendChild(customOpt);
+      }
+
+      browserSelect.addEventListener('change', () => {
+        const val = browserSelect.value.trim();
+        if (val) {
+          profile.chromeProfileHint = val;
+        } else {
+          delete profile.chromeProfileHint;
+        }
+      });
+
+      browserField.append(browserLabel, browserSelect);
+
       const actions = document.createElement('div');
       actions.className = 'profile-editor-actions';
 
@@ -2136,7 +2200,7 @@ class IdleViewerController {
       accountsButton.type = 'button';
       accountsButton.className = 'btn btn-sm btn-secondary';
       accountsButton.textContent = 'Abrir no Chrome/Edge';
-      accountsButton.title = 'Abrir este perfil em uma janela isolada do Chrome/Edge oficial (para Login Google)';
+      accountsButton.title = 'Abrir o jogo ativo usando este perfil no Chrome/Edge oficial';
       accountsButton.addEventListener('click', () => {
         this.runAction(
           this.api.openProfileAccounts(profile.id).then((res) => {
@@ -2157,7 +2221,7 @@ class IdleViewerController {
       });
 
       actions.append(accountsButton, clearButton);
-      card.append(meta, field, actions);
+      card.append(meta, field, browserField, actions);
       this.profilesListEl.appendChild(card);
     }
   }
@@ -2258,10 +2322,15 @@ class IdleViewerController {
         );
         return;
       }
-      sanitized.push({
-        ...profile,
+      const nextProfile: ProfileConfig = {
+        id: profile.id,
         label,
-      });
+        partition: profile.partition,
+      };
+      if (profile.chromeProfileHint && profile.chromeProfileHint.trim().length > 0) {
+        nextProfile.chromeProfileHint = profile.chromeProfileHint.trim();
+      }
+      sanitized.push(nextProfile);
     }
 
     try {

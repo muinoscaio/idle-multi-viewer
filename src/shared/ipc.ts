@@ -1,3 +1,4 @@
+import type { DetectedBrowserProfile } from './external-browser';
 import type {
   ActiveSection,
   LiveLayoutMode,
@@ -27,6 +28,7 @@ export const IPC_CHANNELS = {
   setGameLayout: 'idle-viewer:set-game-layout',
   setGameLaunchMode: 'idle-viewer:set-game-launch-mode',
   openGameExternal: 'idle-viewer:open-game-external',
+  listBrowserProfiles: 'idle-viewer:list-browser-profiles',
   reloadPanel: 'idle-viewer:reload-panel',
   reloadActiveGame: 'idle-viewer:reload-active-game',
   hibernateInactiveGames: 'idle-viewer:hibernate-inactive-games',
@@ -84,6 +86,7 @@ export interface IdleViewerApi {
     profileId?: ProfileId | null,
     normalWindow?: boolean,
   ): Promise<ExternalBrowserLaunchSummary>;
+  listBrowserProfiles(): Promise<DetectedBrowserProfile[]>;
   reloadPanel(gameId: string, profileId: ProfileId): Promise<void>;
   reloadActiveGame(): Promise<void>;
   hibernateInactiveGames(): Promise<number>;

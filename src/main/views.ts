@@ -351,8 +351,10 @@ export class PanelManager {
     let browserName = 'Chrome/Edge';
     let isolated = true;
     let launched = 0;
+    let existingProfilesUsed = 0;
 
     for (const pid of targetProfileIds) {
+      const profileCfg = this.requireProfile(pid);
       const rect = rectByProfile.get(pid);
       const bounds = rect
         ? {
@@ -371,6 +373,7 @@ export class PanelManager {
       const res = await openProfileInExternalBrowser({
         url: game.url,
         profileId: pid,
+        browserProfileSpec: profileCfg.chromeProfileHint,
         userDataDir: app.getPath('userData'),
         bounds,
         muted: this.config.globalMuted,
@@ -379,6 +382,7 @@ export class PanelManager {
 
       browserName = res.browserName;
       isolated = isolated && res.isolated;
+      if (res.usedExistingProfile) existingProfilesUsed += 1;
       launched += 1;
 
       // Unload duplicate embedded panel if this profile was open inside Electron
@@ -389,10 +393,16 @@ export class PanelManager {
       }
     }
 
+    const modeHint =
+      existingProfilesUsed === launched
+        ? 'perfil existente do navegador'
+        : existingProfilesUsed > 0
+          ? 'perfis do navegador + isolados'
+          : 'perfis isolados';
     const message = isolated
       ? launched === 1
-        ? `${game.name} aberto no ${browserName} com perfil isolado.`
-        : `${launched} perfis de ${game.name} abertos em grade no ${browserName} (perfis isolados).`
+        ? `${game.name} aberto no ${browserName} (${modeHint}).`
+        : `${launched} perfis de ${game.name} abertos em grade no ${browserName} (${modeHint}).`
       : `Chrome/Edge não detectado — ${game.name} aberto no navegador padrão (sem isolamento automático de perfis).`;
 
     return { launched, browserName, isolated, message };

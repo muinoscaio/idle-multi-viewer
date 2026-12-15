@@ -8,9 +8,10 @@ Hub desktop multi-perfil em **Electron + TypeScript** para rodar, organizar e al
 
 - **⬇ Atualização automática em 1 clique pelo GitHub (`v1.2.1`):**
   - Verifica novas versões automaticamente ao abrir o app (e também em **⚙ Configurar → ↻ Verificar atualizações**). Quando sair atualização, aparece o botão **`⬇ vX.Y.Z`** na barra superior: 1 clique baixa e inicia o instalador no Windows (`Setup.exe` / `Portable.exe`) ou atualiza o `AppImage` no Linux preservando todos os seus perfis e logins.
-- **🌐 Modo Híbrido — Chrome/Edge Oficial em Grade (`v1.2.2`):**
-  - Jogos que aceitam login tradicional rodam direto dentro do app Electron; já jogos que exigem **Login Google ou Ronin Wallet** (como o **Farm Ricochet**, já configurado assim por padrão — e ativável em qualquer jogo em **⚙ Configurar → Modo de abertura**) abrem em **janelas limpas (`--app`) do Chrome ou Edge oficial instalado no seu PC**, com perfis `P1–P4` totalmente isolados (`--user-data-dir` separado por navegador e perfil) e posicionamento automático em grade (`1×1`, `2×2`, `2+1`).
-  - Também inclui botão **"🌐 Janela normal (extensões)"** para instalar extensões como a Ronin Wallet no perfil desejado, além de opção para voltar pro modo embutido em 1 clique.
+- **🌐 Modo Híbrido — Chrome/Edge Oficial em Grade (`v1.2.3`):**
+  - Jogos que aceitam login tradicional rodam direto dentro do app Electron; já jogos que exigem **Login Google ou Ronin Wallet** (como o **Farm Ricochet**, já configurado assim por padrão — e ativável em qualquer jogo em **⚙ Configurar → Modo de abertura**) abrem em **janelas limpas (`--app`) do Chrome ou Edge oficial instalado no seu PC**, posicionadas automaticamente em grade (`1×1`, `2×2`, `2+1`).
+  - **Perfis isolados ou perfis que você já usa no Chrome/Edge:** em **⚙ Configurar → Perfis**, você pode deixar cada perfil (`P1–P4`) em pasta isolada do hub **ou vincular a um perfil já existente do seu Chrome/Edge** (usando a flag oficial `--profile-directory`, sem copiar nem ler cookies — abrindo direto com sua conta Google e Ronin Wallet já logadas!).
+  - Também inclui botão **"🌐 Janela normal (extensões)"** para instalar extensões como a Ronin Wallet, além de opção para voltar pro modo embutido em 1 clique.
 - **🎨 Interface redesenhada com Modo Escuro (padrão) e Modo Claro (`v1.2.0`):**
   - Barra superior enxuta e responsiva com aba **`🔴 Lives`** fixa à esquerda, rolagem horizontal suave para 6+ jogos, controles agrupados com divisores sutis e alternância **Escuro / Claro (`☀` / `🌙`)** em 1 clique salva no `config.json`.
   - Paleta com contraste **WCAG AA** nos dois temas (grafite + índigo no escuro e porcelana fria + índigo profundo no claro), cabeçalhos de live compactos no modo Mini e catálogo operacional limpo.
