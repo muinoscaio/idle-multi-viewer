@@ -7,6 +7,7 @@ import type {
 } from '../shared/lives.js';
 import type {
   GameConfig,
+  GameLaunchMode,
   LayoutMode,
   PanelRect,
   PanelRuntimeState,
@@ -43,6 +44,7 @@ interface GameDraft {
   url: string;
   accentColor: string;
   layoutMode: LayoutMode;
+  launchMode: GameLaunchMode;
   profileIds: ProfileId[];
   maxProfiles?: number;
 }
@@ -211,6 +213,15 @@ class IdleViewerController {
   private readonly themeToggleIconEl = getRequiredElement<HTMLElement>('theme-toggle-icon');
   private readonly btnSettings = getRequiredElement<HTMLButtonElement>('btn-settings');
   private readonly panelLayerEl = getRequiredElement<HTMLElement>('panel-headers-layer');
+  private readonly externalGamePanelEl = getRequiredElement<HTMLElement>('external-game-panel');
+  private readonly externalGameDotEl = getRequiredElement<HTMLElement>('external-game-dot');
+  private readonly externalGameNameEl = getRequiredElement<HTMLElement>('external-game-name');
+  private readonly externalGameUrlEl = getRequiredElement<HTMLElement>('external-game-url');
+  private readonly externalGameDescEl = getRequiredElement<HTMLElement>('external-game-desc');
+  private readonly btnExternalLaunchGrid = getRequiredElement<HTMLButtonElement>('btn-external-launch-grid');
+  private readonly btnExternalLaunchNormal = getRequiredElement<HTMLButtonElement>('btn-external-launch-normal');
+  private readonly externalGameProfilesEl = getRequiredElement<HTMLElement>('external-game-profiles');
+  private readonly btnExternalSwitchEmbedded = getRequiredElement<HTMLButtonElement>('btn-external-switch-embedded');
   private readonly zoomGroupEl = this.btnZoomOut.parentElement as HTMLElement;
 
   private readonly livesToolbarEl = getRequiredElement<HTMLElement>('lives-toolbar');
@@ -266,6 +277,7 @@ class IdleViewerController {
   private readonly gameColorHexEl = getRequiredElement<HTMLElement>('game-color-hex');
   private readonly gameUrlInput = getRequiredElement<HTMLInputElement>('game-url-input');
   private readonly gameLayoutSelect = getRequiredElement<HTMLSelectElement>('game-layout-select');
+  private readonly gameLaunchModeSelect = getRequiredElement<HTMLSelectElement>('game-launch-mode-select');
   private readonly gameProfilesSummaryEl = getRequiredElement<HTMLElement>('game-profiles-summary');
   private readonly gameMaxProfilesWarningEl = getRequiredElement<HTMLElement>(
     'game-max-profiles-warning',
@@ -458,6 +470,42 @@ class IdleViewerController {
 
     this.btnSettings.addEventListener('click', () => {
       this.runAction(this.openModal());
+    });
+
+    this.btnExternalLaunchGrid.addEventListener('click', () => {
+      if (!this.state) return;
+      const activeGame = findActiveGame(this.state);
+      if (!activeGame) return;
+      this.runAction(
+        this.api.openGameInExternalBrowser(activeGame.id, null, false).then((res) => {
+          this.showToast(res.message, res.isolated ? 'info' : 'error');
+        }),
+      );
+    });
+
+    this.btnExternalLaunchNormal.addEventListener('click', () => {
+      if (!this.state) return;
+      const activeGame = findActiveGame(this.state);
+      if (!activeGame) return;
+      const firstProfile = activeGame.profileIds[0] ?? null;
+      this.runAction(
+        this.api.openGameInExternalBrowser(activeGame.id, firstProfile, true).then((res) => {
+          this.showToast(res.message, res.isolated ? 'info' : 'error');
+        }),
+      );
+    });
+
+    this.btnExternalSwitchEmbedded.addEventListener('click', () => {
+      if (!this.state) return;
+      const activeGame = findActiveGame(this.state);
+      if (!activeGame) return;
+      this.runAction(this.api.setGameLaunchMode(activeGame.id, 'embedded'));
+    });
+
+    this.gameLaunchModeSelect.addEventListener('change', () => {
+      if (!this.gameDraft) return;
+      this.gameDraft.launchMode =
+        this.gameLaunchModeSelect.value === 'external' ? 'external' : 'embedded';
     });
 
     const triggerLoadOnlineLives = () => {
@@ -762,6 +810,7 @@ class IdleViewerController {
       url: game.url,
       accentColor: game.accentColor ?? '#3b82f6',
       layoutMode: game.layoutMode,
+      launchMode: game.launchMode === 'external' ? 'external' : 'embedded',
       profileIds: [...game.profileIds],
       maxProfiles: game.maxProfiles,
     };
@@ -776,6 +825,7 @@ class IdleViewerController {
       url: 'https://',
       accentColor: '#3b82f6',
       layoutMode: 'single-full',
+      launchMode: 'embedded',
       profileIds: [defaultProfile],
     };
     this.hideError(this.gameFormErrorEl);
@@ -823,10 +873,16 @@ class IdleViewerController {
     this.renderLivesToolbar(nextState);
 
     if (isLivesSection) {
+      this.externalGamePanelEl.classList.add('hidden');
       this.renderLivesWorkspace(nextState);
     } else {
       this.livesEmptyPanelEl.classList.add('hidden');
       this.livesRunningPanelEl.classList.add('hidden');
+      const isExternalGame = activeGame?.launchMode === 'external' && !nextState.modalOpen;
+      this.externalGamePanelEl.classList.toggle('hidden', !isExternalGame);
+      if (isExternalGame && activeGame) {
+        this.renderExternalGameCard(nextState, activeGame);
+      }
       this.renderPanelHeaders(nextState, activeGame);
     }
 
@@ -977,8 +1033,9 @@ class IdleViewerController {
     }
     this.dividerGamesActionsEl.classList.toggle('hidden', isLives);
     this.btnLayout.classList.toggle('hidden', isLives);
-    this.btnReloadAll.classList.toggle('hidden', isLives);
-    this.zoomGroupEl.classList.toggle('hidden', isLives);
+    const isExternalGame = !isLives && activeGame?.launchMode === 'external';
+    this.btnReloadAll.classList.toggle('hidden', isLives || isExternalGame);
+    this.zoomGroupEl.classList.toggle('hidden', isLives || isExternalGame);
     this.btnGlobalMute.classList.toggle('hidden', isLives);
     this.livesTopControlsEl.classList.toggle('hidden', !isLives);
 
@@ -1604,6 +1661,42 @@ class IdleViewerController {
     return cell;
   }
 
+  private renderExternalGameCard(state: ViewerStateSnapshot, game: GameConfig): void {
+    this.externalGameDotEl.style.backgroundColor = game.accentColor ?? 'var(--accent)';
+    this.externalGameNameEl.textContent = game.name;
+    this.externalGameUrlEl.textContent = game.url;
+    this.externalGameDescEl.textContent =
+      game.id === 'farmricochet'
+        ? 'O Farm Ricochet usa Login com Google ou Ronin Wallet — e o Google bloqueia login dentro de apps Electron. Por isso ele abre em janelas limpas e isoladas do seu Chrome ou Edge oficial (perfis P1–P4 separados), onde Google e Ronin funcionam nativamente.'
+        : 'Este jogo está configurado para abrir em janelas limpas e isoladas do seu Chrome ou Edge oficial (perfis P1–P4 separados), garantindo compatibilidade nativa com Login Google e extensões do navegador.';
+
+    const count = game.profileIds.length;
+    const layoutInfo = LAYOUT_LABELS[game.layoutMode]?.short ?? game.layoutMode;
+    this.btnExternalLaunchGrid.textContent =
+      count <= 1
+        ? `▶ Jogar no Chrome/Edge (${game.profileIds[0]?.replace('profile-', 'P') ?? 'P1'})`
+        : `▶ Abrir grade ${layoutInfo} no Chrome/Edge (${count} perfis)`;
+
+    const profileMap = new Map(state.config.profiles.map((p) => [p.id, p]));
+    this.externalGameProfilesEl.textContent = '';
+    for (const pid of game.profileIds) {
+      const prof = profileMap.get(pid);
+      const shortTag = pid.replace('profile-', 'P');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-secondary btn-sm';
+      btn.textContent = `↗ Abrir só ${shortTag}${prof ? ` (${prof.label})` : ''}`;
+      btn.addEventListener('click', () => {
+        this.runAction(
+          this.api.openGameInExternalBrowser(game.id, pid, false).then((res) => {
+            this.showToast(res.message, res.isolated ? 'info' : 'error');
+          }),
+        );
+      });
+      this.externalGameProfilesEl.appendChild(btn);
+    }
+  }
+
   private renderPanelHeaders(
     state: ViewerStateSnapshot,
     activeGame: GameConfig | undefined,
@@ -1789,11 +1882,8 @@ class IdleViewerController {
         null,
         () => {
           this.runAction(
-            this.api.openProfileAccounts(rect.profileId).then(() => {
-              this.showToast(
-                `${profileLabel} aberto no Chrome/Edge oficial com perfil isolado.`,
-                'info',
-              );
+            this.api.openProfileAccounts(rect.profileId).then((res) => {
+              this.showToast(res.message, res.isolated ? 'info' : 'error');
             }),
           );
         },
@@ -1889,6 +1979,7 @@ class IdleViewerController {
     this.gameUrlInput.value = draft.url;
     this.gameColorInput.value = draft.accentColor;
     this.gameColorHexEl.textContent = draft.accentColor;
+    this.gameLaunchModeSelect.value = draft.launchMode;
 
     this.renderLayoutOptions(draft);
     this.renderProfileCheckboxes(draft);
@@ -2048,8 +2139,8 @@ class IdleViewerController {
       accountsButton.title = 'Abrir este perfil em uma janela isolada do Chrome/Edge oficial (para Login Google)';
       accountsButton.addEventListener('click', () => {
         this.runAction(
-          this.api.openProfileAccounts(profile.id).then(() => {
-            this.showToast(`${profile.label} aberto no Chrome/Edge oficial com perfil isolado.`, 'info');
+          this.api.openProfileAccounts(profile.id).then((res) => {
+            this.showToast(res.message, res.isolated ? 'info' : 'error');
           }),
         );
       });
@@ -2109,6 +2200,7 @@ class IdleViewerController {
       url,
       profileIds: [...this.gameDraft.profileIds],
       layoutMode,
+      launchMode: this.gameDraft.launchMode,
       accentColor: this.gameDraft.accentColor,
     };
     if (this.gameDraft.maxProfiles !== undefined) {

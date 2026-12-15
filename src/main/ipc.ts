@@ -54,6 +54,7 @@ function isGame(value: unknown): value is GameConfig {
     && isLayout(value.layoutMode)
     && (value.accentColor === undefined || isText(value.accentColor))
     && (value.keepBackgroundFps === undefined || typeof value.keepBackgroundFps === 'boolean')
+    && (value.launchMode === undefined || value.launchMode === 'embedded' || value.launchMode === 'external')
     && (value.maxProfiles === undefined
       || (typeof value.maxProfiles === 'number' && Number.isSafeInteger(value.maxProfiles) && value.maxProfiles >= 1));
 }
@@ -145,6 +146,20 @@ export function registerIpc(
     requireValid(isLayout(layoutMode), 'Layout inválido');
     const current = config();
     save({ ...current, games: current.games.map((entry) => entry === target ? { ...entry, layoutMode } : entry) });
+  });
+  state(IPC_CHANNELS.setGameLaunchMode, (id, launchMode) => {
+    const target = game(id);
+    requireValid(launchMode === 'embedded' || launchMode === 'external', 'Modo de abertura inválido');
+    const current = config();
+    save({
+      ...current,
+      games: current.games.map((entry) => entry === target ? { ...entry, launchMode } : entry),
+    });
+  });
+  handle(IPC_CHANNELS.openGameExternal, (id, pid, normalWindow) => {
+    const target = game(id);
+    const validProfileId = pid === null || pid === undefined ? null : profile(target, pid);
+    return panels.openGameInExternalBrowser(target.id, validProfileId, normalWindow === true);
   });
 
   const panelAction = (action: (gameId: string, profileId: string) => unknown): Handler => (gameId, profileId) => {

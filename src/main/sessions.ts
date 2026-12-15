@@ -80,39 +80,6 @@ export function attachGoogle400Recovery(contents: WebContents, fallbackUrl?: str
 
 export function configureCleanSession(targetSession: Session): Session {
   if (!configuredSessions.has(targetSession)) {
-    const cleanUa = getCleanChromeUserAgent(targetSession.getUserAgent());
-    targetSession.setUserAgent(cleanUa);
-
-    targetSession.webRequest.onBeforeSendHeaders(
-      {
-        urls: [
-          '*://*.google.com/*',
-          '*://accounts.google.com/*',
-          '*://*.gstatic.com/*',
-          '*://*.twitch.tv/*',
-          '*://*.kick.com/*',
-        ],
-      },
-      (details, callback) => {
-        const headers = { ...details.requestHeaders };
-        headers['User-Agent'] = cleanUa;
-        for (const headerName of Object.keys(headers)) {
-          const lower = headerName.toLowerCase();
-          if (
-            (lower === 'sec-ch-ua' || lower === 'sec-ch-ua-full-version-list') &&
-            typeof headers[headerName] === 'string'
-          ) {
-            headers[headerName] = headers[headerName]
-              .split(',')
-              .filter((part) => !/electron/i.test(part))
-              .join(',')
-              .trim();
-          }
-        }
-        callback({ requestHeaders: headers });
-      },
-    );
-
     const allowedPermissions = new Set([
       'storage-access',
       'clipboard-sanitized-write',

@@ -3,6 +3,15 @@ import type { UpdateSnapshot } from './updater';
 
 export type AppTheme = 'dark' | 'light';
 
+export type GameLaunchMode = 'embedded' | 'external';
+
+export interface ExternalBrowserLaunchSummary {
+  launched: number;
+  browserName: string;
+  isolated: boolean;
+  message: string;
+}
+
 export type DefaultProfileId =
   | 'profile-1'
   | 'profile-2'
@@ -43,6 +52,8 @@ export interface GameConfig {
   accentColor?: string;
   /** Keep smooth background FPS (e.g. 30 FPS) for physics/canvas games like Farm Ricochet. */
   keepBackgroundFps?: boolean;
+  /** 'embedded' runs inside Electron panels; 'external' launches isolated official Chrome/Edge windows. */
+  launchMode?: GameLaunchMode;
 }
 
 export interface AppConfig {

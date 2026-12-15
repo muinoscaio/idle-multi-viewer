@@ -8,7 +8,9 @@ import type { UpdateSnapshot } from './updater';
 import type {
   AppConfig,
   AppTheme,
+  ExternalBrowserLaunchSummary,
   GameConfig,
+  GameLaunchMode,
   LayoutMode,
   ProfileConfig,
   ProfileId,
@@ -23,6 +25,8 @@ export const IPC_CHANNELS = {
   setModalOpen: 'idle-viewer:set-modal-open',
   setFocusedProfile: 'idle-viewer:set-focused-profile',
   setGameLayout: 'idle-viewer:set-game-layout',
+  setGameLaunchMode: 'idle-viewer:set-game-launch-mode',
+  openGameExternal: 'idle-viewer:open-game-external',
   reloadPanel: 'idle-viewer:reload-panel',
   reloadActiveGame: 'idle-viewer:reload-active-game',
   hibernateInactiveGames: 'idle-viewer:hibernate-inactive-games',
@@ -74,10 +78,16 @@ export interface IdleViewerApi {
   setModalOpen(open: boolean): Promise<ViewerStateSnapshot>;
   setFocusedProfile(profileId: ProfileId | null): Promise<ViewerStateSnapshot>;
   setGameLayout(gameId: string, layoutMode: LayoutMode): Promise<ViewerStateSnapshot>;
+  setGameLaunchMode(gameId: string, launchMode: GameLaunchMode): Promise<ViewerStateSnapshot>;
+  openGameInExternalBrowser(
+    gameId: string,
+    profileId?: ProfileId | null,
+    normalWindow?: boolean,
+  ): Promise<ExternalBrowserLaunchSummary>;
   reloadPanel(gameId: string, profileId: ProfileId): Promise<void>;
   reloadActiveGame(): Promise<void>;
   hibernateInactiveGames(): Promise<number>;
-  openProfileAccounts(profileId: string): Promise<void>;
+  openProfileAccounts(profileId: string): Promise<ExternalBrowserLaunchSummary>;
   clearProfileSession(profileId: string): Promise<void>;
   setPanelZoom(
     gameId: string,

@@ -59,6 +59,7 @@ export const DEFAULT_GAMES: readonly GameConfig[] = [
     layoutMode: 'single-full',
     accentColor: '#10b981',
     keepBackgroundFps: true,
+    launchMode: 'external',
   },
   {
     id: 'pokeafk',

@@ -371,6 +371,46 @@
       </div>
     </section>
 
+    <section id="external-game-panel" class="external-game-panel hidden" aria-label="Jogo no Chrome ou Edge oficial">
+      <div class="external-game-card">
+        <div class="external-game-header">
+          <span id="external-game-dot" class="external-game-dot" aria-hidden="true"></span>
+          <div>
+            <div class="external-game-title-row">
+              <h2 id="external-game-name">Farm Ricochet</h2>
+              <span class="external-game-badge">Chrome / Edge Oficial</span>
+            </div>
+            <p id="external-game-url" class="external-game-url"></p>
+          </div>
+        </div>
+
+        <p id="external-game-desc" class="external-game-desc">
+          O Google bloqueia "Fazer Login com o Google" dentro de apps Electron. Por isso, este jogo abre em
+          <strong>janelas limpas e isoladas do seu Chrome ou Edge oficial</strong> (perfis <strong>P1–P4</strong> separados), onde o Login Google e extensões como Ronin Wallet funcionam nativamente.
+        </p>
+
+        <div class="external-game-primary-actions">
+          <button id="btn-external-launch-grid" type="button" class="btn btn-primary">
+            ▶ Abrir no Chrome/Edge
+          </button>
+          <button id="btn-external-launch-normal" type="button" class="btn btn-secondary" title="Abre janela completa com barra de extensões (útil para instalar Ronin Wallet)">
+            🌐 Janela normal (extensões)
+          </button>
+        </div>
+
+        <div id="external-game-profiles" class="external-game-profiles"></div>
+
+        <div class="external-game-footer">
+          <span class="external-game-hint">
+            Dica: se uma janela desse perfil já estiver aberta, feche-a antes para o Chrome/Edge aplicar a nova posição da grade.
+          </span>
+          <button id="btn-external-switch-embedded" type="button" class="btn btn-ghost btn-sm">
+            Abrir dentro do hub (Electron)
+          </button>
+        </div>
+      </div>
+    </section>
+
     <main id="panel-headers-layer" aria-label="Cabeçalhos dos painéis"></main>
 
     <div
@@ -485,10 +525,18 @@
                     <select id="game-layout-select"></select>
                   </label>
 
-                  <div class="field">
-                    <span class="field-label">Telas selecionadas</span>
-                    <div id="game-profiles-summary" class="field-static">0 perfis</div>
-                  </div>
+                  <label class="field">
+                    <span class="field-label">Modo de abertura</span>
+                    <select id="game-launch-mode-select">
+                      <option value="embedded">Dentro do hub (Electron)</option>
+                      <option value="external">Chrome/Edge oficial em grade (Google / Ronin)</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div class="field">
+                  <span class="field-label">Telas selecionadas</span>
+                  <div id="game-profiles-summary" class="field-static">0 perfis</div>
                 </div>
 
                 <div class="field">
@@ -541,7 +589,7 @@
                 Cada perfil utiliza uma sessão persistente e totalmente isolada
                 (<code>persist:profile-1</code> a <code>persist:profile-4</code>), mantendo logins,
                 cookies e saves separados entre contas.<br />
-                <strong>Dica de login:</strong> dentro do app, use <strong>Discord</strong> (inclusive via QR Code) ou <strong>E-mail/Senha</strong>. Se um jogo exigir <strong>Conta Google</strong>, clique em <strong>Abrir no Chrome/Edge</strong> — ele abre uma janela isolada dedicada daquele perfil no seu Chrome/Edge oficial, onde o Google aceita login nativamente.
+                <strong>Dica de login:</strong> para jogos que exigem <strong>Conta Google</strong> ou extensões (como <strong>Farm Ricochet / Ronin Wallet</strong>), use o modo <strong>Chrome/Edge oficial</strong> — cada perfil <code>P1–P4</code> ganha uma pasta isolada no seu navegador oficial.
               </div>
 
               <div id="profiles-list" class="profiles-editor-list"></div>

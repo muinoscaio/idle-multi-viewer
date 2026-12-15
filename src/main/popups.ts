@@ -6,7 +6,6 @@ import {
 } from '../shared/lives';
 import {
   attachGoogle400Recovery,
-  getCleanChromeUserAgent,
   isGoogleEmbeddedRejectionUrl,
 } from './sessions';
 
@@ -95,7 +94,6 @@ export class PopupManager {
     contents.on('did-create-window', (popup) => {
       const previous = this.windows.get(panelKey);
       this.windows.set(panelKey, popup);
-      popup.webContents.setUserAgent(getCleanChromeUserAgent(popup.webContents.getUserAgent()));
       restrictWebNavigation(popup.webContents);
       attachGoogle400Recovery(popup.webContents);
       const watchPopupGoogleBlock = (targetWindow: BrowserWindow): void => {
@@ -135,7 +133,6 @@ export class PopupManager {
       });
       popup.webContents.on('did-create-window', (childPopup) => {
         childPopups.add(childPopup);
-        childPopup.webContents.setUserAgent(getCleanChromeUserAgent(childPopup.webContents.getUserAgent()));
         restrictWebNavigation(childPopup.webContents);
         attachGoogle400Recovery(childPopup.webContents);
         watchPopupGoogleBlock(childPopup);

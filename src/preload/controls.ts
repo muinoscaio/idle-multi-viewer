@@ -10,7 +10,9 @@ import type { UpdateSnapshot } from '../shared/updater';
 import type {
   AppConfig,
   AppTheme,
+  ExternalBrowserLaunchSummary,
   GameConfig,
+  GameLaunchMode,
   LayoutMode,
   ProfileConfig,
   ProfileId,
@@ -27,6 +29,8 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   setModalOpen: 'idle-viewer:set-modal-open',
   setFocusedProfile: 'idle-viewer:set-focused-profile',
   setGameLayout: 'idle-viewer:set-game-layout',
+  setGameLaunchMode: 'idle-viewer:set-game-launch-mode',
+  openGameExternal: 'idle-viewer:open-game-external',
   reloadPanel: 'idle-viewer:reload-panel',
   reloadActiveGame: 'idle-viewer:reload-active-game',
   hibernateInactiveGames: 'idle-viewer:hibernate-inactive-games',
@@ -103,6 +107,18 @@ const api: IdleViewerApi = {
     return ipcRenderer.invoke(IPC_CHANNELS.setGameLayout, gameId, layoutMode);
   },
 
+  setGameLaunchMode(gameId: string, launchMode: GameLaunchMode): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.setGameLaunchMode, gameId, launchMode);
+  },
+
+  openGameInExternalBrowser(
+    gameId: string,
+    profileId: ProfileId | null = null,
+    normalWindow = false,
+  ): Promise<ExternalBrowserLaunchSummary> {
+    return ipcRenderer.invoke(IPC_CHANNELS.openGameExternal, gameId, profileId, normalWindow);
+  },
+
   reloadPanel(gameId: string, profileId: ProfileId): Promise<void> {
     return ipcRenderer.invoke(IPC_CHANNELS.reloadPanel, gameId, profileId);
   },
@@ -115,7 +131,7 @@ const api: IdleViewerApi = {
     return ipcRenderer.invoke(IPC_CHANNELS.hibernateInactiveGames);
   },
 
-  openProfileAccounts(profileId: string): Promise<void> {
+  openProfileAccounts(profileId: string): Promise<ExternalBrowserLaunchSummary> {
     return ipcRenderer.invoke(IPC_CHANNELS.OPEN_PROFILE_ACCOUNTS, profileId);
   },
 

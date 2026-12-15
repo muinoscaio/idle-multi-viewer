@@ -259,6 +259,11 @@ function normalizeGame(
       ? rawGame.keepBackgroundFps
       : defaultGame?.keepBackgroundFps;
 
+  const launchMode =
+    rawGame.launchMode === 'embedded' || rawGame.launchMode === 'external'
+      ? rawGame.launchMode
+      : defaultGame?.launchMode;
+
   const game: GameConfig = {
     id,
     name,
@@ -275,6 +280,9 @@ function normalizeGame(
   }
   if (keepBackgroundFps !== undefined) {
     game.keepBackgroundFps = keepBackgroundFps;
+  }
+  if (launchMode !== undefined) {
+    game.launchMode = launchMode;
   }
 
   return game;

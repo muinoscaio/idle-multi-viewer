@@ -1,14 +1,19 @@
-import { app, BaseWindow, BrowserWindow, dialog, WebContentsView, type Rectangle, type WebContents } from 'electron';
+import { app, BaseWindow, BrowserWindow, dialog, screen, WebContentsView, type Rectangle, type WebContents } from 'electron';
 import type { LivePlatform } from '../shared/lives';
 import type {
-  AppConfig, GameConfig, PanelRect, PanelRuntimeState, ProfileConfig, ViewerStateSnapshot,
+  AppConfig,
+  ExternalBrowserLaunchSummary,
+  GameConfig,
+  PanelRect,
+  PanelRuntimeState,
+  ProfileConfig,
+  ViewerStateSnapshot,
 } from '../shared/types';
 import { openProfileInExternalBrowser } from './external-browser';
 import { computePanelRects, PANEL_HEADER_HEIGHT, TOP_BAR_HEIGHT } from './layout';
 import { PopupManager, restrictWebNavigation } from './popups';
 import {
   attachGoogle400Recovery,
-  getCleanChromeUserAgent,
   getProfileSession,
   isGoogleEmbeddedRejectionUrl,
 } from './sessions';
@@ -143,6 +148,7 @@ export class PanelManager {
     const game = this.config.games.find(({ id }) => id === gameId);
     if (!game) return false;
     this.visitedGames.add(gameId);
+    if (game.launchMode === 'external') return true;
     for (const profileId of game.profileIds) {
       if (!this.panels.has(this.key(gameId, profileId))) {
         this.createPanel(game, this.requireProfile(profileId));
@@ -202,7 +208,7 @@ export class PanelManager {
       const { gameId, profileId } = panel.state;
       const game = games.get(gameId);
       const profile = profiles.get(profileId);
-      if (!game?.profileIds.includes(profileId) || !profile) {
+      if (!game?.profileIds.includes(profileId) || !profile || game.launchMode === 'external') {
         this.removePanel(key, panel);
       } else if (game.url !== panel.sourceUrl || profile.partition !== panel.partition) {
         this.removePanel(key, panel);
@@ -238,15 +244,18 @@ export class PanelManager {
     const { width, height } = this.window.getContentBounds();
     this.onBeforeLayout?.({ width, height });
     const game = this.config.games.find(({ id }) => id === this.config.activeGameId);
-    this.panelRects = game ? computePanelRects({
-      width,
-      height,
-      topBarHeight: TOP_BAR_HEIGHT,
-      panelHeaderHeight: PANEL_HEADER_HEIGHT,
-      profileIds: game.profileIds,
-      layoutMode: game.layoutMode,
-      focusedProfileId: this.focusedProfileId,
-    }) : [];
+    this.panelRects =
+      game && game.launchMode !== 'external'
+        ? computePanelRects({
+            width,
+            height,
+            topBarHeight: TOP_BAR_HEIGHT,
+            panelHeaderHeight: PANEL_HEADER_HEIGHT,
+            profileIds: game.profileIds,
+            layoutMode: game.layoutMode,
+            focusedProfileId: this.focusedProfileId,
+          })
+        : [];
 
     const visibleRects = new Map(this.panelRects.map((rect) => [rect.profileId, rect]));
     for (const panel of this.panels.values()) {
@@ -303,46 +312,117 @@ export class PanelManager {
 
   private googleBlockPromptOpen = false;
 
-  async openProfileAccounts(profileId: string): Promise<void> {
+  async openProfileAccounts(profileId: string): Promise<ExternalBrowserLaunchSummary> {
     const profile = this.requireProfile(profileId);
     const activeGame =
       this.config.games.find((g) => g.id === this.config.activeGameId) ?? this.config.games[0];
-    const panel = activeGame ? this.panels.get(this.key(activeGame.id, profile.id)) : undefined;
-    const candidateUrl = panel?.state.url || activeGame?.url || 'https://pokeidle.io/';
-    const targetUrl = /^https?:\/\//i.test(candidateUrl) ? candidateUrl : (activeGame?.url ?? 'https://pokeidle.io/');
+    if (!activeGame) {
+      throw new Error('Nenhum jogo configurado.');
+    }
+    return this.openGameInExternalBrowser(activeGame.id, profile.id, false);
+  }
 
-    await openProfileInExternalBrowser({
-      url: targetUrl,
-      profileId: profile.id,
-      userDataDir: app.getPath('userData'),
+  async openGameInExternalBrowser(
+    gameId: string,
+    profileId?: string | null,
+    normalWindow = false,
+  ): Promise<ExternalBrowserLaunchSummary> {
+    const game = this.config.games.find((g) => g.id === gameId);
+    if (!game) throw new Error('Jogo inválido');
+
+    const targetProfileIds = profileId ? [this.requireProfile(profileId).id] : [...game.profileIds];
+    if (targetProfileIds.length === 0) {
+      throw new Error('Selecione ao menos um perfil para abrir no Chrome/Edge.');
+    }
+
+    const display = screen.getDisplayMatching(this.window.getBounds());
+    const workArea = display.workArea;
+    const gridRects = computePanelRects({
+      width: workArea.width,
+      height: workArea.height,
+      topBarHeight: 0,
+      panelHeaderHeight: 0,
+      profileIds: targetProfileIds,
+      layoutMode: targetProfileIds.length === 1 ? 'single-full' : game.layoutMode,
+      focusedProfileId: null,
     });
+    const rectByProfile = new Map(gridRects.map((rect) => [rect.profileId, rect]));
+
+    let browserName = 'Chrome/Edge';
+    let isolated = true;
+    let launched = 0;
+
+    for (const pid of targetProfileIds) {
+      const rect = rectByProfile.get(pid);
+      const bounds = rect
+        ? {
+            x: workArea.x + rect.x,
+            y: workArea.y + rect.y,
+            width: rect.width,
+            height: rect.height,
+          }
+        : {
+            x: workArea.x,
+            y: workArea.y,
+            width: workArea.width,
+            height: workArea.height,
+          };
+
+      const res = await openProfileInExternalBrowser({
+        url: game.url,
+        profileId: pid,
+        userDataDir: app.getPath('userData'),
+        bounds,
+        muted: this.config.globalMuted,
+        normalWindow,
+      });
+
+      browserName = res.browserName;
+      isolated = isolated && res.isolated;
+      launched += 1;
+
+      // Unload duplicate embedded panel if this profile was open inside Electron
+      const embeddedKey = this.key(game.id, pid);
+      const existingPanel = this.panels.get(embeddedKey);
+      if (existingPanel && game.launchMode === 'external') {
+        this.removePanel(embeddedKey, existingPanel);
+      }
+    }
+
+    const message = isolated
+      ? launched === 1
+        ? `${game.name} aberto no ${browserName} com perfil isolado.`
+        : `${launched} perfis de ${game.name} abertos em grade no ${browserName} (perfis isolados).`
+      : `Chrome/Edge não detectado — ${game.name} aberto no navegador padrão (sem isolamento automático de perfis).`;
+
+    return { launched, browserName, isolated, message };
   }
 
   private handleGameGoogleBlocked(game: GameConfig, profile: ProfileConfig): void {
     if (this.googleBlockPromptOpen || this.window.isDestroyed()) return;
     this.googleBlockPromptOpen = true;
 
+    const isFarmRicochet = game.id === 'farmricochet';
+    const detail = isFarmRicochet
+      ? 'O Google bloqueia "Fazer Login com o Google" dentro de apps Electron — isso é política oficial do próprio Google, não problema de segurança do Idle Multi-Viewer.\n\n' +
+        `O ${game.name} usa Google ou Ronin Wallet. Clique em "Abrir no Chrome/Edge" para rodar o ${profile.label} em uma janela limpa e isolada do Chrome/Edge oficial do seu PC, onde o login Google e a Ronin Wallet funcionam nativamente.`
+      : 'O Google bloqueia "Continuar com Google" dentro de apps Electron — isso é política oficial do próprio Google, não problema de segurança do Idle Multi-Viewer.\n\n' +
+        `• Se o ${game.name} oferecer login por E-mail/Senha ou Discord, você pode entrar normalmente aqui dentro.\n` +
+        `• Se preferir usar Conta Google, clique em "Abrir no Chrome/Edge" para rodar o ${profile.label} em uma janela limpa e isolada do Chrome/Edge oficial do seu PC.`;
+
     void dialog
       .showMessageBox(this.window, {
         type: 'info',
         title: `Login com Google — ${game.name} (${profile.label})`,
-        message: 'O Google bloqueou "Continuar com Google" dentro do app desktop.',
-        detail:
-          'Fique tranquilo: isso NÃO é problema de segurança do Idle Multi-Viewer — é uma restrição oficial do próprio Google para logins novos dentro de qualquer app Electron.\n\n' +
-          'Como jogar agora sem dor de cabeça:\n' +
-          '• Opção 1 (direto aqui no hub): entre no jogo usando Discord (funciona 100%, inclusive por QR Code pelo celular) ou E-mail e senha.\n' +
-          `• Opção 2 (se você usa só Conta Google): clique em "Abrir no Chrome/Edge" abaixo para rodar ${game.name} com uma janela isolada e dedicada do ${profile.label} no Chrome/Edge oficial do seu PC, onde o Google aceita login nativamente.`,
-        buttons: [`Abrir no Chrome/Edge (${profile.label})`, 'Entendi (usar Discord / E-mail)'],
+        message: `Entrar no ${game.name} com Conta Google`,
+        detail,
+        buttons: [`Abrir no Chrome/Edge (${profile.label})`, 'Voltar ao jogo'],
         defaultId: 0,
         cancelId: 1,
       })
       .then(async ({ response }) => {
         if (response === 0) {
-          await openProfileInExternalBrowser({
-            url: game.url,
-            profileId: profile.id,
-            userDataDir: app.getPath('userData'),
-          });
+          await this.openGameInExternalBrowser(game.id, profile.id, false);
         }
       })
       .catch(() => {})
@@ -487,7 +567,6 @@ export class PanelManager {
       },
     });
     const { webContents } = view;
-    webContents.setUserAgent(getCleanChromeUserAgent(webContents.getUserAgent()));
     const state: PanelRuntimeState = {
       gameId: game.id,
       profileId: profile.id,
