@@ -21,6 +21,7 @@ const GAME_BADGE_LABELS: Record<string, string> = {
   uoidle: 'UOIdle',
   pokeafk: 'PokeAFK',
   pokehunt: 'PokeHunt',
+  pokeaway: 'Poke Away',
   manual: 'Manual',
 };
 

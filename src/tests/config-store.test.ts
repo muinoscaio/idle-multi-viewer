@@ -230,4 +230,14 @@ describe('config store', () => {
     assert.equal(customLimited.maxProfiles, 2);
     assert.deepEqual(customLimited.profileIds, ['profile-1', 'profile-2']);
   });
+
+  it('includes Poke Away natively in default games with its referral URL', () => {
+    const base = createDefaultConfig();
+    const pokeaway = base.games.find((g) => g.id === 'pokeaway');
+    assert.ok(pokeaway, 'pokeaway should be present in default games');
+    assert.equal(pokeaway.name, 'Poke Away');
+    assert.equal(pokeaway.url, 'https://pokeaway.online/game?ref=3MXdloCto08nR5ND');
+    assert.equal(pokeaway.layoutMode, 'single-full');
+    assert.deepEqual(pokeaway.profileIds, ['profile-1']);
+  });
 });

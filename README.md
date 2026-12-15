@@ -6,7 +6,7 @@ Hub desktop multi-perfil em **Electron + TypeScript** para rodar, organizar e al
 
 ## Principais recursos
 
-- **🔴 Central de Lives (Twitch & Kick) (`v1.1.6`):**
+- **🔴 Central de Lives (Twitch & Kick) (`v1.1.7`):**
   - Aba dedicada **`🔴 Lives`** (`Ctrl+0`) no início da barra superior com **seletor de sessão (`P1`–`P4` ou `Isolada`)** — reaproveita por padrão a sessão do seu `Perfil 1` (compartilhando contas já conectadas sem interferir nos saves dos jogos) ou roda numa sessão isolada (`persist:lives`).
   - **Botão 1 clique (`⚡ Carregar Lives Online` e `⚡ Lives` direto na barra dos jogos):** valida seu login (com orientação automática caso o Google bloqueie novos logins embutidos, além de botão **`↗`** para abrir qualquer live no navegador padrão se preferir), detecta parceiros ao vivo nos jogos suportados (**PokeIdle**, **Farm Ricochet** e **UOIdle**) e abre as lives direto no hub.
   - **Clique em live dentro do jogo:** ao clicar em qualquer link de canal da Twitch ou Kick dentro do jogo, a live abre direto na aba **`🔴 Lives`** (silenciada no app, mantendo sua sessão da Twitch/Kick) sem interromper o jogo nem afetar links de OAuth/vínculo de conta.
@@ -60,13 +60,14 @@ npm run dist:mac    # macOS (.dmg)
 
 ## Jogos pré-configurados e aviso de transparência (links de indicação)
 
-O hub já vem pronto com 5 jogos idle populares pré-cadastrados para você testar na hora (você pode **editar qualquer URL, adicionar novos jogos ou remover os que não joga** no botão **⚙ Configurar**):
+O hub já vem pronto com 6 jogos idle populares pré-cadastrados para você testar na hora (você pode **editar qualquer URL, adicionar novos jogos ou remover os que não joga** no botão **⚙ Configurar**):
 
 - **PokeIdle** (`https://pokeidle.io/?ref=NYXRQ2F`)
 - **UOIdle** (`https://uoidle.com/?r=maerm`)
 - **Farm Ricochet** (`https://farmricochet.com/?ref=3mpxqi34`)
 - **PokeAFK** (`https://pokeafk.io/r/fdd542672b`)
 - **PokeHunt** (`https://pokehunt.com.br/?r=Muinos`)
+- **Poke Away** (`https://pokeaway.online/game?ref=3MXdloCto08nR5ND`)
 
 > **Transparência:** os links pré-configurados acima utilizam o código de indicação (referral) do autor do projeto. Se você criar uma conta nova através deles, ajuda a apoiar o desenvolvimento gratuito e open source do hub sem nenhum custo extra — e, se preferir, basta editar a URL em **Configurar → Jogos** a qualquer momento.
 

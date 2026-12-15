@@ -76,6 +76,14 @@ export const DEFAULT_GAMES: readonly GameConfig[] = [
     layoutMode: 'single-full',
     accentColor: '#a855f7',
   },
+  {
+    id: 'pokeaway',
+    name: 'Poke Away',
+    url: 'https://pokeaway.online/game?ref=3MXdloCto08nR5ND',
+    profileIds: ['profile-1'],
+    layoutMode: 'single-full',
+    accentColor: '#06b6d4',
+  },
 ];
 
 export const DEFAULT_APP_CONFIG: AppConfig = {
