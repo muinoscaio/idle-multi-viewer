@@ -54,6 +54,7 @@ export const IPC_CHANNELS = {
   livesReloadChannel: 'idle-viewer:lives-reload-channel',
   livesTogglePin: 'idle-viewer:lives-toggle-pin',
   livesSetSessionProfile: 'idle-viewer:lives-set-session-profile',
+  livesSetMaxOpenStreams: 'idle-viewer:lives-set-max-open-streams',
   livesOpenExternal: 'idle-viewer:lives-open-external',
 } as const;
 
@@ -108,6 +109,7 @@ export interface IdleViewerApi {
   livesReloadChannel(channelId: string): Promise<void>;
   livesTogglePin(channelId: string): Promise<ViewerStateSnapshot>;
   livesSetSessionProfile(profileId: ProfileId | null): Promise<ViewerStateSnapshot>;
+  livesSetMaxOpenStreams(maxOpenStreams: number): Promise<ViewerStateSnapshot>;
   livesOpenExternal(channelId: string): Promise<void>;
 }
 

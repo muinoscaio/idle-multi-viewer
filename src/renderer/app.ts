@@ -209,6 +209,7 @@ class IdleViewerController {
   private readonly btnLivesAuthKick = getRequiredElement<HTMLButtonElement>('btn-lives-auth-kick');
   private readonly livesAuthKickLabelEl = getRequiredElement<HTMLElement>('lives-auth-kick-label');
   private readonly livesSessionSelect = getRequiredElement<HTMLSelectElement>('lives-session-select');
+  private readonly livesMaxSelect = getRequiredElement<HTMLSelectElement>('lives-max-select');
   private readonly livesAddForm = getRequiredElement<HTMLFormElement>('lives-add-form');
   private readonly livesAddPlatform = getRequiredElement<HTMLSelectElement>('lives-add-platform');
   private readonly livesAddInput = getRequiredElement<HTMLInputElement>('lives-add-input');
@@ -452,6 +453,22 @@ class IdleViewerController {
       this.runAction(
         this.api.livesSetSessionProfile(nextProfileId),
         'Erro ao trocar a sessão das lives.',
+      );
+    });
+
+    this.livesMaxSelect.addEventListener('change', () => {
+      const parsed = Number(this.livesMaxSelect.value);
+      if (!Number.isInteger(parsed) || parsed < 1) return;
+      this.runAction(
+        this.api.livesSetMaxOpenStreams(parsed).then(() => {
+          this.showToast(
+            parsed >= 24
+              ? 'Limite de lives ajustado para Todas (até 24 simultâneas).'
+              : `Limite de lives ajustado para até ${parsed} simultâneas.`,
+            'info',
+          );
+        }),
+        'Erro ao alterar limite de lives.',
       );
     });
 
@@ -1028,6 +1045,13 @@ class IdleViewerController {
     }
     if (this.livesSessionSelect.value !== selectedSessionValue) {
       this.livesSessionSelect.value = selectedSessionValue;
+    }
+
+    const presetMaxValues = [4, 6, 8, 12, 24];
+    const nearestMax =
+      presetMaxValues.find((v) => v >= lives.maxOpenStreams) ?? 24;
+    if (this.livesMaxSelect.value !== String(nearestMax)) {
+      this.livesMaxSelect.value = String(nearestMax);
     }
 
     const liveNowCount = lives.discoveredChannels.filter((c) => c.live === true).length;

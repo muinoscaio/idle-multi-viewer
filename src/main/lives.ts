@@ -580,6 +580,15 @@ export class LiveManager {
     this.layout();
   }
 
+  setMaxOpenStreams(maxOpenStreams: number): void {
+    const clamped = Math.min(
+      MAX_OPEN_LIVE_STREAMS,
+      Math.max(1, Math.round(maxOpenStreams)),
+    );
+    this.updateLivesConfig((prev) => ({ ...prev, maxOpenStreams: clamped }));
+    this.onStateChange();
+  }
+
   async toggleLowQualityTwitch(): Promise<void> {
     const nextLow = !(this.livesConfig.lowQualityTwitch ?? true);
     this.updateLivesConfig((prev) => ({ ...prev, lowQualityTwitch: nextLow }));

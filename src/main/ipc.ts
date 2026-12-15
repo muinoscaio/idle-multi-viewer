@@ -3,6 +3,7 @@ import { isValidHttpUrl, validateAndNormalizeConfig } from '../config/store';
 import { IPC_CHANNELS, type IpcChannel } from '../shared/ipc';
 import {
   LIVES_PARTITION,
+  MAX_OPEN_LIVE_STREAMS,
   type ActiveSection,
   type LiveLayoutMode,
   type LivePlatform,
@@ -273,6 +274,16 @@ export function registerIpc(
       );
     }
     await lives.setSessionProfile(profileId === null ? null : profileId);
+  });
+  state(IPC_CHANNELS.livesSetMaxOpenStreams, (value) => {
+    requireValid(
+      typeof value === 'number' &&
+        Number.isInteger(value) &&
+        value >= 1 &&
+        value <= MAX_OPEN_LIVE_STREAMS,
+      'Limite de lives inválido',
+    );
+    lives.setMaxOpenStreams(value);
   });
   handle(IPC_CHANNELS.livesOpenExternal, (channelId) => {
     requireValid(isText(channelId), 'Canal inválido');

@@ -1177,11 +1177,17 @@ button {
 .lives-session-select {
   font-weight: 500;
   color: var(--text-muted);
-  max-width: 126px;
+  max-width: 112px;
+}
+
+.lives-max-select {
+  font-weight: 500;
+  color: var(--text-muted);
+  max-width: 82px;
 }
 
 .lives-input {
-  width: clamp(130px, 13vw, 185px);
+  width: clamp(110px, 11vw, 165px);
   height: 28px;
   padding: 0 8px;
   border-radius: 6px;

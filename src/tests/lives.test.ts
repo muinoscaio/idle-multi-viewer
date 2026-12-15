@@ -139,6 +139,26 @@ describe('computeLivePanelRects', () => {
       }
     }
   });
+
+  it('scales grid mode cleanly beyond 6 streams (e.g. 12 open streams)', () => {
+    const ids = Array.from({ length: 12 }, (_, i) => `twitch:ch${i + 1}`);
+    const rects = computeLivePanelRects({
+      width: 1600,
+      height: 960,
+      topOffset,
+      panelHeaderHeight: PANEL_HEADER_HEIGHT,
+      channelIds: ids,
+      layoutMode: 'grid',
+      focusedChannelId: null,
+    });
+    assert.equal(rects.length, 12);
+    for (const rect of rects) {
+      assert.ok(rect.width > 0 && rect.height > 0);
+      assert.ok(rect.x >= 0 && rect.y >= topOffset);
+      assert.ok(rect.x + rect.width <= 1600);
+      assert.ok(rect.y + rect.height <= 960);
+    }
+  });
 });
 
 describe('config store lives support', () => {

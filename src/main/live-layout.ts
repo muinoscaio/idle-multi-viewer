@@ -46,12 +46,13 @@ export function computeLivePanelRects(params: LiveLayoutParams): LivePanelRect[]
     return [];
   }
 
-  const visible = channelIds.slice(0, 6);
-  const count = visible.length;
   const gap = Math.min(6, width, height);
 
   if (layoutMode === 'mini') {
-    // Mini Cantinho: ultra-compact tiles tucked neatly into the bottom-right corner!
+    // Mini Cantinho: ultra-compact tiles tucked neatly into the bottom-right corner
+    // (show up to 6 mini previews while any additional streams keep running in background).
+    const visible = channelIds.slice(0, 6);
+    const count = visible.length;
     const margin = Math.min(12, Math.floor(width / 20), Math.floor(height / 20));
     const usableW = Math.max(0, width - margin * 2);
     const usableH = Math.max(0, height - margin * 2);
@@ -79,7 +80,9 @@ export function computeLivePanelRects(params: LiveLayoutParams): LivePanelRect[]
     return rects;
   }
 
-  // Full Grid mode fills all available area cleanly
+  // Full Grid mode fills all available area cleanly for any number of open streams
+  const visible = channelIds;
+  const count = visible.length;
   if (count === 1) {
     return [rect(visible[0], 0, 0, width, height)];
   }
@@ -91,8 +94,8 @@ export function computeLivePanelRects(params: LiveLayoutParams): LivePanelRect[]
     ];
   }
 
-  const cols = count <= 4 ? 2 : 3;
-  const rows = 2;
+  const cols = count <= 4 ? 2 : count <= 6 ? 3 : Math.ceil(Math.sqrt(count));
+  const rows = Math.ceil(count / cols);
   const colW = Math.floor((width - gap * (cols - 1)) / cols);
   const rowH = Math.floor((height - gap * (rows - 1)) / rows);
 
