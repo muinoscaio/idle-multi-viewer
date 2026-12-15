@@ -210,7 +210,9 @@ class IdleViewerController {
   private readonly globalMuteLabelEl = getRequiredElement<HTMLElement>('global-mute-label');
   private readonly livesTopControlsEl = getRequiredElement<HTMLElement>('lives-top-controls');
   private readonly btnUpdateApp = getRequiredElement<HTMLButtonElement>('btn-update-app');
+  private readonly updateAppIconEl = getRequiredElement<HTMLElement>('update-app-icon');
   private readonly updateAppLabelEl = getRequiredElement<HTMLElement>('update-app-label');
+  private lastNotifiedUpdateVersion: string | null = null;
   private readonly btnThemeToggle = getRequiredElement<HTMLButtonElement>('btn-theme-toggle');
   private readonly themeToggleIconEl = getRequiredElement<HTMLElement>('theme-toggle-icon');
   private readonly btnSettings = getRequiredElement<HTMLButtonElement>('btn-settings');
@@ -415,7 +417,26 @@ class IdleViewerController {
     });
 
     this.btnUpdateApp.addEventListener('click', () => {
-      this.runAction(this.api.installUpdate(), 'Erro ao iniciar atualização.');
+      const st = this.state?.update.status;
+      if (st === 'available' || st === 'ready') {
+        this.runAction(this.api.installUpdate(), 'Erro ao iniciar atualização.');
+        return;
+      }
+      this.runAction(
+        this.api.checkForUpdates(true).then((info) => {
+          if (info.status === 'available' && info.latestVersion) {
+            this.showToast(
+              `Nova versão v${info.latestVersion} disponível! Clique novamente para baixar e atualizar.`,
+              'info',
+            );
+          } else if (info.status === 'up-to-date') {
+            this.showToast(`Você já está na última versão (v${info.currentVersion}).`, 'info');
+          } else if (info.status === 'error' && info.error) {
+            this.showToast(info.error, 'error');
+          }
+        }),
+        'Erro ao verificar atualizações.',
+      );
     });
 
     this.btnCheckUpdates.addEventListener('click', () => {
@@ -1005,21 +1026,39 @@ class IdleViewerController {
 
     const update = state.update;
     this.modalAppVersionEl.textContent = `v${update.currentVersion}`;
-    const showUpdateBtn =
+    const hasUpdate =
       update.status === 'available' ||
       update.status === 'downloading' ||
       update.status === 'ready';
-    this.btnUpdateApp.classList.toggle('hidden', !showUpdateBtn);
-    this.btnUpdateApp.disabled = update.status === 'downloading';
-    if (update.status === 'downloading') {
+    this.btnUpdateApp.classList.remove('hidden');
+    this.btnUpdateApp.classList.toggle('ctrl-btn--update', hasUpdate);
+    this.btnUpdateApp.classList.toggle('ctrl-btn--version', !hasUpdate);
+    this.btnUpdateApp.classList.toggle('ctrl-btn--update-pulse', update.status === 'available');
+    this.btnUpdateApp.disabled = update.status === 'downloading' || update.status === 'checking';
+    this.updateAppIconEl.classList.toggle('hidden', !hasUpdate);
+
+    if (update.status === 'checking') {
+      this.updateAppLabelEl.textContent = '...';
+      this.btnUpdateApp.title = 'Verificando atualizações no GitHub...';
+    } else if (update.status === 'downloading') {
       this.updateAppLabelEl.textContent = `${update.downloadPercent}%`;
       this.btnUpdateApp.title = `Baixando v${update.latestVersion ?? ''} (${update.downloadPercent}%)...`;
     } else if (update.status === 'ready') {
       this.updateAppLabelEl.textContent = `Instalar v${update.latestVersion ?? ''}`;
       this.btnUpdateApp.title = 'Atualização baixada — clique para instalar';
-    } else if (update.latestVersion) {
-      this.updateAppLabelEl.textContent = `v${update.latestVersion}`;
+    } else if (update.status === 'available' && update.latestVersion) {
+      this.updateAppLabelEl.textContent = `Atualizar v${update.latestVersion}`;
       this.btnUpdateApp.title = `Nova versão v${update.latestVersion} disponível no GitHub — clique para baixar e atualizar`;
+      if (this.lastNotifiedUpdateVersion !== update.latestVersion) {
+        this.lastNotifiedUpdateVersion = update.latestVersion;
+        this.showToast(
+          `Nova versão v${update.latestVersion} disponível! Clique em ⬇ Atualizar no topo.`,
+          'info',
+        );
+      }
+    } else {
+      this.updateAppLabelEl.textContent = `v${update.currentVersion}`;
+      this.btnUpdateApp.title = `Idle Multi-Viewer v${update.currentVersion} — clique para verificar atualizações`;
     }
     this.btnCheckUpdates.disabled = update.status === 'checking' || update.status === 'downloading';
     this.btnCheckUpdates.textContent =

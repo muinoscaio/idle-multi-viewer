@@ -51,7 +51,7 @@ export class AppUpdater {
   startAutoCheck(): void {
     this.startupTimer = setTimeout(() => {
       if (!this.disposed) void this.checkForUpdates(false);
-    }, 8000);
+    }, 2000);
     this.periodicTimer = setInterval(() => {
       if (!this.disposed) void this.checkForUpdates(false);
     }, 4 * 60 * 60 * 1000);

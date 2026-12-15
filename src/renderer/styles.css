@@ -503,12 +503,32 @@ select:focus-visible {
    Updater Pill & Modal Header Actions
    ========================================================================== */
 
+.ctrl-btn--version {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-dim);
+  background-color: transparent;
+  border-color: var(--border);
+  padding: 0 7px;
+}
+
+.ctrl-btn--version:hover:not(:disabled) {
+  color: var(--text);
+  background-color: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+
 .ctrl-btn--update {
   background-color: var(--success-bg);
   border-color: var(--success-border);
   color: var(--success);
   font-weight: 600;
   padding: 0 9px;
+}
+
+.ctrl-btn--update-pulse {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--success) 25%, transparent);
 }
 
 .ctrl-btn--update:hover:not(:disabled) {
