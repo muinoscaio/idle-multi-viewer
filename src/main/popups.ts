@@ -4,7 +4,11 @@ import {
   parseInterceptableLiveChannelUrl,
   type LivePlatform,
 } from '../shared/lives';
-import { attachGoogle400Recovery, getCleanChromeUserAgent } from './sessions';
+import {
+  attachGoogle400Recovery,
+  getCleanChromeUserAgent,
+  isGoogleEmbeddedRejectionUrl,
+} from './sessions';
 
 export function restrictWebNavigation(contents: WebContents): void {
   const restrictMainFrame = (event: Electron.Event & { isMainFrame: boolean; url: string }): void => {
@@ -38,6 +42,7 @@ export class PopupManager {
     partition: string,
     onChange: (hasPopup: boolean) => void,
     onLiveChannelUrl?: (channel: { platform: LivePlatform; slug: string; url: string }) => boolean,
+    onGoogleBlocked?: () => void,
   ): void {
     const webPreferences = {
       partition,
@@ -93,6 +98,19 @@ export class PopupManager {
       popup.webContents.setUserAgent(getCleanChromeUserAgent(popup.webContents.getUserAgent()));
       restrictWebNavigation(popup.webContents);
       attachGoogle400Recovery(popup.webContents);
+      const watchPopupGoogleBlock = (targetWindow: BrowserWindow): void => {
+        if (!onGoogleBlocked) return;
+        let triggered = false;
+        const inspect = (url: string): void => {
+          if (triggered || !isGoogleEmbeddedRejectionUrl(url)) return;
+          triggered = true;
+          if (!targetWindow.isDestroyed()) targetWindow.close();
+          onGoogleBlocked();
+        };
+        targetWindow.webContents.on('did-navigate', (_event, url) => inspect(url));
+        targetWindow.webContents.on('did-redirect-navigation', (_event, url) => inspect(url));
+      };
+      watchPopupGoogleBlock(popup);
       const childPopups = new Set<BrowserWindow>();
       popup.webContents.setWindowOpenHandler(({ url }) => {
         if (url !== '' && url !== 'about:blank' && !isValidHttpUrl(url)) {
@@ -120,6 +138,7 @@ export class PopupManager {
         childPopup.webContents.setUserAgent(getCleanChromeUserAgent(childPopup.webContents.getUserAgent()));
         restrictWebNavigation(childPopup.webContents);
         attachGoogle400Recovery(childPopup.webContents);
+        watchPopupGoogleBlock(childPopup);
         childPopup.webContents.setWindowOpenHandler(({ url }) => {
           if (isValidHttpUrl(url)) void childPopup.loadURL(url).catch(() => {});
           return { action: 'deny' };

@@ -3,6 +3,14 @@ import type { ProfileConfig } from '../shared/types';
 
 const configuredSessions = new WeakSet<Session>();
 
+export function isGoogleEmbeddedRejectionUrl(url: string): boolean {
+  if (!url) return false;
+  return (
+    /^https:\/\/accounts\.google\.com\/.*\/signin\/rejected/i.test(url) ||
+    (/^https:\/\/accounts\.google\.com\//i.test(url) && /disallowed_useragent/i.test(url))
+  );
+}
+
 export function getCleanChromeUserAgent(rawUa?: string): string {
   const base = rawUa || app.userAgentFallback || '';
   const cleaned = base

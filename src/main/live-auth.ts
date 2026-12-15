@@ -10,7 +10,10 @@ import {
   attachGoogle400Recovery,
   configureCleanSession,
   getCleanChromeUserAgent,
+  isGoogleEmbeddedRejectionUrl,
 } from './sessions';
+
+export { isGoogleEmbeddedRejectionUrl };
 
 export function getLivesSession(partition: string = LIVES_PARTITION): Session {
   const safePartition =
@@ -18,14 +21,6 @@ export function getLivesSession(partition: string = LIVES_PARTITION): Session {
       ? partition
       : LIVES_PARTITION;
   return configureCleanSession(session.fromPartition(safePartition));
-}
-
-export function isGoogleEmbeddedRejectionUrl(url: string): boolean {
-  if (!url) return false;
-  return (
-    /^https:\/\/accounts\.google\.com\/.*\/signin\/rejected/i.test(url) ||
-    (/^https:\/\/accounts\.google\.com\//i.test(url) && /disallowed_useragent/i.test(url))
-  );
 }
 
 export async function checkPlatformAuth(

@@ -205,6 +205,8 @@ class IdleViewerController {
   private readonly globalMuteIconEl = getRequiredElement<HTMLElement>('global-mute-icon');
   private readonly globalMuteLabelEl = getRequiredElement<HTMLElement>('global-mute-label');
   private readonly livesTopControlsEl = getRequiredElement<HTMLElement>('lives-top-controls');
+  private readonly btnUpdateApp = getRequiredElement<HTMLButtonElement>('btn-update-app');
+  private readonly updateAppLabelEl = getRequiredElement<HTMLElement>('update-app-label');
   private readonly btnThemeToggle = getRequiredElement<HTMLButtonElement>('btn-theme-toggle');
   private readonly themeToggleIconEl = getRequiredElement<HTMLElement>('theme-toggle-icon');
   private readonly btnSettings = getRequiredElement<HTMLButtonElement>('btn-settings');
@@ -248,6 +250,8 @@ class IdleViewerController {
 
   private readonly modalEl = getRequiredElement<HTMLElement>('settings-modal');
   private readonly modalBackdropEl = getRequiredElement<HTMLElement>('modal-backdrop');
+  private readonly modalAppVersionEl = getRequiredElement<HTMLElement>('modal-app-version');
+  private readonly btnCheckUpdates = getRequiredElement<HTMLButtonElement>('btn-check-updates');
   private readonly btnModalClose = getRequiredElement<HTMLButtonElement>('btn-modal-close');
   private readonly modalTabGames = getRequiredElement<HTMLButtonElement>('modal-tab-games');
   private readonly modalTabProfiles = getRequiredElement<HTMLButtonElement>('modal-tab-profiles');
@@ -393,6 +397,29 @@ class IdleViewerController {
 
     this.btnGlobalMute.addEventListener('click', () => {
       this.runAction(this.api.toggleGlobalMute());
+    });
+
+    this.btnUpdateApp.addEventListener('click', () => {
+      this.runAction(this.api.installUpdate(), 'Erro ao iniciar atualização.');
+    });
+
+    this.btnCheckUpdates.addEventListener('click', () => {
+      if (this.state?.update.status === 'available' || this.state?.update.status === 'ready') {
+        this.runAction(this.api.installUpdate(), 'Erro ao iniciar atualização.');
+        return;
+      }
+      this.runAction(
+        this.api.checkForUpdates(true).then((info) => {
+          if (info.status === 'available' && info.latestVersion) {
+            this.showToast(`Nova versão v${info.latestVersion} disponível! Clique em ⬇ v${info.latestVersion} no topo.`, 'info');
+          } else if (info.status === 'up-to-date') {
+            this.showToast(`Você já está na última versão (v${info.currentVersion}).`, 'info');
+          } else if (info.status === 'error' && info.error) {
+            this.showToast(info.error, 'error');
+          }
+        }),
+        'Erro ao verificar atualizações.',
+      );
     });
 
     this.btnThemeToggle.addEventListener('click', () => {
@@ -908,6 +935,34 @@ class IdleViewerController {
     this.btnThemeToggle.title = isLight
       ? 'Alternar para modo escuro'
       : 'Alternar para modo claro';
+
+    const update = state.update;
+    this.modalAppVersionEl.textContent = `v${update.currentVersion}`;
+    const showUpdateBtn =
+      update.status === 'available' ||
+      update.status === 'downloading' ||
+      update.status === 'ready';
+    this.btnUpdateApp.classList.toggle('hidden', !showUpdateBtn);
+    this.btnUpdateApp.disabled = update.status === 'downloading';
+    if (update.status === 'downloading') {
+      this.updateAppLabelEl.textContent = `${update.downloadPercent}%`;
+      this.btnUpdateApp.title = `Baixando v${update.latestVersion ?? ''} (${update.downloadPercent}%)...`;
+    } else if (update.status === 'ready') {
+      this.updateAppLabelEl.textContent = `Instalar v${update.latestVersion ?? ''}`;
+      this.btnUpdateApp.title = 'Atualização baixada — clique para instalar';
+    } else if (update.latestVersion) {
+      this.updateAppLabelEl.textContent = `v${update.latestVersion}`;
+      this.btnUpdateApp.title = `Nova versão v${update.latestVersion} disponível no GitHub — clique para baixar e atualizar`;
+    }
+    this.btnCheckUpdates.disabled = update.status === 'checking' || update.status === 'downloading';
+    this.btnCheckUpdates.textContent =
+      update.status === 'checking'
+        ? 'Verificando...'
+        : update.status === 'downloading'
+          ? `Baixando ${update.downloadPercent}%`
+          : update.status === 'available' && update.latestVersion
+            ? `⬇ Nova v${update.latestVersion}`
+            : '↻ Verificar atualizações';
 
     const supportsGameLives =
       !isLives &&
@@ -1728,9 +1783,21 @@ class IdleViewerController {
     );
 
     actions.appendChild(
-      createPanelButton('👤', 'Gerenciar / trocar conta Google deste perfil', null, () => {
-        this.runAction(this.api.openProfileAccounts(rect.profileId));
-      }),
+      createPanelButton(
+        '↗',
+        'Abrir este perfil no Chrome/Edge oficial (isolado — para Login Google)',
+        null,
+        () => {
+          this.runAction(
+            this.api.openProfileAccounts(rect.profileId).then(() => {
+              this.showToast(
+                `${profileLabel} aberto no Chrome/Edge oficial com perfil isolado.`,
+                'info',
+              );
+            }),
+          );
+        },
+      ),
     );
 
     actions.appendChild(
@@ -1977,9 +2044,14 @@ class IdleViewerController {
       const accountsButton = document.createElement('button');
       accountsButton.type = 'button';
       accountsButton.className = 'btn btn-sm btn-secondary';
-      accountsButton.textContent = 'Contas Google';
+      accountsButton.textContent = 'Abrir no Chrome/Edge';
+      accountsButton.title = 'Abrir este perfil em uma janela isolada do Chrome/Edge oficial (para Login Google)';
       accountsButton.addEventListener('click', () => {
-        this.runAction(this.api.openProfileAccounts(profile.id));
+        this.runAction(
+          this.api.openProfileAccounts(profile.id).then(() => {
+            this.showToast(`${profile.label} aberto no Chrome/Edge oficial com perfil isolado.`, 'info');
+          }),
+        );
       });
 
       const clearButton = document.createElement('button');

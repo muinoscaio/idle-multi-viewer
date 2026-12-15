@@ -1,4 +1,5 @@
 import type { ActiveSection, LivesConfig, LivesSnapshot } from './lives';
+import type { UpdateSnapshot } from './updater';
 
 export type AppTheme = 'dark' | 'light';
 
@@ -87,4 +88,5 @@ export interface ViewerStateSnapshot {
   panelRects: PanelRect[];
   panels: Record<string, PanelRuntimeState>;
   lives: LivesSnapshot;
+  update: UpdateSnapshot;
 }

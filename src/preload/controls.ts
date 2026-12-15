@@ -6,6 +6,7 @@ import type {
   LivePlatform,
   LoadOnlineLivesResult,
 } from '../shared/lives';
+import type { UpdateSnapshot } from '../shared/updater';
 import type {
   AppConfig,
   AppTheme,
@@ -62,6 +63,9 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   livesSetSessionProfile: 'idle-viewer:lives-set-session-profile',
   livesSetMaxOpenStreams: 'idle-viewer:lives-set-max-open-streams',
   livesOpenExternal: 'idle-viewer:lives-open-external',
+  updateCheck: 'idle-viewer:update-check',
+  updateInstall: 'idle-viewer:update-install',
+  updateOpenRelease: 'idle-viewer:update-open-release',
 };
 
 const api: IdleViewerApi = {
@@ -249,6 +253,18 @@ const api: IdleViewerApi = {
 
   livesOpenExternal(channelId: string): Promise<void> {
     return ipcRenderer.invoke(IPC_CHANNELS.livesOpenExternal, channelId);
+  },
+
+  checkForUpdates(manual = true): Promise<UpdateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.updateCheck, manual);
+  },
+
+  installUpdate(): Promise<UpdateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.updateInstall);
+  },
+
+  openUpdateReleasePage(): Promise<void> {
+    return ipcRenderer.invoke(IPC_CHANNELS.updateOpenRelease);
   },
 };
 

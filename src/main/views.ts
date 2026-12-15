@@ -1,11 +1,17 @@
-import { app, BaseWindow, BrowserWindow, WebContentsView, type Rectangle, type WebContents } from 'electron';
+import { app, BaseWindow, BrowserWindow, dialog, WebContentsView, type Rectangle, type WebContents } from 'electron';
 import type { LivePlatform } from '../shared/lives';
 import type {
   AppConfig, GameConfig, PanelRect, PanelRuntimeState, ProfileConfig, ViewerStateSnapshot,
 } from '../shared/types';
+import { openProfileInExternalBrowser } from './external-browser';
 import { computePanelRects, PANEL_HEADER_HEIGHT, TOP_BAR_HEIGHT } from './layout';
 import { PopupManager, restrictWebNavigation } from './popups';
-import { attachGoogle400Recovery, getCleanChromeUserAgent, getProfileSession } from './sessions';
+import {
+  attachGoogle400Recovery,
+  getCleanChromeUserAgent,
+  getProfileSession,
+  isGoogleEmbeddedRejectionUrl,
+} from './sessions';
 
 interface Panel {
   view: WebContentsView;
@@ -80,7 +86,7 @@ export class PanelManager {
     this.setConfig(config);
   }
 
-  get baseSnapshot(): Omit<ViewerStateSnapshot, 'activeSection' | 'lives'> {
+  get baseSnapshot(): Omit<ViewerStateSnapshot, 'activeSection' | 'lives' | 'update'> {
     return {
       config: this.config,
       activeGameId: this.config.activeGameId,
@@ -295,58 +301,54 @@ export class PanelManager {
     return unloaded;
   }
 
+  private googleBlockPromptOpen = false;
+
   async openProfileAccounts(profileId: string): Promise<void> {
     const profile = this.requireProfile(profileId);
-    const { partition } = profile;
-    const existing = this.accountWindows.get(partition);
-    if (existing) {
-      if (existing.isMinimized()) existing.restore();
-      existing.focus();
-      return;
-    }
+    const activeGame =
+      this.config.games.find((g) => g.id === this.config.activeGameId) ?? this.config.games[0];
+    const panel = activeGame ? this.panels.get(this.key(activeGame.id, profile.id)) : undefined;
+    const candidateUrl = panel?.state.url || activeGame?.url || 'https://pokeidle.io/';
+    const targetUrl = /^https?:\/\//i.test(candidateUrl) ? candidateUrl : (activeGame?.url ?? 'https://pokeidle.io/');
 
-    const profileSession = getProfileSession(profile);
-    const cleanUa = getCleanChromeUserAgent(profileSession.getUserAgent());
-    const accountsUrl =
-      'https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fmyaccount.google.com%2F';
+    await openProfileInExternalBrowser({
+      url: targetUrl,
+      profileId: profile.id,
+      userDataDir: app.getPath('userData'),
+    });
+  }
 
-    const accounts = new BrowserWindow({
-      parent: this.window,
-      width: 560,
-      height: 720,
-      title: `Contas Google — ${profile.label}`,
-      autoHideMenuBar: true,
-      webPreferences: {
-        session: profileSession,
-        sandbox: true,
-        contextIsolation: true,
-        nodeIntegration: false,
-      },
-    });
-    this.accountWindows.set(partition, accounts);
-    accounts.webContents.setUserAgent(cleanUa);
-    restrictWebNavigation(accounts.webContents);
-    attachGoogle400Recovery(accounts.webContents);
-    accounts.webContents.setWindowOpenHandler(({ url }) => {
-      if (/^https?:\/\//i.test(url)) {
-        void accounts.loadURL(url).catch(() => {});
-      }
-      return { action: 'deny' };
-    });
-    accounts.on('page-title-updated', (event) => event.preventDefault());
-    accounts.once('closed', () => {
-      this.accountWindows.delete(partition);
-      const panel = this.panels.get(this.key(this.config.activeGameId, profileId));
-      if (panel?.partition === partition) panel.view.webContents.reload();
-    });
+  private handleGameGoogleBlocked(game: GameConfig, profile: ProfileConfig): void {
+    if (this.googleBlockPromptOpen || this.window.isDestroyed()) return;
+    this.googleBlockPromptOpen = true;
 
-    try {
-      await accounts.loadURL(accountsUrl);
-    } catch (error) {
-      if (accounts.isDestroyed()) return;
-      accounts.destroy();
-      throw error;
-    }
+    void dialog
+      .showMessageBox(this.window, {
+        type: 'info',
+        title: `Login com Google — ${game.name} (${profile.label})`,
+        message: 'O Google bloqueou "Continuar com Google" dentro do app desktop.',
+        detail:
+          'Fique tranquilo: isso NÃO é problema de segurança do Idle Multi-Viewer — é uma restrição oficial do próprio Google para logins novos dentro de qualquer app Electron.\n\n' +
+          'Como jogar agora sem dor de cabeça:\n' +
+          '• Opção 1 (direto aqui no hub): entre no jogo usando Discord (funciona 100%, inclusive por QR Code pelo celular) ou E-mail e senha.\n' +
+          `• Opção 2 (se você usa só Conta Google): clique em "Abrir no Chrome/Edge" abaixo para rodar ${game.name} com uma janela isolada e dedicada do ${profile.label} no Chrome/Edge oficial do seu PC, onde o Google aceita login nativamente.`,
+        buttons: [`Abrir no Chrome/Edge (${profile.label})`, 'Entendi (usar Discord / E-mail)'],
+        defaultId: 0,
+        cancelId: 1,
+      })
+      .then(async ({ response }) => {
+        if (response === 0) {
+          await openProfileInExternalBrowser({
+            url: game.url,
+            profileId: profile.id,
+            userDataDir: app.getPath('userData'),
+          });
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        this.googleBlockPromptOpen = false;
+      });
   }
 
   async clearProfileSession(profileId: string): Promise<void> {
@@ -527,7 +529,18 @@ export class PanelManager {
       this.onGameLiveChannelLink
         ? (channel) => this.onGameLiveChannelLink!(game.id, channel)
         : undefined,
+      () => this.handleGameGoogleBlocked(game, profile),
     );
+
+    const inspectMainGoogleBlock = (url: string): void => {
+      if (!isGoogleEmbeddedRejectionUrl(url)) return;
+      if (!webContents.isDestroyed()) {
+        void webContents.loadURL(game.url).catch(() => {});
+      }
+      this.handleGameGoogleBlocked(game, profile);
+    };
+    webContents.on('did-navigate', (_event, url) => inspectMainGoogleBlock(url));
+    webContents.on('did-redirect-navigation', (_event, url) => inspectMainGoogleBlock(url));
 
     webContents.on('did-start-loading', () => update({ isLoading: true, errorText: null }));
     webContents.on('did-stop-loading', () => update({ isLoading: false }));

@@ -17,6 +17,7 @@ import {
   type ViewerStateSnapshot,
 } from '../shared/types';
 import type { LiveManager } from './lives';
+import type { AppUpdater } from './updater';
 import type { PanelManager } from './views';
 
 function requireValid(condition: unknown, message: string): asserts condition {
@@ -86,6 +87,7 @@ export function registerIpc(
   controls: WebContents,
   panels: PanelManager,
   lives: LiveManager,
+  updater: AppUpdater,
   getSnapshot: () => ViewerStateSnapshot,
   setActiveSection: (section: ActiveSection) => void,
   persist: (config: AppConfig) => AppConfig,
@@ -299,6 +301,10 @@ export function registerIpc(
     requireValid(isText(channelId), 'Canal inválido');
     return lives.openChannelExternal(channelId);
   });
+
+  handle(IPC_CHANNELS.updateCheck, (manual) => updater.checkForUpdates(manual !== false));
+  handle(IPC_CHANNELS.updateInstall, () => updater.installUpdate());
+  handle(IPC_CHANNELS.updateOpenRelease, () => updater.openReleasePage());
 
   return () => {
     for (const channel of channels) ipcMain.removeHandler(channel);

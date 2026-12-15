@@ -4,9 +4,11 @@ import { loadConfig, saveConfig } from '../config/store';
 import { IPC_CHANNELS } from '../shared/ipc';
 import type { ActiveSection, LivesConfig } from '../shared/lives';
 import type { AppConfig, ViewerStateSnapshot } from '../shared/types';
+import { startControlBridge } from './control-bridge';
 import { registerIpc } from './ipc';
 import { LiveDiscoveryService } from './live-discovery';
 import { getDefaultLivesConfig, LiveManager } from './lives';
+import { AppUpdater } from './updater';
 import { PanelManager } from './views';
 
 export function createMainWindow(): BaseWindow {
@@ -52,15 +54,17 @@ export function createMainWindow(): BaseWindow {
 
   let panels!: PanelManager;
   let lives!: LiveManager;
+  let updater!: AppUpdater;
 
   const getSnapshot = (): ViewerStateSnapshot => ({
     ...panels.baseSnapshot,
     activeSection,
     lives: lives.snapshot,
+    update: updater.snapshot,
   });
 
   const emitState = () => {
-    if (closing || statePending || !panels || !lives) return;
+    if (closing || statePending || !panels || !lives || !updater) return;
     statePending = true;
     queueMicrotask(() => {
       statePending = false;
@@ -118,14 +122,21 @@ export function createMainWindow(): BaseWindow {
     },
   );
 
+  updater = new AppUpdater(window, emitState);
+  updater.startAutoCheck();
+
   const unregisterIpc = registerIpc(
     controls,
     panels,
     lives,
+    updater,
     getSnapshot,
     setActiveSection,
     persistConfig,
   );
+
+  const stopControlBridge = startControlBridge(panels, app.getPath('userData'));
+  app.once('before-quit', stopControlBridge);
 
   controls.setWindowOpenHandler(() => ({ action: 'deny' }));
   controls.on('will-frame-navigate', (event) => event.preventDefault());
@@ -143,7 +154,10 @@ export function createMainWindow(): BaseWindow {
   window.on('leave-full-screen', relayout);
   window.on('closed', () => {
     closing = true;
+    stopControlBridge();
+    app.removeListener('before-quit', stopControlBridge);
     unregisterIpc();
+    updater.dispose();
     lives.dispose();
     panels.dispose();
     if (!controls.isDestroyed()) controls.close();

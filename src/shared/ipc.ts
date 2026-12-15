@@ -4,6 +4,7 @@ import type {
   LivePlatform,
   LoadOnlineLivesResult,
 } from './lives';
+import type { UpdateSnapshot } from './updater';
 import type {
   AppConfig,
   AppTheme,
@@ -58,6 +59,9 @@ export const IPC_CHANNELS = {
   livesSetSessionProfile: 'idle-viewer:lives-set-session-profile',
   livesSetMaxOpenStreams: 'idle-viewer:lives-set-max-open-streams',
   livesOpenExternal: 'idle-viewer:lives-open-external',
+  updateCheck: 'idle-viewer:update-check',
+  updateInstall: 'idle-viewer:update-install',
+  updateOpenRelease: 'idle-viewer:update-open-release',
 } as const;
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS];
@@ -114,6 +118,9 @@ export interface IdleViewerApi {
   livesSetSessionProfile(profileId: ProfileId | null): Promise<ViewerStateSnapshot>;
   livesSetMaxOpenStreams(maxOpenStreams: number): Promise<ViewerStateSnapshot>;
   livesOpenExternal(channelId: string): Promise<void>;
+  checkForUpdates(manual?: boolean): Promise<UpdateSnapshot>;
+  installUpdate(): Promise<UpdateSnapshot>;
+  openUpdateReleasePage(): Promise<void>;
 }
 
 declare global {

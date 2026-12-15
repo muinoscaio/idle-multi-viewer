@@ -6,6 +6,11 @@ Hub desktop multi-perfil em **Electron + TypeScript** para rodar, organizar e al
 
 ## Principais recursos
 
+- **⬇ Atualização automática em 1 clique pelo GitHub (`v1.2.1`):**
+  - Verifica novas versões automaticamente ao abrir o app (e também em **⚙ Configurar → ↻ Verificar atualizações**). Quando sair atualização, aparece o botão **`⬇ vX.Y.Z`** na barra superior: 1 clique baixa e inicia o instalador no Windows (`Setup.exe` / `Portable.exe`) ou atualiza o `AppImage` no Linux preservando todos os seus perfis e logins.
+- **🔐 Login sem dor de cabeça (Discord, E-mail e janelas isoladas no Chrome/Edge):**
+  - Dentro do app, **Discord** (inclusive via QR Code pelo celular) e **E-mail/Senha** funcionam 100% nativamente.
+  - **Por que o Google bloqueia "Continuar com Google" dentro de apps Electron?** É uma política oficial de segurança do próprio Google para navegadores embutidos — **não** é problema de segurança do Idle Multi-Viewer. Se o Google bloquear, o app intercepta na hora e oferece o botão **`↗ Abrir no Chrome/Edge`**, que abre o jogo em uma janela limpa e dedicada com perfil isolado (`--user-data-dir` separado para `P1–P4`) no **Chrome/Edge oficial instalado no seu PC**, onde o login Google funciona nativamente.
 - **🎨 Interface redesenhada com Modo Escuro (padrão) e Modo Claro (`v1.2.0`):**
   - Barra superior enxuta e responsiva com aba **`🔴 Lives`** fixa à esquerda, rolagem horizontal suave para 6+ jogos, controles agrupados com divisores sutis e alternância **Escuro / Claro (`☀` / `🌙`)** em 1 clique salva no `config.json`.
   - Paleta com contraste **WCAG AA** nos dois temas (grafite + índigo no escuro e porcelana fria + índigo profundo no claro), cabeçalhos de live compactos no modo Mini e catálogo operacional limpo.
@@ -21,7 +26,6 @@ Hub desktop multi-perfil em **Electron + TypeScript** para rodar, organizar e al
   - Mantém timers JS e WebSockets ativos em segundo plano (`backgroundThrottling: false`) enquanto oculta a renderização das abas inativas.
   - Botão **`⏾ Economizar RAM`** na barra superior para hibernar abas de outros jogos e limpar cache HTTP com 1 clique (sem perder logins nem saves).
   - Limite de heap V8 por painel (`--max-old-space-size=256`) para evitar vazamento de memória em sessões longas.
-- **Troca de conta Google corrigida:** User-Agent limpo de Chrome, permissão `storage-access` e recuperação automática de `Error 400` limpando apenas cookies do Google (preservando seus saves locais).
 - **Botões de copiar funcionando:** permissão de área de transferência habilitada para copiar links de convite/código dentro dos jogos.
 - **Layouts flexíveis:** `Tela Cheia`, `Grid 2×2`, `2 + 1 Largo`, `3 Centro`, zoom individual/global, mudo individual/global, atalhos `Ctrl+1..9` e `Esc` para sair do modo foco.
 

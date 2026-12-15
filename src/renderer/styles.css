@@ -384,6 +384,41 @@ select:focus-visible {
 }
 
 /* ==========================================================================
+   Updater Pill & Modal Header Actions
+   ========================================================================== */
+
+.ctrl-btn--update {
+  background-color: var(--success-bg);
+  border-color: var(--success-border);
+  color: var(--success);
+  font-weight: 600;
+  padding: 0 9px;
+}
+
+.ctrl-btn--update:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--success) 20%, transparent);
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.modal-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.modal-version-pill {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background-color: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px 8px;
+}
+
+/* ==========================================================================
    Global Controls (Right side of Top Bar)
    ========================================================================== */
 

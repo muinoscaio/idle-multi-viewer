@@ -1,0 +1,94 @@
+export type UpdateStatus =
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'downloading'
+  | 'ready'
+  | 'up-to-date'
+  | 'error';
+
+export interface UpdateSnapshot {
+  currentVersion: string;
+  latestVersion: string | null;
+  status: UpdateStatus;
+  releaseUrl: string;
+  releaseNotes: string | null;
+  assetName: string | null;
+  downloadPercent: number;
+  error: string | null;
+}
+
+export interface GithubReleaseAsset {
+  name: string;
+  browser_download_url: string;
+  size?: number;
+}
+
+export const GITHUB_REPO = 'muinoscaio/idle-multi-viewer';
+export const GITHUB_RELEASES_LATEST_URL = `https://github.com/${GITHUB_REPO}/releases/latest`;
+export const GITHUB_RELEASES_API_URL = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
+
+export function normalizeSemver(raw: string): [number, number, number] | null {
+  const match = /^v?(\d+)\.(\d+)\.(\d+)/i.exec(raw.trim());
+  if (!match) return null;
+  return [Number(match[1]), Number(match[2]), Number(match[3])];
+}
+
+/**
+ * Returns > 0 if `latest` is newer than `current`, 0 if equal, < 0 if older.
+ */
+export function compareSemver(latest: string, current: string): number {
+  const a = normalizeSemver(latest);
+  const b = normalizeSemver(current);
+  if (!a || !b) return 0;
+  for (let i = 0; i < 3; i += 1) {
+    if (a[i] !== b[i]) return a[i] - b[i];
+  }
+  return 0;
+}
+
+export function isTrustedGithubDownloadUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:') return false;
+    const host = parsed.hostname.toLowerCase();
+    return (
+      host === 'github.com' ||
+      host === 'objects.githubusercontent.com' ||
+      host === 'release-assets.githubusercontent.com' ||
+      host.endsWith('.githubusercontent.com')
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function selectReleaseAsset(
+  assets: readonly GithubReleaseAsset[],
+  platform: NodeJS.Platform,
+  isWindowsPortable: boolean,
+): GithubReleaseAsset | null {
+  const valid = assets.filter(
+    (asset) =>
+      typeof asset.name === 'string' &&
+      typeof asset.browser_download_url === 'string' &&
+      isTrustedGithubDownloadUrl(asset.browser_download_url),
+  );
+
+  if (platform === 'win32') {
+    const portable = valid.find((a) => /portable.*win64\.exe$/i.test(a.name));
+    const setup = valid.find((a) => /setup.*win64\.exe$/i.test(a.name));
+    if (isWindowsPortable) return portable ?? setup ?? null;
+    return setup ?? portable ?? null;
+  }
+
+  if (platform === 'linux') {
+    return valid.find((a) => /\.AppImage$/i.test(a.name)) ?? null;
+  }
+
+  if (platform === 'darwin') {
+    return valid.find((a) => /\.dmg$/i.test(a.name)) ?? null;
+  }
+
+  return null;
+}
