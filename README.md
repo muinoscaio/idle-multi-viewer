@@ -6,9 +6,10 @@ Hub desktop multi-perfil em **Electron + TypeScript** para rodar, organizar e al
 
 ## Principais recursos
 
-- **🔴 Central de Lives (Twitch & Kick) (`v1.1.1`):**
+- **🔴 Central de Lives (Twitch & Kick) (`v1.1.2`):**
   - Aba dedicada **`🔴 Lives`** (`Ctrl+0`) no início da barra superior com sessão persistente própria (`persist:lives`) — faça login 1 vez na Twitch e na Kick.
-  - **Botão 1 clique (`⚡ Carregar Lives Online`):** valida seu login (abrindo a janelinha de login automaticamente se precisar), detecta parceiros ao vivo nos jogos suportados (**PokeIdle**, **Farm Ricochet** e **UOIdle**) e abre as lives direto no hub.
+  - **Botão 1 clique (`⚡ Carregar Lives Online` e `⚡ Lives` direto na barra dos jogos):** valida seu login (abrindo a janelinha de login automaticamente se precisar), detecta parceiros ao vivo nos jogos suportados (**PokeIdle**, **Farm Ricochet** e **UOIdle**) e abre as lives direto no hub.
+  - **Clique em live dentro do jogo:** ao clicar em qualquer link de canal da Twitch ou Kick dentro do jogo, a live abre direto na aba **`🔴 Lives`** (silenciada no app, mantendo sua sessão da Twitch/Kick) sem interromper o jogo nem afetar links de OAuth/vínculo de conta.
   - **3 modos de exibição:** **`🙈 Oculto`** (as lives rodam em segundo plano sem vídeo na tela, só com cards de status real do player), **`◳ Mini`** (quadros bem pequenos encaixados no cantinho inferior direito) e **`⊞ Grade`** — além do botão **`⛶ Ver / Chat`** para expandir qualquer live em tela cheia (`Esc` volta).
   - **Mutado no navegador + Qualidade 160p (Twitch):** cada live abre silenciada no `WebContents` do aplicativo (`🟢 Rodando · App mudo`) sem mutar o player do site, com aviso automático se o vídeo pausar ou pedir ação, e opção **`160p`** na Twitch para economizar banda.
 - **Perfis isolados (`persist:profile-1` a `persist:profile-4`):** cookies, contas Google e saves separados por perfil, sem conflito entre abas.

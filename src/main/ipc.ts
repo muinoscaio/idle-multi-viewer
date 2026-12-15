@@ -211,7 +211,10 @@ export function registerIpc(
   state(IPC_CHANNELS.livesDiscover, async (force) => {
     await lives.discoverChannels(force !== false);
   });
-  handle(IPC_CHANNELS.livesLoadOnline, () => lives.loadOnlineLives());
+  handle(IPC_CHANNELS.livesLoadOnline, (gameId) => {
+    const validGameId = isText(gameId) ? game(gameId).id : undefined;
+    return lives.loadOnlineLives(validGameId);
+  });
   state(IPC_CHANNELS.livesOpenLogin, async (platform) => {
     requireValid(isLivePlatform(platform), 'Plataforma inválida');
     await lives.openPlatformLogin(platform);

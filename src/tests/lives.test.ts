@@ -6,6 +6,7 @@ import { PANEL_HEADER_HEIGHT, TOP_BAR_HEIGHT } from '../main/layout';
 import {
   buildLiveChannelId,
   LIVES_PARTITION,
+  parseInterceptableLiveChannelUrl,
   parseLiveChannelInput,
 } from '../shared/lives';
 
@@ -36,6 +37,30 @@ describe('parseLiveChannelInput', () => {
   it('builds canonical channel IDs case-insensitively', () => {
     assert.equal(buildLiveChannelId('twitch', 'Gaules'), 'twitch:gaules');
     assert.equal(buildLiveChannelId('kick', 'Yuri-KC'), 'kick:yuri-kc');
+  });
+
+  it('intercepts only direct Twitch/Kick channel links and ignores OAuth/login/VOD links', () => {
+    assert.deepEqual(parseInterceptableLiveChannelUrl('https://www.twitch.tv/kennzy'), {
+      platform: 'twitch',
+      slug: 'kennzy',
+      url: 'https://www.twitch.tv/kennzy',
+    });
+    assert.deepEqual(parseInterceptableLiveChannelUrl('https://kick.com/muke'), {
+      platform: 'kick',
+      slug: 'muke',
+      url: 'https://kick.com/muke',
+    });
+    assert.equal(
+      parseInterceptableLiveChannelUrl('https://id.twitch.tv/oauth2/authorize?client_id=123'),
+      null,
+    );
+    assert.equal(
+      parseInterceptableLiveChannelUrl('https://id.kick.com/oauth/authorize?client_id=123'),
+      null,
+    );
+    assert.equal(parseInterceptableLiveChannelUrl('https://www.twitch.tv/login'), null);
+    assert.equal(parseInterceptableLiveChannelUrl('https://www.twitch.tv/videos/12345'), null);
+    assert.equal(parseInterceptableLiveChannelUrl('https://pokeidle.io/app'), null);
   });
 });
 

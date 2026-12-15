@@ -78,6 +78,80 @@ export interface LivePanelRuntimeState {
   pinned: boolean;
 }
 
+export const GAMES_WITH_LIVE_DISCOVERY = new Set(['pokeidle', 'farmricochet', 'uoidle']);
+
+const RESERVED_LIVE_SLUGS = new Set([
+  'login',
+  'signup',
+  'register',
+  'oauth',
+  'oauth2',
+  'authorize',
+  'auth',
+  'api',
+  'settings',
+  'directory',
+  'browse',
+  'following',
+  'downloads',
+  'videos',
+  'clips',
+  'p',
+  'u',
+  'jobs',
+  'turbo',
+  'terms',
+  'privacy',
+  'help',
+  'categories',
+  'search',
+  'subscriptions',
+  'inventory',
+  'drops',
+  'wallet',
+  'dashboard',
+  'popout',
+  'embed',
+  'moderator',
+  'transactions',
+]);
+
+/**
+ * Strictly detects direct Twitch/Kick channel URLs safe to redirect from game
+ * windows into the Lives tab. Explicitly ignores OAuth (`id.twitch.tv`,
+ * `id.kick.com`), login/settings pages, VODs, clips, and multi-segment URLs.
+ */
+export function parseInterceptableLiveChannelUrl(
+  rawUrl: string,
+): { platform: LivePlatform; slug: string; url: string } | null {
+  if (!rawUrl || !/^https?:\/\//i.test(rawUrl.trim())) return null;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+    let platform: LivePlatform | null = null;
+    if (host === 'twitch.tv' || host === 'm.twitch.tv') {
+      platform = 'twitch';
+    } else if (host === 'kick.com') {
+      platform = 'kick';
+    }
+    if (!platform) return null;
+
+    const segments = parsed.pathname.split('/').filter(Boolean);
+    if (segments.length !== 1) return null;
+    const slug = segments[0].trim();
+    if (!/^[a-zA-Z0-9_-]{2,40}$/.test(slug)) return null;
+    if (RESERVED_LIVE_SLUGS.has(slug.toLowerCase())) return null;
+
+    return {
+      platform,
+      slug,
+      url: buildLiveChannelUrl(platform, slug),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export interface LivesSnapshot {
   layoutMode: LiveLayoutMode;
   muteByDefault: boolean;
@@ -94,6 +168,7 @@ export interface LivesSnapshot {
   toolbarHeight: number;
   panelRects: LivePanelRect[];
   panels: Record<string, LivePanelRuntimeState>;
+  lastNotification?: { id: number; message: string; kind: 'info' | 'error' } | null;
 }
 
 export interface LoadOnlineLivesResult {

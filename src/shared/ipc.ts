@@ -87,7 +87,7 @@ export interface IdleViewerApi {
   deleteGame(gameId: string): Promise<ViewerStateSnapshot>;
   updateProfiles(profiles: ProfileConfig[]): Promise<ViewerStateSnapshot>;
   livesDiscover(force?: boolean): Promise<ViewerStateSnapshot>;
-  livesLoadOnline(): Promise<LoadOnlineLivesResult>;
+  livesLoadOnline(gameId?: string): Promise<LoadOnlineLivesResult>;
   livesOpenLogin(platform: LivePlatform): Promise<ViewerStateSnapshot>;
   livesOpenChannel(
     input: string,

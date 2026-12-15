@@ -1,5 +1,9 @@
 import type { BaseWindow, BrowserWindow, WebContents } from 'electron';
 import { isValidHttpUrl } from '../config/store';
+import {
+  parseInterceptableLiveChannelUrl,
+  type LivePlatform,
+} from '../shared/lives';
 import { attachGoogle400Recovery, getCleanChromeUserAgent } from './sessions';
 
 export function restrictWebNavigation(contents: WebContents): void {
@@ -33,6 +37,7 @@ export class PopupManager {
     contents: WebContents,
     partition: string,
     onChange: (hasPopup: boolean) => void,
+    onLiveChannelUrl?: (channel: { platform: LivePlatform; slug: string; url: string }) => boolean,
   ): void {
     const webPreferences = {
       partition,
@@ -46,6 +51,12 @@ export class PopupManager {
     contents.setWindowOpenHandler(({ url, features }) => {
       if (url !== '' && url !== 'about:blank' && !isValidHttpUrl(url)) {
         return { action: 'deny' };
+      }
+      if (onLiveChannelUrl && isValidHttpUrl(url)) {
+        const liveChannel = parseInterceptableLiveChannelUrl(url);
+        if (liveChannel && onLiveChannelUrl(liveChannel)) {
+          return { action: 'deny' };
+        }
       }
       const popup = this.windows.get(panelKey);
       if (isValidHttpUrl(url) && popup && this.focusPopup(panelKey)) {

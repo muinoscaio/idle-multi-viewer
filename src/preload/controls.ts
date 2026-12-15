@@ -170,8 +170,8 @@ const api: IdleViewerApi = {
     return ipcRenderer.invoke(IPC_CHANNELS.livesDiscover, force);
   },
 
-  livesLoadOnline(): Promise<LoadOnlineLivesResult> {
-    return ipcRenderer.invoke(IPC_CHANNELS.livesLoadOnline);
+  livesLoadOnline(gameId?: string): Promise<LoadOnlineLivesResult> {
+    return ipcRenderer.invoke(IPC_CHANNELS.livesLoadOnline, gameId);
   },
 
   livesOpenLogin(platform: LivePlatform): Promise<ViewerStateSnapshot> {

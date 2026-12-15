@@ -82,6 +82,7 @@ export function createMainWindow(): BaseWindow {
       }
     },
     () => setActiveSection('lives'),
+    (gameId, channel) => lives.openChannelFromGame(gameId, channel),
   );
 
   lives = new LiveManager(

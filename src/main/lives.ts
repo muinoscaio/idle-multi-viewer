@@ -66,6 +66,8 @@ export class LiveManager {
   private discoveredChannels: LiveChannel[] = [];
   private sources: LiveSourceDiagnostic[] = [];
   private playerPollTimer: NodeJS.Timeout | null = null;
+  private notificationSeq = 0;
+  private lastNotification: { id: number; message: string; kind: 'info' | 'error' } | null = null;
 
   constructor(
     private readonly window: BaseWindow,
@@ -118,7 +120,14 @@ export class LiveManager {
           { ...panel.state, pinned: pinnedIds.has(id) },
         ]),
       ),
+      lastNotification: this.lastNotification ? { ...this.lastNotification } : null,
     };
+  }
+
+  private notify(message: string, kind: 'info' | 'error' = 'info'): void {
+    this.notificationSeq += 1;
+    this.lastNotification = { id: this.notificationSeq, message, kind };
+    this.onStateChange();
   }
 
   setActive(active: boolean): void {
@@ -198,7 +207,7 @@ export class LiveManager {
    * 3. For any platform with online lives that is NOT authenticated yet, open the login
    *    popup first and automatically load those lives once login succeeds.
    */
-  async loadOnlineLives(): Promise<LoadOnlineLivesResult> {
+  async loadOnlineLives(filterGameId?: string): Promise<LoadOnlineLivesResult> {
     const [channels, auth] = await Promise.all([
       this.discoverChannels(true),
       this.refreshAuth(),
@@ -208,21 +217,30 @@ export class LiveManager {
       MAX_OPEN_LIVE_STREAMS,
       Math.max(1, this.livesConfig.maxOpenStreams),
     );
-    const liveCandidates = channels.filter((c) => c.live === true);
+    const scopedChannels = filterGameId
+      ? channels.filter((c) => c.gameIds.includes(filterGameId))
+      : channels;
+    const liveCandidates = scopedChannels.filter((c) => c.live === true);
     const fallbackPinned =
-      liveCandidates.length === 0 ? channels.filter((c) => c.pinned) : [];
+      !filterGameId && liveCandidates.length === 0
+        ? channels.filter((c) => c.pinned)
+        : [];
     const targetList = (liveCandidates.length > 0 ? liveCandidates : fallbackPinned).slice(
       0,
       maxOpen,
     );
 
     if (targetList.length === 0) {
+      const gameLabel = filterGameId
+        ? this.getAppConfig().games.find((g) => g.id === filterGameId)?.name ?? filterGameId
+        : null;
       return {
         openedCount: 0,
         liveFoundCount: 0,
         authPrompted: [],
-        message:
-          'Nenhuma live parceira ao vivo agora. Adicione um canal manual ou abra um dos parceiros abaixo.',
+        message: gameLabel
+          ? `Nenhuma live parceira de ${gameLabel} ao vivo agora.`
+          : 'Nenhuma live parceira ao vivo agora. Adicione um canal manual ou abra um dos parceiros abaixo.',
       };
     }
 
@@ -310,6 +328,59 @@ export class LiveManager {
             ? 'Os canais fixados já estão abertos.'
             : 'Nenhuma live aberta.',
     };
+  }
+
+  openChannelFromGame(
+    gameId: string,
+    parsed: { platform: LivePlatform; slug: string; url: string },
+  ): boolean {
+    const id = buildLiveChannelId(parsed.platform, parsed.slug);
+    const existing = this.discoveredChannels.find((c) => c.id === id);
+    const gameIds = existing
+      ? existing.gameIds.includes(gameId)
+        ? [...existing.gameIds]
+        : [...existing.gameIds, gameId]
+      : [gameId];
+
+    const channel: LiveChannel = existing
+      ? { ...existing, gameIds }
+      : {
+          id,
+          platform: parsed.platform,
+          slug: parsed.slug,
+          name: parsed.slug,
+          url: parsed.url,
+          gameIds,
+          live: true,
+          pinned: false,
+          source: 'auto',
+          updatedAt: Date.now(),
+        };
+
+    if (!existing) {
+      this.discoveredChannels = [channel, ...this.discoveredChannels];
+    }
+
+    const openedNow = this.openChannelInternal(channel);
+    const existingPanel = this.panels.get(id);
+    if (existingPanel && !existingPanel.state.gameIds.includes(gameId)) {
+      existingPanel.state.gameIds.push(gameId);
+    }
+    this.layout();
+
+    void this.refreshAuth().then((auth) => {
+      if (auth[parsed.platform] !== 'authenticated') {
+        void this.openPlatformLogin(parsed.platform);
+      }
+    });
+
+    this.notify(
+      openedNow
+        ? `Live ${channel.name} aberta na aba Lives (mudo no app).`
+        : `Live ${channel.name} já está rodando na aba Lives.`,
+      'info',
+    );
+    return true;
   }
 
   openChannel(

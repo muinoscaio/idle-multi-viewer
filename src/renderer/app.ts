@@ -184,6 +184,8 @@ class IdleViewerController {
   private readonly topBarEl = getRequiredElement<HTMLElement>('top-bar');
   private readonly gameTabsEl = getRequiredElement<HTMLElement>('game-tabs');
   private readonly profileTogglesEl = getRequiredElement<HTMLElement>('profile-toggles');
+  private readonly btnGameLoadLives = getRequiredElement<HTMLButtonElement>('btn-game-load-lives');
+  private readonly gameLoadLivesLabelEl = getRequiredElement<HTMLElement>('game-load-lives-label');
   private readonly btnExitFocus = getRequiredElement<HTMLButtonElement>('btn-exit-focus');
   private readonly btnLayout = getRequiredElement<HTMLButtonElement>('btn-layout');
   private readonly layoutLabelEl = getRequiredElement<HTMLElement>('layout-label');
@@ -230,6 +232,7 @@ class IdleViewerController {
   private readonly livesLastUpdatedEl = getRequiredElement<HTMLElement>('lives-last-updated');
   private readonly livesChannelsGridEl = getRequiredElement<HTMLElement>('lives-channels-grid');
   private isLoadingOnlineLives = false;
+  private lastSeenLiveNotificationId = 0;
 
   private readonly modalEl = getRequiredElement<HTMLElement>('settings-modal');
   private readonly modalBackdropEl = getRequiredElement<HTMLElement>('modal-backdrop');
@@ -406,6 +409,30 @@ class IdleViewerController {
 
     this.btnLivesLoadOnline.addEventListener('click', triggerLoadOnlineLives);
     this.btnLivesHeroLoad.addEventListener('click', triggerLoadOnlineLives);
+    this.btnGameLoadLives.addEventListener('click', () => {
+      if (!this.state || this.isLoadingOnlineLives) return;
+      const activeGame = findActiveGame(this.state);
+      if (!activeGame) return;
+      this.isLoadingOnlineLives = true;
+      this.updateLivesLoadButtonState();
+      this.runAction(
+        this.api
+          .livesLoadOnline(activeGame.id)
+          .then((result) => {
+            if (result.message) {
+              this.showToast(
+                result.message,
+                result.openedCount > 0 || result.liveFoundCount > 0 ? 'info' : 'error',
+              );
+            }
+          })
+          .finally(() => {
+            this.isLoadingOnlineLives = false;
+            this.updateLivesLoadButtonState();
+          }),
+        'Erro ao buscar lives online deste jogo.',
+      );
+    });
     this.btnLivesHeroRefresh.addEventListener('click', () => {
       this.runAction(this.api.livesDiscover(true), 'Erro ao atualizar lista de lives.');
     });
@@ -682,6 +709,17 @@ class IdleViewerController {
       this.topBarEl.style.height = `${nextState.topBarHeight}px`;
     }
 
+    if (
+      nextState.lives.lastNotification &&
+      nextState.lives.lastNotification.id > this.lastSeenLiveNotificationId
+    ) {
+      this.lastSeenLiveNotificationId = nextState.lives.lastNotification.id;
+      this.showToast(
+        nextState.lives.lastNotification.message,
+        nextState.lives.lastNotification.kind,
+      );
+    }
+
     const isLivesSection = nextState.activeSection === 'lives';
     const activeGame = findActiveGame(nextState);
     if (isLivesSection) {
@@ -803,7 +841,17 @@ class IdleViewerController {
     activeGame: GameConfig | undefined,
   ): void {
     const isLives = state.activeSection === 'lives';
+    const supportsGameLives =
+      !isLives &&
+      activeGame !== undefined &&
+      (activeGame.id === 'pokeidle' ||
+        activeGame.id === 'farmricochet' ||
+        activeGame.id === 'uoidle');
     this.profileTogglesEl.classList.toggle('hidden', isLives);
+    this.btnGameLoadLives.classList.toggle('hidden', !supportsGameLives);
+    if (supportsGameLives && activeGame) {
+      this.btnGameLoadLives.title = `Buscar e abrir lives parceiras ao vivo de ${activeGame.name} na aba Lives`;
+    }
     this.btnLayout.classList.toggle('hidden', isLives);
     this.btnReloadAll.classList.toggle('hidden', isLives);
     this.zoomGroupEl.classList.toggle('hidden', isLives);
@@ -926,7 +974,9 @@ class IdleViewerController {
     const busy = this.isLoadingOnlineLives || Boolean(this.state?.lives.isDiscovering);
     this.btnLivesLoadOnline.disabled = busy;
     this.btnLivesHeroLoad.disabled = busy;
+    this.btnGameLoadLives.disabled = busy;
     this.livesLoadLabelEl.textContent = busy ? 'Buscando lives...' : 'Carregar Lives Online';
+    this.gameLoadLivesLabelEl.textContent = busy ? 'Buscando...' : 'Lives';
   }
 
   private renderLivesToolbar(state: ViewerStateSnapshot): void {

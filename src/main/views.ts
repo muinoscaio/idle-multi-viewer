@@ -1,4 +1,5 @@
 import { app, BaseWindow, BrowserWindow, WebContentsView, type Rectangle, type WebContents } from 'electron';
+import type { LivePlatform } from '../shared/lives';
 import type {
   AppConfig, GameConfig, PanelRect, PanelRuntimeState, ProfileConfig, ViewerStateSnapshot,
 } from '../shared/types';
@@ -66,6 +67,10 @@ export class PanelManager {
     private readonly onBeforeLayout?: (bounds: { width: number; height: number }) => void,
     private readonly onPanelCreated?: (gameId: string, webContents: WebContents) => void,
     private readonly onSwitchToLives?: () => void,
+    private readonly onGameLiveChannelLink?: (
+      gameId: string,
+      channel: { platform: LivePlatform; slug: string; url: string },
+    ) => boolean,
   ) {
     this.popups = new PopupManager(window);
     window.on('minimize', this.placePanels);
@@ -514,7 +519,15 @@ export class PanelManager {
     this.panels.set(key, panel);
     this.applyMute(panel);
     restrictWebNavigation(webContents);
-    this.popups.watch(key, webContents, profile.partition, (hasPopup) => update({ hasPopup }));
+    this.popups.watch(
+      key,
+      webContents,
+      profile.partition,
+      (hasPopup) => update({ hasPopup }),
+      this.onGameLiveChannelLink
+        ? (channel) => this.onGameLiveChannelLink!(game.id, channel)
+        : undefined,
+    );
 
     webContents.on('did-start-loading', () => update({ isLoading: true, errorText: null }));
     webContents.on('did-stop-loading', () => update({ isLoading: false }));
