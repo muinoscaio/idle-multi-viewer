@@ -4,6 +4,7 @@ import { validateAndNormalizeConfig } from '../config/store';
 import {
   APP_LANGUAGES,
   detectSystemLanguage,
+  formatTrayVersion,
   LANGUAGE_META,
   normalizeLanguage,
   TRAY_STRINGS,
@@ -43,6 +44,11 @@ test('all 3 languages define complete tray strings and metadata', () => {
         `Missing tray string "${key}" for ${lang}`,
       );
     }
+    assert.ok(formatTrayVersion(tray.tooltipUpdateAvailable, 'v1.4.2').includes('v1.4.2'));
+    assert.ok(!formatTrayVersion(tray.tooltipUpdateAvailable, 'v1.4.2').includes('vv'));
+    assert.ok(formatTrayVersion(tray.windowTitleUpdate, '1.4.2').includes('v1.4.2'));
+    assert.ok(formatTrayVersion(tray.updateMenuItem, '1.4.2').includes('v1.4.2'));
+    assert.ok(formatTrayVersion(tray.updateNotifyTitle, '1.4.2').includes('v1.4.2'));
   }
 });
 

@@ -208,6 +208,7 @@ select:focus-visible {
 .top-bar-actions {
   display: flex;
   align-items: center;
+  gap: 8px;
   flex: 0 0 auto;
 }
 
@@ -609,21 +610,84 @@ select:focus-visible {
 }
 
 .ctrl-btn--update {
-  background-color: var(--success-bg);
-  border-color: var(--success-border);
-  color: var(--success);
-  font-weight: 600;
+  background-color: var(--ok-bg);
+  border-color: var(--ok-border);
+  color: var(--ok);
+  font-weight: 700;
   padding: 0 9px;
 }
 
 .ctrl-btn--update-pulse {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--success) 25%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 32%, transparent);
+  animation: updatePillGlow 2.4s ease-in-out infinite;
 }
 
 .ctrl-btn--update:hover:not(:disabled) {
-  background-color: color-mix(in srgb, var(--success) 20%, transparent);
-  border-color: var(--success);
-  color: var(--success);
+  background-color: color-mix(in srgb, var(--ok) 22%, var(--ok-bg));
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.ctrl-btn--top-update {
+  height: 30px;
+  padding: 0 11px;
+  gap: 6px;
+  border-radius: 999px;
+  background-color: #16a34a;
+  border: 1px solid #4ade80;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 0 rgb(34 197 94 / 45%);
+  animation: updateTopPillPulse 2.2s ease-in-out infinite;
+}
+
+.ctrl-btn--top-update .btn-svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.ctrl-btn--top-update:hover:not(:disabled) {
+  background-color: #15803d;
+  border-color: #86efac;
+  color: #ffffff;
+}
+
+.ctrl-btn--top-update:disabled {
+  animation: none;
+  opacity: 0.85;
+}
+
+.top-update-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #dcfce7;
+  box-shadow: 0 0 0 2px rgb(220 252 231 / 35%);
+  flex-shrink: 0;
+}
+
+@keyframes updatePillGlow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 28%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 14%, transparent);
+  }
+}
+
+@keyframes updateTopPillPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(34 197 94 / 45%);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgb(34 197 94 / 0%);
+  }
 }
 
 .modal-header-right {

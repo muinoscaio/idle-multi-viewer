@@ -278,6 +278,8 @@ class IdleViewerController {
   private readonly globalMuteIconEl = getRequiredElement<HTMLElement>('global-mute-icon');
   private readonly globalMuteLabelEl = getRequiredElement<HTMLElement>('global-mute-label');
   private readonly livesTopControlsEl = getRequiredElement<HTMLElement>('lives-top-controls');
+  private readonly btnTopUpdate = getRequiredElement<HTMLButtonElement>('btn-top-update');
+  private readonly topUpdateLabelEl = getRequiredElement<HTMLElement>('top-update-label');
   private readonly btnUpdateApp = getRequiredElement<HTMLButtonElement>('btn-update-app');
   private readonly updateAppIconEl = getRequiredElement<HTMLElement>('update-app-icon');
   private readonly updateAppLabelEl = getRequiredElement<HTMLElement>('update-app-label');
@@ -844,7 +846,11 @@ class IdleViewerController {
     });
   }
 
-  private showToast(message: string, kind: 'info' | 'error' = 'error'): void {
+  private showToast(
+    message: string,
+    kind: 'info' | 'error' = 'error',
+    durationMs = 4500,
+  ): void {
     if (!this.toastEl) {
       const toast = document.createElement('div');
       toast.className = 'action-toast hidden';
@@ -868,7 +874,7 @@ class IdleViewerController {
 
     this.toastTimer = window.setTimeout(() => {
       this.hideToast();
-    }, 4500);
+    }, durationMs);
   }
 
   private hideToast(): void {
@@ -1012,6 +1018,10 @@ class IdleViewerController {
         }),
         'Erro ao instalar pasta de extensão.',
       );
+    });
+
+    this.btnTopUpdate.addEventListener('click', () => {
+      this.runAction(this.api.installUpdate(), 'Erro ao iniciar atualização.');
     });
 
     this.btnUpdateApp.addEventListener('click', () => {
@@ -1843,24 +1853,36 @@ class IdleViewerController {
     this.btnUpdateApp.disabled = update.status === 'downloading' || update.status === 'checking';
     this.updateAppIconEl.classList.toggle('hidden', !hasUpdate);
 
+    this.btnTopUpdate.classList.toggle('hidden', !hasUpdate);
+    this.btnTopUpdate.disabled = update.status === 'downloading';
+
     if (update.status === 'checking') {
       this.updateAppLabelEl.textContent = tr.updateChecking;
       this.btnUpdateApp.title = tr.updateCheckingTitle;
     } else if (update.status === 'downloading') {
       this.updateAppLabelEl.textContent = `${update.downloadPercent}%`;
-      this.btnUpdateApp.title = tr.updateDownloadingTitle(
+      this.topUpdateLabelEl.textContent = tr.topUpdateDownloading(update.downloadPercent);
+      const downloadingTitle = tr.updateDownloadingTitle(
         update.latestVersion ?? '',
         update.downloadPercent,
       );
+      this.btnUpdateApp.title = downloadingTitle;
+      this.btnTopUpdate.title = downloadingTitle;
     } else if (update.status === 'ready') {
-      this.updateAppLabelEl.textContent = tr.updateInstall(update.latestVersion ?? '');
+      const ver = update.latestVersion ?? '';
+      this.updateAppLabelEl.textContent = tr.updateInstall(ver);
+      this.topUpdateLabelEl.textContent = tr.topUpdateInstall(ver);
       this.btnUpdateApp.title = tr.updateInstallTitle;
+      this.btnTopUpdate.title = tr.updateInstallTitle;
     } else if (update.status === 'available' && update.latestVersion) {
       this.updateAppLabelEl.textContent = tr.updateAvailable(update.latestVersion);
-      this.btnUpdateApp.title = tr.updateAvailableTitle(update.latestVersion);
+      this.topUpdateLabelEl.textContent = tr.topUpdateAvailable(update.latestVersion);
+      const availableTitle = tr.updateAvailableTitle(update.latestVersion);
+      this.btnUpdateApp.title = availableTitle;
+      this.btnTopUpdate.title = availableTitle;
       if (this.lastNotifiedUpdateVersion !== update.latestVersion) {
         this.lastNotifiedUpdateVersion = update.latestVersion;
-        this.showToast(tr.updateAvailableToast(update.latestVersion), 'info');
+        this.showToast(tr.updateAvailableToast(update.latestVersion), 'info', 9000);
       }
     } else {
       this.updateAppLabelEl.textContent = `v${update.currentVersion}`;

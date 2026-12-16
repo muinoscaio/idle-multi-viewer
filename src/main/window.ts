@@ -142,7 +142,20 @@ export function createMainWindow(): BaseWindow {
     },
   );
 
-  updater = new AppUpdater(window, emitState);
+  const syncTrayUpdateState = () => {
+    if (!tray || !updater) return;
+    const snap = updater.snapshot;
+    const version =
+      (snap.status === 'available' || snap.status === 'ready') && snap.latestVersion
+        ? snap.latestVersion
+        : null;
+    tray.setUpdateAvailable(version);
+  };
+
+  updater = new AppUpdater(window, () => {
+    syncTrayUpdateState();
+    emitState();
+  });
   updater.startAutoCheck();
 
   extensions = new ExtensionManager(
@@ -175,8 +188,12 @@ export function createMainWindow(): BaseWindow {
     onCheckUpdates: () => {
       void updater.checkForUpdates(true);
     },
+    onInstallUpdate: () => {
+      void updater.installUpdate();
+    },
     onQuit: requestFullQuit,
   });
+  syncTrayUpdateState();
 
   metrics = new ResourceMonitor(
     window,
@@ -264,8 +281,12 @@ export function createMainWindow(): BaseWindow {
   window.on('show', () => {
     scheduleRelayout(true);
     tray.refreshMenu();
+    updater.checkIfStale();
   });
-  window.on('restore', () => scheduleRelayout(true));
+  window.on('restore', () => {
+    scheduleRelayout(true);
+    updater.checkIfStale();
+  });
   window.on('hide', () => {
     tray.refreshMenu();
   });

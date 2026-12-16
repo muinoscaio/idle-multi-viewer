@@ -41,6 +41,11 @@ export function detectSystemLanguage(locale: string | undefined): AppLanguage {
 
 export interface TrayStrings {
   tooltip: string;
+  tooltipUpdateAvailable: string;
+  windowTitleUpdate: string;
+  updateMenuItem: string;
+  updateNotifyTitle: string;
+  updateNotifyBody: string;
   balloonTitle: string;
   balloonBody: string;
   notifyTitle: string;
@@ -54,9 +59,21 @@ export interface TrayStrings {
   quitAll: string;
 }
 
+/** Replaces {version} placeholder in tray/window notification templates. */
+export function formatTrayVersion(template: string, version: string): string {
+  const clean = version.trim().replace(/^v/i, '');
+  return template.replace(/\{version\}/g, clean);
+}
+
 export const TRAY_STRINGS: Record<AppLanguage, TrayStrings> = {
   'pt-BR': {
     tooltip: 'Idle Multi-Viewer — jogos e lives ativos',
+    tooltipUpdateAvailable: 'Idle Multi-Viewer — Nova versão v{version} disponível!',
+    windowTitleUpdate: 'Idle Multi-Viewer — ⬇ Nova versão v{version} disponível',
+    updateMenuItem: '⬇ Nova versão v{version} — Atualizar agora',
+    updateNotifyTitle: 'Nova versão do Idle Multi-Viewer (v{version})',
+    updateNotifyBody:
+      'Clique para abrir o hub e atualizar em 1 clique — seus perfis e logins continuam salvos.',
     balloonTitle: 'Idle Multi-Viewer em segundo plano',
     balloonBody:
       'Seus jogos e lives continuam rodando na bandeja. Clique no ícone para reabrir ou com o botão direito para sair.',
@@ -73,6 +90,12 @@ export const TRAY_STRINGS: Record<AppLanguage, TrayStrings> = {
   },
   en: {
     tooltip: 'Idle Multi-Viewer — games and streams running',
+    tooltipUpdateAvailable: 'Idle Multi-Viewer — New version v{version} available!',
+    windowTitleUpdate: 'Idle Multi-Viewer — ⬇ New version v{version} available',
+    updateMenuItem: '⬇ New version v{version} — Update now',
+    updateNotifyTitle: 'New Idle Multi-Viewer update (v{version})',
+    updateNotifyBody:
+      'Click to open the hub and update in 1 click — your profiles and logins stay saved.',
     balloonTitle: 'Idle Multi-Viewer running in background',
     balloonBody:
       'Your games and streams keep running in the system tray. Click the icon to reopen or right-click to quit.',
@@ -89,6 +112,12 @@ export const TRAY_STRINGS: Record<AppLanguage, TrayStrings> = {
   },
   es: {
     tooltip: 'Idle Multi-Viewer — juegos y directos activos',
+    tooltipUpdateAvailable: 'Idle Multi-Viewer — ¡Nueva versión v{version} disponible!',
+    windowTitleUpdate: 'Idle Multi-Viewer — ⬇ Nueva versión v{version} disponible',
+    updateMenuItem: '⬇ Nueva versión v{version} — Actualizar ahora',
+    updateNotifyTitle: 'Nueva versión de Idle Multi-Viewer (v{version})',
+    updateNotifyBody:
+      'Haz clic para abrir el hub y actualizar en 1 clic — tus perfiles y sesiones siguen guardados.',
     balloonTitle: 'Idle Multi-Viewer en segundo plano',
     balloonBody:
       'Tus juegos y directos siguen activos en la bandeja. Haz clic en el icono para reabrir o clic derecho para salir.',

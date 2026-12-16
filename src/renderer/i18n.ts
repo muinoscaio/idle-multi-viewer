@@ -58,6 +58,9 @@ export interface RendererTranslations {
   updateAvailable: (ver: string) => string;
   updateAvailableTitle: (ver: string) => string;
   updateAvailableToast: (ver: string) => string;
+  topUpdateAvailable: (ver: string) => string;
+  topUpdateDownloading: (pct: number) => string;
+  topUpdateInstall: (ver: string) => string;
   updateCurrentTitle: (ver: string) => string;
   checkUpdatesBtn: string;
   checkUpdatesChecking: string;
@@ -320,7 +323,10 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
     updateInstallTitle: 'Atualização baixada — clique para instalar',
     updateAvailable: (ver) => `Atualizar v${ver}`,
     updateAvailableTitle: (ver) => `Nova versão v${ver} disponível no GitHub — clique para baixar e atualizar`,
-    updateAvailableToast: (ver) => `Nova versão v${ver} disponível! Clique em ⬇ Atualizar na barra inferior.`,
+    updateAvailableToast: (ver) => `Nova versão v${ver} disponível! Clique no botão verde "Atualizar v${ver}" no topo.`,
+    topUpdateAvailable: (ver) => `Atualizar v${ver}`,
+    topUpdateDownloading: (pct) => `Baixando ${pct}%`,
+    topUpdateInstall: (ver) => `Instalar v${ver}`,
     updateCurrentTitle: (ver) => `Idle Multi-Viewer v${ver} — clique para verificar atualizações`,
     checkUpdatesBtn: '↻ Verificar atualizações',
     checkUpdatesChecking: 'Verificando...',
@@ -593,7 +599,10 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
     updateInstallTitle: 'Update downloaded — click to install',
     updateAvailable: (ver) => `Update v${ver}`,
     updateAvailableTitle: (ver) => `New version v${ver} available on GitHub — click to download & update`,
-    updateAvailableToast: (ver) => `New version v${ver} available! Click ⬇ Update on the bottom bar.`,
+    updateAvailableToast: (ver) => `New version v${ver} available! Click the green "Update v${ver}" button at the top.`,
+    topUpdateAvailable: (ver) => `Update v${ver}`,
+    topUpdateDownloading: (pct) => `Downloading ${pct}%`,
+    topUpdateInstall: (ver) => `Install v${ver}`,
     updateCurrentTitle: (ver) => `Idle Multi-Viewer v${ver} — click to check for updates`,
     checkUpdatesBtn: '↻ Check for updates',
     checkUpdatesChecking: 'Checking...',
@@ -866,7 +875,10 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
     updateInstallTitle: 'Actualización descargada — haz clic para instalar',
     updateAvailable: (ver) => `Actualizar v${ver}`,
     updateAvailableTitle: (ver) => `Nueva versión v${ver} disponible en GitHub — haz clic para descargar y actualizar`,
-    updateAvailableToast: (ver) => `¡Nueva versión v${ver} disponible! Haz clic en ⬇ Actualizar en la barra inferior.`,
+    updateAvailableToast: (ver) => `¡Nueva versión v${ver} disponible! Haz clic en el botón verde "Actualizar v${ver}" arriba.`,
+    topUpdateAvailable: (ver) => `Actualizar v${ver}`,
+    topUpdateDownloading: (pct) => `Descargando ${pct}%`,
+    topUpdateInstall: (ver) => `Instalar v${ver}`,
     updateCurrentTitle: (ver) => `Idle Multi-Viewer v${ver} — haz clic para buscar actualizaciones`,
     checkUpdatesBtn: '↻ Buscar actualizaciones',
     checkUpdatesChecking: 'Buscando...',

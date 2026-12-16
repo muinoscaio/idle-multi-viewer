@@ -26,6 +26,7 @@ export class AppUpdater {
   private downloadedFilePath: string | null = null;
   private periodicTimer: NodeJS.Timeout | null = null;
   private startupTimer: NodeJS.Timeout | null = null;
+  private lastCheckedAt = 0;
   private disposed = false;
 
   constructor(
@@ -54,7 +55,14 @@ export class AppUpdater {
     }, 2000);
     this.periodicTimer = setInterval(() => {
       if (!this.disposed) void this.checkForUpdates(false);
-    }, 4 * 60 * 60 * 1000);
+    }, 60 * 60 * 1000);
+  }
+
+  checkIfStale(minAgeMs = 20 * 60 * 1000): void {
+    if (this.disposed) return;
+    if (this.state.status === 'checking' || this.state.status === 'downloading') return;
+    if (Date.now() - this.lastCheckedAt < minAgeMs) return;
+    void this.checkForUpdates(false);
   }
 
   dispose(): void {
@@ -75,8 +83,11 @@ export class AppUpdater {
   }
 
   async checkForUpdates(manual = false): Promise<UpdateSnapshot> {
-    if (this.state.status === 'downloading') return this.snapshot;
+    if (this.state.status === 'downloading' || this.state.status === 'checking') {
+      return this.snapshot;
+    }
 
+    this.lastCheckedAt = Date.now();
     this.setState({ status: 'checking', error: null });
 
     try {

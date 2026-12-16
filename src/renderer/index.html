@@ -47,6 +47,21 @@
 
       <div class="top-bar-actions">
         <button
+          id="btn-top-update"
+          type="button"
+          class="ctrl-btn ctrl-btn--top-update hidden"
+          title="Nova versão disponível — clique para atualizar em 1 clique"
+          aria-label="Atualizar aplicativo"
+        >
+          <span class="top-update-dot" aria-hidden="true"></span>
+          <svg class="btn-svg" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 3v9" />
+            <path d="M5.5 8.5 9 12l3.5-3.5" />
+            <path d="M3.5 14.5h11" />
+          </svg>
+          <span id="top-update-label" class="btn-label">Nova versão</span>
+        </button>
+        <button
           id="btn-settings"
           type="button"
           class="ctrl-btn ctrl-btn--settings"
