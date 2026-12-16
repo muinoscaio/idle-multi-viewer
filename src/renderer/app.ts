@@ -501,10 +501,9 @@ class IdleViewerController {
     this.btnHibernateInactive.addEventListener('click', () => {
       this.runAction(
         this.api.hibernateInactiveGames().then((count) => {
+          const tr = this.tr();
           this.showToast(
-            count > 0
-              ? `RAM liberada: ${count} painel(is) de jogos inativos hibernados.`
-              : 'Nenhum jogo inativo em memória no momento.',
+            count > 0 ? tr.toastRamHibernated(count) : tr.toastRamNone,
             'info',
           );
         }),

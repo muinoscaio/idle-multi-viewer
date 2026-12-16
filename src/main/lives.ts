@@ -33,11 +33,37 @@ interface LivePanel {
   state: LivePanelRuntimeState;
   bounds: Rectangle;
   displayed: boolean;
+  compactCssKey?: string;
 }
 
 const MINI_ZOOM = 0.55;
 const FULL_ZOOM = 1.0;
 const PLAYER_POLL_MS = 8000;
+
+/**
+ * Lightweight reversible CSS injected ONLY in Mini/Hidden modes (removed
+ * immediately when focused in fullscreen "Ver / Chat" or Grid mode) to hide
+ * heavy Twitch/Kick chat sidebars and navigation chrome so video players stay
+ * active while dramatically reducing DOM/emote RAM and CPU usage.
+ */
+const COMPACT_LIVE_CSS = `
+  /* Twitch: hide chat column, left sidebar and top nav while compact */
+  .right-column,
+  [data-a-target="right-column-chat-bar"],
+  .side-nav,
+  [data-a-target="side-nav-bar"],
+  nav.top-nav,
+  [data-a-target="top-nav-container"] {
+    display: none !important;
+  }
+  /* Kick: hide chatroom sidebar and left navigation while compact */
+  #channel-chatroom,
+  [data-testid="chatroom"],
+  aside[class*="sidebar"],
+  nav[aria-label*="Sidebar"] {
+    display: none !important;
+  }
+`;
 
 export function getDefaultLivesConfig(): LivesConfig {
   return {
@@ -812,12 +838,39 @@ export class LiveManager {
     return this.livesConfig.layoutMode === 'mini' ? MINI_ZOOM : FULL_ZOOM;
   }
 
+  async trimMemory(): Promise<number> {
+    const liveSession = getLivesSession(this.currentPartition());
+    await liveSession.clearCache().catch(() => {});
+    await liveSession.clearCodeCaches({}).catch(() => {});
+    return 1;
+  }
+
+  private async syncCompactCss(panel: LivePanel): Promise<void> {
+    const wc = panel.view.webContents;
+    if (wc.isDestroyed()) return;
+    const shouldBeCompact =
+      this.focusedChannelId !== panel.state.channelId &&
+      this.livesConfig.layoutMode !== 'grid';
+    if (shouldBeCompact && !panel.compactCssKey) {
+      try {
+        panel.compactCssKey = await wc.insertCSS(COMPACT_LIVE_CSS);
+      } catch {
+        // ignore if frame not ready yet
+      }
+    } else if (!shouldBeCompact && panel.compactCssKey) {
+      const key = panel.compactCssKey;
+      panel.compactCssKey = undefined;
+      await wc.removeInsertedCSS(key).catch(() => {});
+    }
+  }
+
   private applyZoomForMode(): void {
     const zoom = this.currentTargetZoom();
     for (const panel of this.panels.values()) {
       if (panel.view.webContents.isDestroyed()) continue;
       panel.view.webContents.setZoomFactor(zoom);
       panel.state.zoomFactor = zoom;
+      void this.syncCompactCss(panel);
     }
   }
 
@@ -912,6 +965,8 @@ export class LiveManager {
     webContents.on('did-start-loading', () => update({ isLoading: true, errorText: null }));
     let appliedTwitchLowQuality = false;
     webContents.on('dom-ready', () => {
+      panel.compactCssKey = undefined;
+      void this.syncCompactCss(panel);
       if (
         channel.platform === 'twitch' &&
         (this.livesConfig.lowQualityTwitch ?? true) &&
@@ -945,6 +1000,7 @@ export class LiveManager {
         webContents.setZoomFactor(targetZoom);
         state.zoomFactor = targetZoom;
       }
+      void this.syncCompactCss(panel);
       setTimeout(() => {
         void this.pollPlayerStatuses();
       }, 2500);

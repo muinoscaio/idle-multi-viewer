@@ -292,6 +292,27 @@ export class PanelManager {
     }
   }
 
+  /**
+   * Trims temporary HTTP and V8 code caches across all profile sessions WITHOUT
+   * closing, reloading, or pausing any running idle game or clearing logins.
+   */
+  async trimMemory(): Promise<number> {
+    const sessions = new Set<Electron.Session>();
+    for (const profile of this.config.profiles) {
+      sessions.add(getProfileSession(profile));
+    }
+    for (const panel of this.panels.values()) {
+      if (!panel.view.webContents.isDestroyed()) {
+        sessions.add(panel.view.webContents.session);
+      }
+    }
+    for (const sess of sessions) {
+      await sess.clearCache().catch(() => {});
+      await sess.clearCodeCaches({}).catch(() => {});
+    }
+    return sessions.size;
+  }
+
   async hibernateInactiveGames(): Promise<number> {
     const activeId = this.config.activeGameId;
     let unloaded = 0;

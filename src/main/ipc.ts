@@ -177,11 +177,12 @@ export function registerIpc(
   handle(IPC_CHANNELS.reloadPanel, panelAction((id, pid) => panels.reloadPanel(id, pid)));
   handle(IPC_CHANNELS.reloadActiveGame, () => panels.reloadActiveGame());
   handle(IPC_CHANNELS.hibernateInactiveGames, async () => {
-    const count = await panels.hibernateInactiveGames();
+    const trimmedProfiles = await panels.trimMemory();
+    const trimmedLives = await lives.trimMemory();
     setTimeout(() => {
-      void metrics.refresh(false);
-    }, 600);
-    return count;
+      void metrics.refresh(true);
+    }, 500);
+    return trimmedProfiles + trimmedLives;
   });
   handle(IPC_CHANNELS.OPEN_PROFILE_ACCOUNTS, (id) => {
     requireValid(isText(id), 'Perfil inválido');
