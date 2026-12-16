@@ -250,11 +250,14 @@ export function registerIpc(
     validateGameProfiles(value, current.profiles);
     save({ ...current, games: current.games.map((entry) => entry === target ? value : entry) });
   });
-  state(IPC_CHANNELS.deleteGame, (id) => {
+  state(IPC_CHANNELS.deleteGame, async (id, clearGameData) => {
     const target = game(id);
     const current = config();
     requireValid(current.games.length > 1, 'Mantenha pelo menos um jogo cadastrado');
     save({ ...current, games: current.games.filter((entry) => entry !== target) });
+    if (clearGameData === true) {
+      await panels.clearGameOriginData(target.url);
+    }
   });
   state(IPC_CHANNELS.updateProfiles, async (value) => {
     validateProfiles(value);

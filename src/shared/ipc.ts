@@ -120,7 +120,7 @@ export interface IdleViewerApi {
   saveConfig(config: AppConfig): Promise<ViewerStateSnapshot>;
   addGame(game: GameConfig): Promise<ViewerStateSnapshot>;
   updateGame(game: GameConfig): Promise<ViewerStateSnapshot>;
-  deleteGame(gameId: string): Promise<ViewerStateSnapshot>;
+  deleteGame(gameId: string, clearGameData?: boolean): Promise<ViewerStateSnapshot>;
   updateProfiles(profiles: ProfileConfig[]): Promise<ViewerStateSnapshot>;
   livesDiscover(force?: boolean): Promise<ViewerStateSnapshot>;
   livesLoadOnline(gameId?: string): Promise<LoadOnlineLivesResult>;

@@ -454,6 +454,46 @@ export class PanelManager {
     }
   }
 
+  async clearGameOriginData(gameUrl: string): Promise<void> {
+    let parsed: URL;
+    try {
+      parsed = new URL(gameUrl);
+    } catch {
+      return;
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return;
+
+    const origin = parsed.origin;
+    const host = parsed.hostname.toLowerCase();
+    const baseHost = host.startsWith('www.') ? host.slice(4) : host;
+    const hostsMatch = (cookieDomain: string | undefined): boolean => {
+      if (!cookieDomain) return false;
+      const clean = cookieDomain.toLowerCase().replace(/^\./, '');
+      return clean === host || clean === baseHost || clean.endsWith(`.${baseHost}`);
+    };
+
+    for (const profile of this.config.profiles) {
+      const profileSession = getProfileSession(profile);
+      try {
+        await profileSession.clearStorageData({ origin });
+      } catch {
+        // ignore storage errors on individual origins
+      }
+      try {
+        const allCookies = await profileSession.cookies.get({});
+        for (const cookie of allCookies) {
+          if (!hostsMatch(cookie.domain)) continue;
+          const domain = (cookie.domain ?? host).replace(/^\./, '');
+          const scheme = cookie.secure ? 'https' : 'http';
+          const cookieUrl = `${scheme}://${domain}${cookie.path ?? '/'}`;
+          await profileSession.cookies.remove(cookieUrl, cookie.name).catch(() => {});
+        }
+      } catch {
+        // ignore cookie iteration failures
+      }
+    }
+  }
+
   setPanelZoom(gameId: string, profileId: string, zoomFactor: number): void {
     this.applyZoom(this.requirePanel(gameId, profileId), zoomFactor);
     this.onStateChange();

@@ -215,8 +215,8 @@ const api: IdleViewerApi = {
     return ipcRenderer.invoke(IPC_CHANNELS.updateGame, game);
   },
 
-  deleteGame(gameId: string): Promise<ViewerStateSnapshot> {
-    return ipcRenderer.invoke(IPC_CHANNELS.deleteGame, gameId);
+  deleteGame(gameId: string, clearGameData = false): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.deleteGame, gameId, clearGameData);
   },
 
   updateProfiles(profiles: ProfileConfig[]): Promise<ViewerStateSnapshot> {

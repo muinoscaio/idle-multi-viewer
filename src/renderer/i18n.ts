@@ -232,8 +232,10 @@ export interface RendererTranslations {
   tabRemoveTitle: (gameName: string) => string;
   confirmDeleteTitle: (gameName: string) => string;
   confirmDeleteBodyHtml: (gameName: string, profileCount: number) => string;
+  confirmDeleteClearDataHtml: (host: string) => string;
   confirmDeleteBtn: string;
   toastGameRemoved: (gameName: string) => string;
+  toastGameRemovedAndCleared: (gameName: string) => string;
 }
 
 export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
@@ -470,9 +472,12 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
     tabRemoveTitle: (name) => `Remover aba ${name}`,
     confirmDeleteTitle: (name) => `Remover "${name}"?`,
     confirmDeleteBodyHtml: (name, count) =>
-      `Você está prestes a remover a aba <strong>${escapeHtml(name)}</strong> (${count} tela(s) configurada(s)) da barra superior.<br /><br />• A aba, o layout e a seleção de perfis deste jogo serão removidos do hub (as telas abertas serão fechadas para liberar RAM).<br />• <strong>Seus perfis (P1–P4) e logins salvos NÃO serão apagados</strong> — se você adicionar este jogo de novo em <em>Configurar → + Novo Jogo</em>, suas sessões continuam lá.`,
+      `Você está prestes a remover a aba <strong>${escapeHtml(name)}</strong> (${count} tela(s) configurada(s)) da barra superior.<br /><br />• A aba, o layout e a seleção de perfis deste jogo serão removidos do hub (as telas abertas serão fechadas para liberar RAM).<br />• Por padrão, <strong>seus perfis (P1–P4) e logins salvos NÃO são apagados</strong> — se adicionar este jogo de novo depois, suas sessões continuam lá.`,
+    confirmDeleteClearDataHtml: (host) =>
+      `<strong>Também apagar logins e dados salvos deste jogo</strong> (cookies e save local de <code>${escapeHtml(host)}</code> nos perfis P1–P4). <em>Seus outros jogos não serão afetados.</em>`,
     confirmDeleteBtn: 'Sim, remover aba',
     toastGameRemoved: (name) => `Aba "${name}" removida.`,
+    toastGameRemovedAndCleared: (name) => `Aba "${name}" removida e logins/dados do jogo apagados.`,
   },
 
   en: {
@@ -708,9 +713,12 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
     tabRemoveTitle: (name) => `Remove ${name} tab`,
     confirmDeleteTitle: (name) => `Remove "${name}"?`,
     confirmDeleteBodyHtml: (name, count) =>
-      `You are about to remove the <strong>${escapeHtml(name)}</strong> tab (${count} configured screen(s)) from the top bar.<br /><br />• The tab, layout, and active profile selection for this game will be removed from the hub (open screens will close to free RAM).<br />• <strong>Your profiles (P1–P4) and saved logins will NOT be deleted</strong> — if you add this game again later in <em>Settings → + New Game</em>, your sessions remain intact.`,
+      `You are about to remove the <strong>${escapeHtml(name)}</strong> tab (${count} configured screen(s)) from the top bar.<br /><br />• The tab, layout, and active profile selection for this game will be removed from the hub (open screens will close to free RAM).<br />• By default, <strong>your profiles (P1–P4) and saved logins are NOT deleted</strong> — if you add this game again later, your sessions remain intact.`,
+    confirmDeleteClearDataHtml: (host) =>
+      `<strong>Also delete saved logins and local data for this game</strong> (cookies &amp; local save for <code>${escapeHtml(host)}</code> across P1–P4). <em>Your other games will not be affected.</em>`,
     confirmDeleteBtn: 'Yes, remove tab',
     toastGameRemoved: (name) => `Removed "${name}" tab.`,
+    toastGameRemovedAndCleared: (name) => `Removed "${name}" tab and cleared its saved data.`,
   },
 
   es: {
@@ -946,9 +954,12 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
     tabRemoveTitle: (name) => `Quitar pestaña ${name}`,
     confirmDeleteTitle: (name) => `¿Eliminar "${name}"?`,
     confirmDeleteBodyHtml: (name, count) =>
-      `Estás a punto de quitar la pestaña <strong>${escapeHtml(name)}</strong> (${count} pantalla(s) configurada(s)) de la barra superior.<br /><br />• La pestaña, el diseño y la selección de perfiles de este juego se eliminarán del hub (las pantallas abiertas se cerrarán para liberar RAM).<br />• <strong>Tus perfiles (P1–P4) y sesiones guardadas NO se borrarán</strong> — si vuelves a añadir este juego después en <em>Ajustes → + Nuevo Juego</em>, tus cuentas seguirán ahí.`,
+      `Estás a punto de quitar la pestaña <strong>${escapeHtml(name)}</strong> (${count} pantalla(s) configurada(s)) de la barra superior.<br /><br />• La pestaña, el diseño y la selección de perfiles de este juego se eliminarán del hub (las pantallas abiertas se cerrarán para liberar RAM).<br />• Por defecto, <strong>tus perfiles (P1–P4) y sesiones guardadas NO se borran</strong> — si vuelves a añadir este juego después, tus cuentas seguirán ahí.`,
+    confirmDeleteClearDataHtml: (host) =>
+      `<strong>También borrar sesiones y datos guardados de este juego</strong> (cookies y guardado local de <code>${escapeHtml(host)}</code> en P1–P4). <em>Tus otros juegos no se verán afectados.</em>`,
     confirmDeleteBtn: 'Sí, quitar pestaña',
     toastGameRemoved: (name) => `Pestaña "${name}" eliminada.`,
+    toastGameRemovedAndCleared: (name) => `Pestaña "${name}" eliminada y datos del juego borrados.`,
   },
 };
 

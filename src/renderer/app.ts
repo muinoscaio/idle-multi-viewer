@@ -223,6 +223,8 @@ class IdleViewerController {
   private readonly confirmDeleteBackdropEl = getRequiredElement<HTMLElement>('confirm-delete-backdrop');
   private readonly confirmDeleteTitleEl = getRequiredElement<HTMLElement>('confirm-delete-title');
   private readonly confirmDeleteMessageEl = getRequiredElement<HTMLElement>('confirm-delete-message');
+  private readonly confirmDeleteClearCheckbox = getRequiredElement<HTMLInputElement>('confirm-delete-clear-data');
+  private readonly confirmDeleteClearLabelEl = getRequiredElement<HTMLElement>('confirm-delete-clear-label');
   private readonly btnConfirmDeleteClose = getRequiredElement<HTMLButtonElement>('btn-confirm-delete-close');
   private readonly btnConfirmDeleteCancel = getRequiredElement<HTMLButtonElement>('btn-confirm-delete-cancel');
   private readonly btnConfirmDeleteOk = getRequiredElement<HTMLButtonElement>('btn-confirm-delete-ok');
@@ -918,6 +920,22 @@ class IdleViewerController {
     );
   }
 
+  private populateDeleteConfirmModal(game: GameConfig): void {
+    const tr = this.tr();
+    let host = game.url;
+    try {
+      host = new URL(game.url).hostname;
+    } catch {
+      // keep raw url fallback
+    }
+    this.confirmDeleteTitleEl.textContent = tr.confirmDeleteTitle(game.name);
+    this.confirmDeleteMessageEl.innerHTML = tr.confirmDeleteBodyHtml(
+      game.name,
+      game.profileIds.length,
+    );
+    this.confirmDeleteClearLabelEl.innerHTML = tr.confirmDeleteClearDataHtml(host);
+  }
+
   private async openDeleteGameConfirm(game: GameConfig): Promise<void> {
     if (!this.state) return;
     if (this.state.config.games.length <= 1) {
@@ -925,18 +943,15 @@ class IdleViewerController {
       return;
     }
     this.pendingDeleteGame = game;
-    const tr = this.tr();
-    this.confirmDeleteTitleEl.textContent = tr.confirmDeleteTitle(game.name);
-    this.confirmDeleteMessageEl.innerHTML = tr.confirmDeleteBodyHtml(
-      game.name,
-      game.profileIds.length,
-    );
+    this.confirmDeleteClearCheckbox.checked = false;
+    this.populateDeleteConfirmModal(game);
     this.confirmDeleteModalEl.classList.remove('hidden');
     await this.api.setModalOpen(true);
   }
 
   private async closeDeleteGameConfirm(): Promise<void> {
     this.pendingDeleteGame = null;
+    this.confirmDeleteClearCheckbox.checked = false;
     this.confirmDeleteModalEl.classList.add('hidden');
     if (this.state?.modalOpen) {
       await this.api.setModalOpen(false);
@@ -946,11 +961,18 @@ class IdleViewerController {
   private async confirmDeletePendingGame(): Promise<void> {
     const target = this.pendingDeleteGame;
     if (!target) return;
+    const clearData = this.confirmDeleteClearCheckbox.checked;
     this.pendingDeleteGame = null;
+    this.confirmDeleteClearCheckbox.checked = false;
     this.confirmDeleteModalEl.classList.add('hidden');
     try {
-      await this.api.deleteGame(target.id);
-      this.showToast(this.tr().toastGameRemoved(target.name), 'info');
+      await this.api.deleteGame(target.id, clearData);
+      this.showToast(
+        clearData
+          ? this.tr().toastGameRemovedAndCleared(target.name)
+          : this.tr().toastGameRemoved(target.name),
+        'info',
+      );
     } finally {
       if (this.state?.modalOpen) {
         await this.api.setModalOpen(false);
@@ -1064,14 +1086,7 @@ class IdleViewerController {
       this.lastAppliedLang = activeLang;
       applyStaticTranslations(document, activeLang);
       if (this.pendingDeleteGame) {
-        const tr = this.tr();
-        this.confirmDeleteTitleEl.textContent = tr.confirmDeleteTitle(
-          this.pendingDeleteGame.name,
-        );
-        this.confirmDeleteMessageEl.innerHTML = tr.confirmDeleteBodyHtml(
-          this.pendingDeleteGame.name,
-          this.pendingDeleteGame.profileIds.length,
-        );
+        this.populateDeleteConfirmModal(this.pendingDeleteGame);
       }
       if (nextState.modalOpen && !this.pendingDeleteGame) {
         this.renderGamesEditor();
