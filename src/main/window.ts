@@ -1,6 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { app, BaseWindow, WebContentsView } from 'electron';
+import { app, BaseWindow, screen, WebContentsView } from 'electron';
 import { loadConfig, saveConfig } from '../config/store';
 import { detectSystemLanguage } from '../shared/i18n';
 import { IPC_CHANNELS } from '../shared/ipc';
@@ -23,9 +23,10 @@ export function createMainWindow(): BaseWindow {
     initialConfig.language = detectSystemLanguage(app.getLocale());
   }
   const windowBg = (theme?: 'dark' | 'light') => (theme === 'light' ? '#f2f5f9' : '#10141c');
+  const workArea = screen.getPrimaryDisplay().workAreaSize;
   const window = new BaseWindow({
-    width: 1600,
-    height: 960,
+    width: Math.min(1600, workArea.width),
+    height: Math.min(960, workArea.height),
     minWidth: 900,
     minHeight: 600,
     title: 'Idle Multi-Viewer',
@@ -188,16 +189,44 @@ export function createMainWindow(): BaseWindow {
   controls.setWindowOpenHandler(() => ({ action: 'deny' }));
   controls.on('will-frame-navigate', (event) => event.preventDefault());
   controls.on('will-redirect', (event) => event.preventDefault());
-  const relayout = () => {
+  const relayoutTimers = new Set<ReturnType<typeof setTimeout>>();
+  const clearRelayoutTimers = () => {
+    for (const timer of relayoutTimers) clearTimeout(timer);
+    relayoutTimers.clear();
+  };
+  let lastLayoutWidth = -1;
+  let lastLayoutHeight = -1;
+  const relayout = (force = false) => {
+    if (closing || window.isDestroyed()) return;
+    const bounds = window.getContentBounds();
+    if (!force && bounds.width === lastLayoutWidth && bounds.height === lastLayoutHeight) {
+      return;
+    }
+    lastLayoutWidth = bounds.width;
+    lastLayoutHeight = bounds.height;
+    sizeControls(bounds);
     panels.layout();
     lives.layout();
   };
-  controls.on('did-finish-load', relayout);
-  window.on('resize', relayout);
+  const scheduleRelayout = (forceNow = true) => {
+    relayout(forceNow);
+    clearRelayoutTimers();
+    for (const delayMs of [60, 180, 420, 900]) {
+      const timer = setTimeout(() => {
+        relayoutTimers.delete(timer);
+        relayout(false);
+      }, delayMs);
+      relayoutTimers.add(timer);
+    }
+  };
+  controls.on('did-finish-load', () => scheduleRelayout(true));
+  window.on('resize', () => scheduleRelayout(true));
+  window.on('resized', () => scheduleRelayout(true));
   window.on('show', () => {
-    relayout();
+    scheduleRelayout(true);
     tray.refreshMenu();
   });
+  window.on('restore', () => scheduleRelayout(true));
   window.on('hide', () => {
     tray.refreshMenu();
   });
@@ -208,12 +237,13 @@ export function createMainWindow(): BaseWindow {
       tray.hideToTray(true);
     }
   });
-  window.on('maximize', relayout);
-  window.on('unmaximize', relayout);
-  window.on('enter-full-screen', relayout);
-  window.on('leave-full-screen', relayout);
+  window.on('maximize', () => scheduleRelayout(true));
+  window.on('unmaximize', () => scheduleRelayout(true));
+  window.on('enter-full-screen', () => scheduleRelayout(true));
+  window.on('leave-full-screen', () => scheduleRelayout(true));
   window.on('closed', () => {
     closing = true;
+    clearRelayoutTimers();
     stopControlBridge();
     app.removeListener('before-quit', stopControlBridge);
     unregisterIpc();
@@ -227,7 +257,10 @@ export function createMainWindow(): BaseWindow {
   });
 
   void controls.loadFile(path.join(__dirname, '../renderer/index.html')).then(() => {
-    if (!window.isDestroyed()) window.show();
+    if (!window.isDestroyed()) {
+      window.show();
+      scheduleRelayout(true);
+    }
   }).catch((error: unknown) => {
     if (closing) return;
     console.error('Falha ao carregar os controles do Idle Multi-Viewer', error);

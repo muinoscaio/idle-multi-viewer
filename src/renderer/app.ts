@@ -574,6 +574,8 @@ class IdleViewerController {
 
     window.addEventListener('resize', () => {
       this.updateTabsOverflowState();
+      const activeTab = this.gameTabsEl.querySelector<HTMLElement>('.game-tab.active');
+      activeTab?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     });
 
     this.btnSettings.addEventListener('click', () => {
@@ -1213,9 +1215,13 @@ class IdleViewerController {
     if (currentGameKey !== this.lastRenderedGameId) {
       this.lastRenderedGameId = currentGameKey;
       if (activeTabEl) {
-        (activeTabEl as HTMLElement).scrollIntoView({
-          block: 'nearest',
-          inline: 'nearest',
+        const targetTab = activeTabEl as HTMLElement;
+        requestAnimationFrame(() => {
+          targetTab.scrollIntoView({
+            block: 'nearest',
+            inline: 'nearest',
+          });
+          this.updateTabsOverflowState();
         });
       }
     }
