@@ -5,10 +5,13 @@ import { computeLivePanelRects, LIVES_TOOLBAR_HEIGHT } from '../main/live-layout
 import { BOTTOM_BAR_HEIGHT, PANEL_HEADER_HEIGHT, TOP_BAR_HEIGHT } from '../main/layout';
 import {
   buildLiveChannelId,
+  GAMES_WITH_LIVE_DISCOVERY,
   isAllowedLiveExternalUrl,
   LIVES_PARTITION,
   parseInterceptableLiveChannelUrl,
   parseLiveChannelInput,
+  parseMisterFcLiveState,
+  parsePokeAwayPartnersPayload,
   selectTargetLiveChannels,
   type LiveChannel,
 } from '../shared/lives';
@@ -349,5 +352,73 @@ describe('config store lives support', () => {
     assert.ok(allSix.selected.some((c) => c.id === 'twitch:uo_t1'));
     assert.ok(allSix.selected.some((c) => c.id === 'kick:uo_k1'));
     assert.deepEqual(allSix.skippedUnauthenticatedPlatforms, []);
+  });
+
+  it('parses Poke Away and MisterFC partner payloads cleanly and registers all 6 live-discovery games', () => {
+    for (const gid of ['pokeidle', 'farmricochet', 'uoidle', 'pokeaway', 'misterfc', 'mineidle']) {
+      assert.ok(GAMES_WITH_LIVE_DISCOVERY.has(gid), `${gid} should support live discovery`);
+    }
+
+    const pokeAwayEntries = parsePokeAwayPartnersPayload(
+      JSON.stringify({
+        partners: [
+          {
+            provider: 'twitch',
+            broadcasterId: '123',
+            displayName: 'Bergol',
+            channelUrl: 'https://www.twitch.tv/bergolbola',
+            status: 'online',
+          },
+          {
+            provider: 'kick',
+            broadcasterId: '456',
+            displayName: 'StreamerKick',
+            channelUrl: 'https://kick.com/streamer-kick',
+            status: 'offline',
+          },
+          {
+            provider: 'twitch',
+            broadcasterId: '789',
+            displayName: 'Invalid',
+            channelUrl: 'https://kick.com/wrong-provider',
+            status: 'online',
+          },
+        ],
+      }),
+    );
+    assert.equal(pokeAwayEntries.length, 2);
+    assert.deepEqual(pokeAwayEntries[0], {
+      platform: 'twitch',
+      slug: 'bergolbola',
+      name: 'Bergol',
+      url: 'https://www.twitch.tv/bergolbola',
+      gameId: 'pokeaway',
+      live: true,
+      viewers: undefined,
+      rewardsReady: true,
+    });
+    assert.equal(pokeAwayEntries[1]?.platform, 'kick');
+    assert.equal(pokeAwayEntries[1]?.live, false);
+
+    const misterFc = parseMisterFcLiveState({
+      ligado: true,
+      parceiros: [
+        { login: 'botr0x', nome: 'Botr0x', aoVivo: true, espectadores: 84 },
+        { login: 'offline_dev', nome: 'OfflineDev', aoVivo: false },
+      ],
+    });
+    assert.equal(misterFc.enabled, true);
+    assert.equal(misterFc.entries.length, 2);
+    assert.deepEqual(misterFc.entries[0], {
+      platform: 'twitch',
+      slug: 'botr0x',
+      name: 'Botr0x',
+      url: 'https://www.twitch.tv/botr0x',
+      gameId: 'misterfc',
+      live: true,
+      viewers: 84,
+      rewardsReady: true,
+    });
+    assert.equal(misterFc.entries[1]?.live, false);
   });
 });

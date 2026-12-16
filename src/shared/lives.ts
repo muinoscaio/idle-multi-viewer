@@ -80,7 +80,101 @@ export interface LivePanelRuntimeState {
   pinned: boolean;
 }
 
-export const GAMES_WITH_LIVE_DISCOVERY = new Set(['pokeidle', 'farmricochet', 'uoidle']);
+export interface ParsedPartnerLiveEntry {
+  platform: LivePlatform;
+  slug: string;
+  name: string;
+  url: string;
+  gameId: string;
+  live: boolean | null;
+  viewers?: number;
+  rewardsReady?: boolean;
+}
+
+/**
+ * Parses the JSON body returned by Poke Away's `GET /api/streaming/partners`.
+ */
+export function parsePokeAwayPartnersPayload(payload: string): ParsedPartnerLiveEntry[] {
+  try {
+    const parsed = JSON.parse(payload) as { partners?: unknown };
+    if (!Array.isArray(parsed?.partners)) return [];
+    const entries: ParsedPartnerLiveEntry[] = [];
+    for (const raw of parsed.partners) {
+      if (!raw || typeof raw !== 'object') continue;
+      const rec = raw as Record<string, unknown>;
+      const provider =
+        rec.provider === 'twitch' || rec.provider === 'kick' ? rec.provider : null;
+      if (!provider) continue;
+      const channelUrl = typeof rec.channelUrl === 'string' ? rec.channelUrl.trim() : '';
+      const parsedChannel = parseLiveChannelInput(channelUrl, provider);
+      if (!parsedChannel || parsedChannel.platform !== provider) continue;
+      const name =
+        typeof rec.displayName === 'string' && rec.displayName.trim()
+          ? rec.displayName.trim()
+          : parsedChannel.slug;
+      const status = typeof rec.status === 'string' ? rec.status.toLowerCase() : '';
+      entries.push({
+        platform: parsedChannel.platform,
+        slug: parsedChannel.slug,
+        name,
+        url: parsedChannel.url,
+        gameId: 'pokeaway',
+        live: status === 'online' ? true : status === 'offline' ? false : null,
+        viewers: typeof rec.viewers === 'number' ? rec.viewers : undefined,
+        rewardsReady: true,
+      });
+    }
+    return entries;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Parses the payload returned by MisterFC's `acao('live.state')`.
+ */
+export function parseMisterFcLiveState(data: unknown): {
+  enabled: boolean;
+  entries: ParsedPartnerLiveEntry[];
+} {
+  if (!data || typeof data !== 'object') {
+    return { enabled: false, entries: [] };
+  }
+  const rec = data as Record<string, unknown>;
+  const enabled = Boolean(rec.ligado);
+  const rawList = Array.isArray(rec.parceiros) ? rec.parceiros : [];
+  const entries: ParsedPartnerLiveEntry[] = [];
+  for (const item of rawList) {
+    if (!item || typeof item !== 'object') continue;
+    const p = item as Record<string, unknown>;
+    const login = typeof p.login === 'string' ? p.login.trim() : '';
+    if (!login) continue;
+    const parsedChannel = parseLiveChannelInput(login, 'twitch');
+    if (!parsedChannel) continue;
+    const name =
+      typeof p.nome === 'string' && p.nome.trim() ? p.nome.trim() : parsedChannel.slug;
+    entries.push({
+      platform: 'twitch',
+      slug: parsedChannel.slug,
+      name,
+      url: parsedChannel.url,
+      gameId: 'misterfc',
+      live: Boolean(p.aoVivo),
+      viewers: typeof p.espectadores === 'number' ? p.espectadores : undefined,
+      rewardsReady: true,
+    });
+  }
+  return { enabled, entries };
+}
+
+export const GAMES_WITH_LIVE_DISCOVERY = new Set([
+  'pokeidle',
+  'farmricochet',
+  'uoidle',
+  'pokeaway',
+  'misterfc',
+  'mineidle',
+]);
 
 const RESERVED_LIVE_SLUGS = new Set([
   'login',

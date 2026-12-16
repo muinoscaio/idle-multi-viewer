@@ -109,6 +109,8 @@ export function createMainWindow(): BaseWindow {
     (gameId, wc) => {
       if (gameId === 'pokeidle') {
         discovery.observePokeIdleWebContents(wc);
+      } else if (gameId === 'pokeaway') {
+        discovery.observePokeAwayWebContents(wc);
       }
     },
     () => setActiveSection('lives'),

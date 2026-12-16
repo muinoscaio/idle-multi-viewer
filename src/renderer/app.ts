@@ -1881,7 +1881,10 @@ class IdleViewerController {
       activeGame !== undefined &&
       (activeGame.id === 'pokeidle' ||
         activeGame.id === 'farmricochet' ||
-        activeGame.id === 'uoidle');
+        activeGame.id === 'uoidle' ||
+        activeGame.id === 'pokeaway' ||
+        activeGame.id === 'misterfc' ||
+        activeGame.id === 'mineidle');
     this.profileTogglesEl.classList.toggle('hidden', isLives);
     this.btnGameLoadLives.classList.toggle('hidden', !supportsGameLives);
     this.dividerGameLivesEl.classList.toggle('hidden', !supportsGameLives);
@@ -2262,6 +2265,9 @@ class IdleViewerController {
         { id: 'pokeidle', name: 'PokeIdle', msg: 'Clique em "Carregar Lives Online" para detectar parceiros ao vivo.' },
         { id: 'farmricochet', name: 'Farm Ricochet', msg: 'Usa sua sessão logada do jogo para listar canais da Twitch e Kick.' },
         { id: 'uoidle', name: 'UOIdle', msg: 'Detecta lives oficiais na Kick e na Twitch.' },
+        { id: 'pokeaway', name: 'Poke Away', msg: 'Detecta parceiros ao vivo na Twitch e na Kick pela aba aberta do jogo.' },
+        { id: 'misterfc', name: 'MisterFC', msg: 'Detecta streamers parceiros oficiais na Twitch pela aba aberta do jogo.' },
+        { id: 'mineidle', name: 'MineIdle', msg: 'Monitora os canais parceiros oficiais na Twitch e na Kick.' },
       ].filter((item) => activeIds.size === 0 || activeIds.has(item.id));
       for (const item of defaults) {
         const card = document.createElement('div');

@@ -3,24 +3,18 @@ import {
   buildLiveChannelId,
   buildLiveChannelUrl,
   parseLiveChannelInput,
+  parseMisterFcLiveState,
+  parsePokeAwayPartnersPayload,
   type LiveChannel,
   type LivePlatform,
   type LiveSourceDiagnostic,
+  type ParsedPartnerLiveEntry,
   type PinnedLiveChannel,
 } from '../shared/lives';
 import type { AppConfig, ProfileConfig } from '../shared/types';
 import { getProfileSession } from './sessions';
 
-interface DiscoveredEntry {
-  platform: LivePlatform;
-  slug: string;
-  name: string;
-  url: string;
-  gameId: string;
-  live: boolean | null;
-  viewers?: number;
-  rewardsReady?: boolean;
-}
+type DiscoveredEntry = ParsedPartnerLiveEntry;
 
 export interface LiveDiscoveryResult {
   channels: LiveChannel[];
@@ -39,12 +33,29 @@ interface PokeIdleCache {
   updatedAt: number;
 }
 
+interface PokeAwayCache {
+  entries: DiscoveredEntry[];
+  updatedAt: number;
+}
+
 const DISCOVERY_TIMEOUT_MS = 7000;
 const DISCOVERY_CACHE_TTL_MS = 35_000;
+const POKEAWAY_PARTNERS_RE = /^https:\/\/api\.pokeaway\.online\/api\/streaming\/partners(?:[/?#]|$)/i;
+
+const MINEIDLE_OFFICIAL_PARTNERS: ReadonlyArray<{
+  platform: LivePlatform;
+  slug: string;
+  name: string;
+}> = [
+  { platform: 'twitch', slug: 'oieusoudg', name: 'OiEuSouDG' },
+  { platform: 'kick', slug: 'oieusoudg', name: 'OiEuSouDG' },
+];
 
 export class LiveDiscoveryService {
   private readonly attachedPokeIdle = new WeakSet<WebContents>();
+  private readonly attachedPokeAway = new WeakSet<WebContents>();
   private pokeIdleCache: PokeIdleCache | null = null;
+  private pokeAwayCache: PokeAwayCache | null = null;
   private lastResult: LiveDiscoveryResult | null = null;
   private lastGameIdsSignature = '';
 
@@ -173,6 +184,84 @@ export class LiveDiscoveryService {
     }
   }
 
+  /**
+   * Passively observes Poke Away's read-only `GET /api/streaming/partners`
+   * responses via Electron's CDP Network domain so no auth tokens ever leave
+   * the page. Fails silently if DevTools attaches or debugger is unavailable.
+   */
+  observePokeAwayWebContents(contents: WebContents): void {
+    if (this.attachedPokeAway.has(contents) || contents.isDestroyed()) return;
+    this.attachedPokeAway.add(contents);
+
+    try {
+      if (!contents.debugger.isAttached()) {
+        contents.debugger.attach('1.3');
+      }
+      void contents.debugger
+        .sendCommand('Network.enable', {
+          maxTotalBufferSize: 1024 * 1024,
+          maxResourceBufferSize: 256 * 1024,
+          maxPostDataSize: 0,
+        })
+        .catch(() => {});
+
+      const trackedRequestIds = new Set<string>();
+
+      const onMessage = (
+        _event: Electron.Event,
+        method: string,
+        params: Record<string, unknown>,
+      ) => {
+        if (method === 'Network.responseReceived') {
+          const requestId = typeof params.requestId === 'string' ? params.requestId : '';
+          const response = params.response as { url?: unknown; status?: unknown } | undefined;
+          const url = typeof response?.url === 'string' ? response.url : '';
+          const status = typeof response?.status === 'number' ? response.status : 0;
+          if (requestId && status === 200 && POKEAWAY_PARTNERS_RE.test(url)) {
+            trackedRequestIds.add(requestId);
+          }
+          return;
+        }
+        if (method === 'Network.loadingFailed') {
+          const requestId = typeof params.requestId === 'string' ? params.requestId : '';
+          if (requestId) trackedRequestIds.delete(requestId);
+          return;
+        }
+        if (method === 'Network.loadingFinished') {
+          const requestId = typeof params.requestId === 'string' ? params.requestId : '';
+          if (!requestId || !trackedRequestIds.has(requestId)) return;
+          trackedRequestIds.delete(requestId);
+          if (contents.isDestroyed() || !contents.debugger.isAttached()) return;
+          void contents.debugger
+            .sendCommand('Network.getResponseBody', { requestId })
+            .then((res: unknown) => {
+              const bodyObj = res as { body?: unknown; base64Encoded?: unknown } | undefined;
+              if (typeof bodyObj?.body !== 'string' || !bodyObj.body) return;
+              const rawText = bodyObj.base64Encoded
+                ? Buffer.from(bodyObj.body, 'base64').toString('utf8')
+                : bodyObj.body;
+              const entries = parsePokeAwayPartnersPayload(rawText);
+              this.pokeAwayCache = { entries, updatedAt: Date.now() };
+            })
+            .catch(() => {});
+        }
+      };
+
+      contents.debugger.on('message', onMessage);
+      contents.once('destroyed', () => {
+        trackedRequestIds.clear();
+        try {
+          contents.debugger.off('message', onMessage);
+          if (contents.debugger.isAttached()) contents.debugger.detach();
+        } catch {
+          // ignore cleanup errors
+        }
+      });
+    } catch {
+      // Debugger unavailable (e.g., DevTools attached); ignore gracefully.
+    }
+  }
+
   async discover(
     ctx: LiveDiscoveryContext,
     pinnedChannels: readonly PinnedLiveChannel[],
@@ -216,6 +305,27 @@ export class LiveDiscoveryService {
         id: 'uoidle',
         name: 'UOIdle',
         promise: this.discoverUoIdle(ctx),
+      });
+    }
+    if (activeGameIds.has('pokeaway')) {
+      tasks.push({
+        id: 'pokeaway',
+        name: 'Poke Away',
+        promise: this.discoverPokeAway(ctx),
+      });
+    }
+    if (activeGameIds.has('misterfc')) {
+      tasks.push({
+        id: 'misterfc',
+        name: 'MisterFC',
+        promise: this.discoverMisterFc(ctx),
+      });
+    }
+    if (activeGameIds.has('mineidle')) {
+      tasks.push({
+        id: 'mineidle',
+        name: 'MineIdle',
+        promise: this.discoverMineIdle(),
       });
     }
 
@@ -578,6 +688,202 @@ export class LiveDiscoveryService {
         liveCount: 0,
         totalCount: 0,
         message: 'Não foi possível consultar canais do UOIdle agora.',
+      },
+    };
+  }
+
+  private async discoverPokeAway(
+    ctx: LiveDiscoveryContext,
+  ): Promise<{ entries: DiscoveredEntry[]; diagnostic: LiveSourceDiagnostic }> {
+    const views = ctx.getGameWebContents('pokeaway');
+    if (this.pokeAwayCache && Date.now() - this.pokeAwayCache.updatedAt < 30 * 60_000) {
+      const entries = [...this.pokeAwayCache.entries];
+      const liveCount = entries.filter((e) => e.live === true).length;
+      return {
+        entries,
+        diagnostic: {
+          gameId: 'pokeaway',
+          gameName: 'Poke Away',
+          status: 'ok',
+          liveCount,
+          totalCount: entries.length,
+          message:
+            liveCount > 0
+              ? `${liveCount} ao vivo agora`
+              : entries.length > 0
+                ? `${entries.length} parceiro(s) (nenhum ao vivo agora)`
+                : 'Nenhum parceiro ao vivo agora',
+        },
+      };
+    }
+
+    if (views.length === 0) {
+      return {
+        entries: [],
+        diagnostic: {
+          gameId: 'pokeaway',
+          gameName: 'Poke Away',
+          status: 'waiting-game',
+          liveCount: 0,
+          totalCount: 0,
+          message: 'Abra a aba Poke Away logado para puxar os canais parceiros (Twitch e Kick).',
+        },
+      };
+    }
+
+    return {
+      entries: [],
+      diagnostic: {
+        gameId: 'pokeaway',
+        gameName: 'Poke Away',
+        status: 'waiting-game',
+        liveCount: 0,
+        totalCount: 0,
+        message: 'Aguardando sincronização do Poke Away (recarregue a aba se já estava logado).',
+      },
+    };
+  }
+
+  private async discoverMisterFc(
+    ctx: LiveDiscoveryContext,
+  ): Promise<{ entries: DiscoveredEntry[]; diagnostic: LiveSourceDiagnostic }> {
+    const views = ctx.getGameWebContents('misterfc');
+    if (views.length === 0) {
+      return {
+        entries: [],
+        diagnostic: {
+          gameId: 'misterfc',
+          gameName: 'MisterFC',
+          status: 'waiting-game',
+          liveCount: 0,
+          totalCount: 0,
+          message: 'Abra a aba MisterFC logado para listar os canais parceiros na Twitch.',
+        },
+      };
+    }
+
+    for (const wc of views) {
+      if (wc.isDestroyed()) continue;
+      const currentUrl = wc.getURL();
+      if (!/^https:\/\/(?:www\.)?misterfc\.io\b/i.test(currentUrl)) continue;
+      try {
+        const raw = await Promise.race([
+          wc.executeJavaScript(`(async () => {
+            if (typeof acao !== 'function') return null;
+            try { return await acao('live.state'); } catch { return null; }
+          })()`),
+          new Promise<null>((resolve) =>
+            setTimeout(() => resolve(null), DISCOVERY_TIMEOUT_MS),
+          ),
+        ]);
+        if (raw && typeof raw === 'object') {
+          const parsed = parseMisterFcLiveState(raw);
+          const liveCount = parsed.entries.filter((e) => e.live === true).length;
+          return {
+            entries: parsed.entries,
+            diagnostic: {
+              gameId: 'misterfc',
+              gameName: 'MisterFC',
+              status: 'ok',
+              liveCount,
+              totalCount: parsed.entries.length,
+              message:
+                liveCount > 0
+                  ? `${liveCount} ao vivo agora`
+                  : parsed.entries.length > 0
+                    ? `${parsed.entries.length} parceiro(s) (nenhum ao vivo agora)`
+                    : parsed.enabled
+                      ? 'Nenhum parceiro cadastrado ainda'
+                      : 'Parceria Twitch em breve no MisterFC',
+            },
+          };
+        }
+      } catch {
+        // ignore JS execution error
+      }
+    }
+
+    return {
+      entries: [],
+      diagnostic: {
+        gameId: 'misterfc',
+        gameName: 'MisterFC',
+        status: 'waiting-game',
+        liveCount: 0,
+        totalCount: 0,
+        message: 'Entre na aba MisterFC (/play) logado para detectar parceiros.',
+      },
+    };
+  }
+
+  private async discoverMineIdle(): Promise<{
+    entries: DiscoveredEntry[];
+    diagnostic: LiveSourceDiagnostic;
+  }> {
+    const results = await Promise.all(
+      MINEIDLE_OFFICIAL_PARTNERS.map(async (partner): Promise<DiscoveredEntry> => {
+        let live: boolean | null = null;
+        let viewers: number | undefined;
+        try {
+          if (partner.platform === 'kick') {
+            const res = await fetch(
+              `https://kick.com/api/v2/channels/${encodeURIComponent(partner.slug)}`,
+              {
+                headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0' },
+                signal: AbortSignal.timeout(DISCOVERY_TIMEOUT_MS),
+              },
+            );
+            if (res.ok) {
+              const data = (await res.json()) as {
+                livestream?: { is_live?: unknown; viewer_count?: unknown } | null;
+              };
+              live = Boolean(data?.livestream && data.livestream.is_live !== false);
+              if (typeof data?.livestream?.viewer_count === 'number') {
+                viewers = data.livestream.viewer_count;
+              }
+            }
+          } else {
+            const res = await fetch(
+              `https://www.twitch.tv/${encodeURIComponent(partner.slug)}`,
+              {
+                headers: { 'User-Agent': 'Mozilla/5.0' },
+                signal: AbortSignal.timeout(DISCOVERY_TIMEOUT_MS),
+              },
+            );
+            if (res.ok) {
+              const html = await res.text();
+              live = /"isLiveBroadcast"\s*:\s*true/i.test(html);
+            }
+          }
+        } catch {
+          // leave live as null if unreachable
+        }
+        return {
+          platform: partner.platform,
+          slug: partner.slug,
+          name: partner.name,
+          url: buildLiveChannelUrl(partner.platform, partner.slug),
+          gameId: 'mineidle',
+          live,
+          viewers,
+          rewardsReady: true,
+        };
+      }),
+    );
+
+    const liveCount = results.filter((e) => e.live === true).length;
+    return {
+      entries: results,
+      diagnostic: {
+        gameId: 'mineidle',
+        gameName: 'MineIdle',
+        status: 'ok',
+        liveCount,
+        totalCount: results.length,
+        message:
+          liveCount > 0
+            ? `${liveCount} ao vivo agora`
+            : `${results.length} canal(is) parceiro(s) (nenhum ao vivo agora)`,
       },
     };
   }

@@ -46,7 +46,7 @@ Hub desktop multi-perfil em **Electron + TypeScript** para rodar, organizar e al
   - Paleta com contraste **WCAG AA** nos dois temas (grafite + índigo no escuro e porcelana fria + índigo profundo no claro), cabeçalhos de live compactos no modo Mini e catálogo operacional limpo.
 - **🔴 Central de Lives (Twitch & Kick):**
   - Aba dedicada **`🔴 Lives`** (`Ctrl+0`) no início da barra superior com **seletor de sessão (`P1`–`P4` ou `Isolada`)** — reaproveita por padrão a sessão do seu `Perfil 1` (compartilhando contas já conectadas sem interferir nos saves dos jogos) ou roda numa sessão isolada (`persist:lives`).
-  - **Botão 1 clique (`⚡ Carregar Lives Online` e `⚡ Lives` direto na barra dos jogos):** valida seu login (com orientação automática caso o Google bloqueie novos logins embutidos, além de botão **`↗`** para abrir qualquer live no navegador padrão se preferir), detecta parceiros ao vivo nos jogos suportados (**PokeIdle**, **Farm Ricochet** e **UOIdle**) e abre as lives direto no hub.
+  - **Botão 1 clique (`⚡ Carregar Lives Online` e `⚡ Lives` direto na barra dos jogos):** valida seu login (com orientação automática caso o Google bloqueie novos logins embutidos, além de botão **`↗`** para abrir qualquer live no navegador padrão se preferir), detecta parceiros ao vivo nos 6 jogos suportados (**PokeIdle**, **Farm Ricochet**, **UOIdle**, **Poke Away**, **MisterFC** e **MineIdle**) e abre as lives direto no hub.
   - **Clique em live dentro do jogo:** ao clicar em qualquer link de canal da Twitch ou Kick dentro do jogo, a live abre direto na aba **`🔴 Lives`** (silenciada no app, mantendo sua sessão da Twitch/Kick) sem interromper o jogo nem afetar links de OAuth/vínculo de conta.
   - **3 modos de exibição:** **`🙈 Oculto`** (as lives rodam em segundo plano sem vídeo na tela, só com cards de status real do player), **`◳ Mini`** (quadros bem pequenos encaixados no cantinho inferior direito) e **`⊞ Grade`** — além do botão **`⛶ Ver / Chat`** para expandir qualquer live em tela cheia (`Esc` volta).
   - **Mutado no navegador + Qualidade 160p (Twitch e Kick):** cada live abre silenciada no `WebContents` do aplicativo (`🟢 Rodando · App mudo`) sem mutar o player do site, com aviso automático se o vídeo pausar ou pedir ação, e opção **`160p`** na Twitch e na Kick para economizar banda e RAM.
@@ -121,6 +121,9 @@ Todos os seus logins, cookies, saves e configurações (`config.json`) ficam sal
   - **Farm Ricochet:** consulta os endpoints oficiais de canais parceiros usando apenas os cookies da sua própria sessão logada do jogo.
   - **UOIdle:** consulta o endpoint público da Kick e, se a aba do UOIdle estiver aberta e logada, consulta o status oficial da Twitch dentro da própria origem do jogo (o token nunca sai do navegador nem é salvo em logs).
   - **PokeIdle:** observa de forma passiva (somente leitura) a lista de canais oficiais recebida na aba aberta do jogo, sem alterar nada no cliente.
+  - **Poke Away:** observa de forma passiva (somente leitura) a resposta oficial de parceiros (`Twitch` e `Kick`) recebida na aba aberta do jogo, sem ler tokens.
+  - **MisterFC:** consulta `live.state` (somente leitura) dentro da própria aba aberta do jogo para listar parceiros oficiais da Twitch.
+  - **MineIdle:** consulta o status público do canal parceiro oficial (`OiEuSouDG`) na Twitch e na Kick.
   - Nenhum dado é enviado para servidores de terceiros além das próprias APIs oficiais dos jogos.
 
 ---
