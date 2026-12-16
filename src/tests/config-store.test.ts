@@ -6,6 +6,7 @@ import * as path from 'node:path';
 import { createDefaultConfig } from '../config/defaults';
 import {
   loadConfig,
+  sanitizeConfigForExport,
   saveConfig,
   validateAndNormalizeConfig,
 } from '../config/store';
@@ -180,26 +181,27 @@ describe('config store', () => {
     assert.equal(partitions[0], 'persist:shared');
   });
 
-  it('caps every game to at most 4 profiles while respecting explicit maxProfiles on custom games', () => {
+  it('caps every game to at most 8 profiles while respecting explicit maxProfiles on custom games', () => {
     const base = createDefaultConfig();
-    const fiveProfiles = [
+    const nineProfiles = [
       ...base.profiles,
-      {
-        id: 'profile-5',
-        label: 'Profile 5',
-        partition: 'persist:profile-5',
-      },
+      ...[5, 6, 7, 8, 9].map((n) => ({
+        id: `profile-${n}`,
+        label: `Profile ${n}`,
+        partition: `persist:profile-${n}`,
+      })),
     ];
+    const allNineIds = nineProfiles.map((p) => p.id);
     const raw = {
       ...base,
-      profiles: fiveProfiles,
+      profiles: nineProfiles,
       games: [
         ...base.games.map((game) =>
           game.id === 'pokeidle' || game.id === 'farmricochet'
             ? {
                 ...game,
-                profileIds: ['profile-1', 'profile-2', 'profile-3', 'profile-4', 'profile-5'],
-                maxProfiles: 6,
+                profileIds: allNineIds,
+                maxProfiles: 10,
               }
             : game,
         ),
@@ -220,17 +222,38 @@ describe('config store', () => {
     const customLimited = normalized.games.find((g) => g.id === 'custom-limited');
 
     assert.ok(pokeidle);
-    assert.equal(pokeidle.profileIds.length, 4);
-    assert.deepEqual(pokeidle.profileIds, ['profile-1', 'profile-2', 'profile-3', 'profile-4']);
-    assert.equal(pokeidle.maxProfiles, 4);
+    assert.equal(pokeidle.profileIds.length, 8);
+    assert.equal(pokeidle.maxProfiles, 8);
 
     assert.ok(farm);
-    assert.equal(farm.maxProfiles, 4);
-    assert.deepEqual(farm.profileIds, ['profile-1', 'profile-2', 'profile-3', 'profile-4']);
+    assert.equal(farm.maxProfiles, 8);
+    assert.equal(farm.profileIds.length, 8);
 
     assert.ok(customLimited);
     assert.equal(customLimited.maxProfiles, 2);
     assert.deepEqual(customLimited.profileIds, ['profile-1', 'profile-2']);
+  });
+
+  it('sanitizes exported configs by stripping Discord webhook URLs', () => {
+    const base = createDefaultConfig();
+    const exported = sanitizeConfigForExport({
+      ...base,
+      hunteraAlerts: {
+        enabled: true,
+        staminaThresholdMin: 45,
+        preyThresholdMin: 10,
+        imbuementThresholdMin: 15,
+        lowSupplyThreshold: 20,
+        rareLootMinValue: 25000,
+        notifyLevelUp: true,
+        discordWebhookEnabled: true,
+        discordWebhookUrl:
+          'https://discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-',
+      },
+    });
+    assert.equal(exported.hunteraAlerts?.discordWebhookUrl, '');
+    assert.equal(exported.hunteraAlerts?.discordWebhookEnabled, false);
+    assert.equal(exported.hunteraAlerts?.staminaThresholdMin, 45);
   });
 
   it('includes Poke Away, MisterFC, MineIdle, ValorIdle and Huntera natively in default games', () => {

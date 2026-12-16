@@ -262,6 +262,7 @@ class IdleViewerController {
   private readonly api: IdleViewerApi;
   private state: ViewerStateSnapshot | null = null;
   private activeModalTab: 'games' | 'catalog' | 'profiles' | 'extensions' = 'games';
+  private draggedGameId: string | null = null;
   private catalogEntries: GameCatalogEntry[] = [];
   private catalogFilter: 'all' | 'br-idle' | 'global-mmo' | 'web3' = 'all';
   private catalogQuery = '';
@@ -458,6 +459,9 @@ class IdleViewerController {
 
   private readonly profilesEditorForm = getRequiredElement<HTMLFormElement>('profiles-editor-form');
   private readonly profilesListEl = getRequiredElement<HTMLElement>('profiles-list');
+  private readonly btnAddProfile = getRequiredElement<HTMLButtonElement>('btn-add-profile');
+  private readonly btnExportConfig = getRequiredElement<HTMLButtonElement>('btn-export-config');
+  private readonly btnImportConfig = getRequiredElement<HTMLButtonElement>('btn-import-config');
   private readonly profilesFormErrorEl = getRequiredElement<HTMLElement>('profiles-form-error');
   private readonly btnCancelProfiles = getRequiredElement<HTMLButtonElement>('btn-cancel-profiles');
 
@@ -1635,6 +1639,50 @@ class IdleViewerController {
       this.runAction(this.handleSaveProfiles());
     });
 
+    this.btnAddProfile.addEventListener('click', () => {
+      if (this.profileDrafts.length >= 8) {
+        this.showToast('Limite máximo de 8 perfis atingido.', 'info');
+        return;
+      }
+      let nextNum = this.profileDrafts.length + 1;
+      const usedIds = new Set(this.profileDrafts.map((p) => p.id));
+      while (usedIds.has(`profile-${nextNum}`)) nextNum += 1;
+      this.profileDrafts.push({
+        id: `profile-${nextNum}`,
+        label: `Perfil ${nextNum}`,
+        partition: `persist:profile-${nextNum}`,
+      });
+      this.renderProfilesEditor();
+    });
+
+    this.btnExportConfig.addEventListener('click', () => {
+      this.runAction(
+        this.api.exportConfig().then((res) => {
+          if (res.canceled) return;
+          if (res.ok) {
+            this.showToast('Configuração exportada com sucesso (sem cookies/webhook).', 'info');
+          } else {
+            this.showToast(res.error ?? 'Erro ao exportar configuração.', 'error');
+          }
+        }),
+      );
+    });
+
+    this.btnImportConfig.addEventListener('click', () => {
+      this.runAction(
+        this.api.importConfig().then((res) => {
+          if (res.canceled) return;
+          if (res.ok && res.state) {
+            this.render(res.state);
+            this.initModalDrafts(res.state);
+            this.showToast('Configuração importada e aplicada!', 'info');
+          } else {
+            this.showToast(res.error ?? 'Arquivo de configuração inválido.', 'error');
+          }
+        }),
+      );
+    });
+
     window.addEventListener('keydown', (event) => {
       this.handleKeyDown(event);
     });
@@ -2183,6 +2231,47 @@ class IdleViewerController {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           this.runAction(this.api.switchGame(game.id));
+        }
+      });
+
+      // Drag-and-drop tab reordering
+      tab.draggable = true;
+      tab.addEventListener('dragstart', (event) => {
+        this.draggedGameId = game.id;
+        tab.classList.add('is-dragging');
+        if (event.dataTransfer) {
+          event.dataTransfer.effectAllowed = 'move';
+          event.dataTransfer.setData('text/plain', game.id);
+        }
+      });
+      tab.addEventListener('dragover', (event) => {
+        if (!this.draggedGameId || this.draggedGameId === game.id) return;
+        event.preventDefault();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+        tab.classList.add('is-drop-target');
+      });
+      tab.addEventListener('dragleave', () => {
+        tab.classList.remove('is-drop-target');
+      });
+      tab.addEventListener('drop', (event) => {
+        event.preventDefault();
+        tab.classList.remove('is-drop-target');
+        const sourceId = this.draggedGameId;
+        this.draggedGameId = null;
+        if (!sourceId || sourceId === game.id || !this.state) return;
+        const ids = this.state.config.games.map((g) => g.id);
+        const fromIdx = ids.indexOf(sourceId);
+        const toIdx = ids.indexOf(game.id);
+        if (fromIdx < 0 || toIdx < 0) return;
+        ids.splice(fromIdx, 1);
+        ids.splice(toIdx, 0, sourceId);
+        this.runAction(this.api.reorderGames(ids));
+      });
+      tab.addEventListener('dragend', () => {
+        this.draggedGameId = null;
+        tab.classList.remove('is-dragging');
+        for (const el of this.gameTabsEl.querySelectorAll('.is-drop-target')) {
+          el.classList.remove('is-drop-target');
         }
       });
 
@@ -4458,9 +4547,22 @@ class IdleViewerController {
       });
 
       actions.append(accountsButton, clearButton);
+      if (this.profileDrafts.length > 1) {
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'btn btn-sm btn-ghost';
+        removeBtn.textContent = 'Remover';
+        removeBtn.addEventListener('click', () => {
+          if (this.profileDrafts.length <= 1) return;
+          this.profileDrafts = this.profileDrafts.filter((p) => p.id !== profile.id);
+          this.renderProfilesEditor();
+        });
+        actions.appendChild(removeBtn);
+      }
       card.append(meta, field, browserField, actions);
       this.profilesListEl.appendChild(card);
     }
+    this.btnAddProfile.disabled = this.profileDrafts.length >= 8;
   }
 
   private async handleSaveGame(): Promise<void> {

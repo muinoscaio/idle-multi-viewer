@@ -1,5 +1,6 @@
-import { ipcMain, type IpcMainInvokeEvent, type WebContents } from 'electron';
-import { isValidHttpUrl, validateAndNormalizeConfig } from '../config/store';
+import * as fs from 'node:fs/promises';
+import { dialog, ipcMain, type IpcMainInvokeEvent, type WebContents } from 'electron';
+import { isValidHttpUrl, sanitizeConfigForExport, validateAndNormalizeConfig } from '../config/store';
 import { GAME_CATALOG } from '../shared/catalog';
 import { isHunteraGame } from '../shared/huntera';
 import { applyLaunchAtLogin } from './startup';
@@ -76,7 +77,10 @@ function isProfile(value: unknown): value is ProfileConfig {
 }
 
 function validateProfiles(value: unknown): asserts value is ProfileConfig[] {
-  requireValid(Array.isArray(value) && value.length > 0 && value.every(isProfile), 'Perfis inválidos');
+  requireValid(
+    Array.isArray(value) && value.length > 0 && value.length <= 8 && value.every(isProfile),
+    'Perfis inválidos (mínimo 1, máximo 8)',
+  );
   requireValid(new Set(value.map(({ id }) => id.trim())).size === value.length, 'IDs de perfil duplicados');
   requireValid(
     new Set(value.map(({ partition }) => partition.trim())).size === value.length,
@@ -297,11 +301,65 @@ export function registerIpc(
       void metrics.refresh(true);
     }
   });
+  state(IPC_CHANNELS.reorderGames, (gameIds) => {
+    requireValid(Array.isArray(gameIds) && gameIds.every(isText), 'Ordem de jogos inválida');
+    const current = config();
+    const byId = new Map(current.games.map((g) => [g.id, g]));
+    const unique = new Set(gameIds);
+    requireValid(
+      unique.size === current.games.length && gameIds.length === current.games.length && gameIds.every((id) => byId.has(id)),
+      'Lista de jogos para reordenação não corresponde aos jogos cadastrados',
+    );
+    save({ ...current, games: gameIds.map((id) => byId.get(id)!) });
+  });
   state(IPC_CHANNELS.updateProfiles, async (value) => {
     validateProfiles(value);
     save({ ...config(), profiles: value });
     syncHunteraEcoProfiles();
     await extensions.syncAllProfiles();
+  });
+  handle(IPC_CHANNELS.exportConfig, async () => {
+    const res = await dialog.showSaveDialog({
+      title: 'Exportar configuração do Idle Multi-Viewer',
+      defaultPath: 'idle-multi-viewer-config.json',
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    });
+    if (res.canceled || !res.filePath) return { ok: false, canceled: true };
+    try {
+      const safe = sanitizeConfigForExport(config());
+      await fs.writeFile(res.filePath, `${JSON.stringify(safe, null, 2)}\n`, 'utf8');
+      return { ok: true, path: res.filePath };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : 'Erro ao exportar configuração.' };
+    }
+  });
+  handle(IPC_CHANNELS.importConfig, async () => {
+    const res = await dialog.showOpenDialog({
+      title: 'Importar configuração do Idle Multi-Viewer',
+      properties: ['openFile'],
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    });
+    if (res.canceled || !res.filePaths[0]) return { ok: false, canceled: true };
+    try {
+      const rawText = await fs.readFile(res.filePaths[0], 'utf8');
+      const parsed: unknown = JSON.parse(rawText);
+      const current = config();
+      const normalized = validateAndNormalizeConfig(parsed);
+      // Preserve local Discord webhook if imported file had it stripped
+      if (current.hunteraAlerts?.discordWebhookUrl && !normalized.hunteraAlerts?.discordWebhookUrl) {
+        normalized.hunteraAlerts = {
+          ...(normalized.hunteraAlerts ?? current.hunteraAlerts),
+          discordWebhookEnabled: current.hunteraAlerts.discordWebhookEnabled,
+          discordWebhookUrl: current.hunteraAlerts.discordWebhookUrl,
+        };
+      }
+      save(normalized);
+      syncHunteraEcoProfiles();
+      await extensions.syncAllProfiles();
+      return { ok: true, state: getSnapshot() };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : 'Arquivo de configuração inválido.' };
+    }
   });
 
   // Lives IPC handlers

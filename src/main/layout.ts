@@ -61,6 +61,27 @@ export function computePanelRects(params: LayoutParams): PanelRect[] {
     ];
   }
 
+  if (profileIds.length > 4) {
+    const capped = profileIds.slice(0, 8);
+    const cols = capped.length <= 6 ? 3 : 4;
+    const rows = 2;
+    const colGap = Math.min(2, width);
+    const rowGap = Math.min(2, height);
+    const totalColGap = colGap * (cols - 1);
+    const totalRowGap = rowGap * (rows - 1);
+    const cellW = Math.floor((width - totalColGap) / cols);
+    const cellH = Math.floor((height - totalRowGap) / rows);
+    return capped.map((id, idx) => {
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const x = col * (cellW + colGap);
+      const y = row * (cellH + rowGap);
+      const w = col === cols - 1 ? width - x : cellW;
+      const h = row === rows - 1 ? height - y : cellH;
+      return panel(id, x, y, w, h);
+    });
+  }
+
   return profileIds.slice(0, grid.length).map((id, index) => {
     const [x, y, w, h] = grid[index];
     return panel(id, x, y, w, h);

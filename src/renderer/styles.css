@@ -3626,3 +3626,27 @@ select:focus-visible {
   align-items: center;
   gap: 12px;
 }
+
+/* Tab drag-and-drop visual feedback & profiles toolbar */
+.game-tab.is-dragging {
+  opacity: 0.45;
+}
+
+.game-tab.is-drop-target {
+  box-shadow: inset 2px 0 0 0 var(--accent);
+  background-color: var(--accent-soft);
+}
+
+.profiles-toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.profiles-config-io {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

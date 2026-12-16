@@ -62,7 +62,10 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   addGame: 'idle-viewer:add-game',
   updateGame: 'idle-viewer:update-game',
   deleteGame: 'idle-viewer:delete-game',
+  reorderGames: 'idle-viewer:reorder-games',
   updateProfiles: 'idle-viewer:update-profiles',
+  exportConfig: 'idle-viewer:export-config',
+  importConfig: 'idle-viewer:import-config',
   livesDiscover: 'idle-viewer:lives-discover',
   livesLoadOnline: 'idle-viewer:lives-load-online',
   livesOpenLogin: 'idle-viewer:lives-open-login',
@@ -248,8 +251,20 @@ const api: IdleViewerApi = {
     return ipcRenderer.invoke(IPC_CHANNELS.deleteGame, gameId, clearGameData);
   },
 
+  reorderGames(gameIds: string[]): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.reorderGames, gameIds);
+  },
+
   updateProfiles(profiles: ProfileConfig[]): Promise<ViewerStateSnapshot> {
     return ipcRenderer.invoke(IPC_CHANNELS.updateProfiles, profiles);
+  },
+
+  exportConfig(): Promise<{ ok: boolean; path?: string; canceled?: boolean; error?: string }> {
+    return ipcRenderer.invoke(IPC_CHANNELS.exportConfig);
+  },
+
+  importConfig(): Promise<{ ok: boolean; state?: ViewerStateSnapshot; canceled?: boolean; error?: string }> {
+    return ipcRenderer.invoke(IPC_CHANNELS.importConfig);
   },
 
   livesDiscover(force?: boolean): Promise<ViewerStateSnapshot> {

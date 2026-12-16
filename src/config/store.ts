@@ -29,7 +29,7 @@ import {
   DEFAULT_PROFILES,
 } from './defaults';
 
-const MAX_GAME_PROFILES = 4;
+const MAX_GAME_PROFILES = 8;
 const VALID_LAYOUT_MODES = new Set<string>(LAYOUT_MODES);
 const DEFAULT_GAMES_BY_ID = new Map<string, GameConfig>(
   DEFAULT_GAMES.map((game) => [game.id, game]),
@@ -515,5 +515,24 @@ export function saveConfig(filePath: string, config: AppConfig): AppConfig {
     throw error;
   }
 
+  return normalized;
+}
+
+/**
+ * Returns a shareable copy of AppConfig safe to export to disk (strips sensitive
+ * webhook URLs; cookies/sessions are never part of config.json).
+ */
+export function sanitizeConfigForExport(config: AppConfig): AppConfig {
+  const normalized = validateAndNormalizeConfig(config);
+  if (normalized.hunteraAlerts) {
+    return {
+      ...normalized,
+      hunteraAlerts: {
+        ...normalized.hunteraAlerts,
+        discordWebhookEnabled: false,
+        discordWebhookUrl: '',
+      },
+    };
+  }
   return normalized;
 }

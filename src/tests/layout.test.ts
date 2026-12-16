@@ -237,4 +237,26 @@ describe('computePanelRects', () => {
       }
     }
   });
+
+  it('lays out 6 and 8 profiles cleanly in 3x2 and 4x2 non-overlapping grids', () => {
+    for (const count of [6, 8]) {
+      const profileIds = Array.from({ length: count }, (_, i) => `profile-${i + 1}`);
+      const rects = computePanelRects({
+        width: windowWidth,
+        height: windowHeight,
+        topBarHeight: TOP_BAR_HEIGHT,
+        bottomBarHeight: BOTTOM_BAR_HEIGHT,
+        panelHeaderHeight: PANEL_HEADER_HEIGHT,
+        profileIds,
+        layoutMode: 'grid-2x2',
+        focusedProfileId: null,
+      });
+      assert.equal(rects.length, count);
+      assertNoOverlap(rects);
+      for (const r of rects) {
+        assert.ok(r.x >= 0 && r.x + r.width <= windowWidth);
+        assert.ok(r.y >= TOP_BAR_HEIGHT && r.y + r.height <= windowHeight - BOTTOM_BAR_HEIGHT);
+      }
+    }
+  });
 });

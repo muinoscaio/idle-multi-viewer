@@ -58,7 +58,10 @@ export const IPC_CHANNELS = {
   addGame: 'idle-viewer:add-game',
   updateGame: 'idle-viewer:update-game',
   deleteGame: 'idle-viewer:delete-game',
+  reorderGames: 'idle-viewer:reorder-games',
   updateProfiles: 'idle-viewer:update-profiles',
+  exportConfig: 'idle-viewer:export-config',
+  importConfig: 'idle-viewer:import-config',
   livesDiscover: 'idle-viewer:lives-discover',
   livesLoadOnline: 'idle-viewer:lives-load-online',
   livesOpenLogin: 'idle-viewer:lives-open-login',
@@ -141,7 +144,10 @@ export interface IdleViewerApi {
   addGame(game: GameConfig): Promise<ViewerStateSnapshot>;
   updateGame(game: GameConfig): Promise<ViewerStateSnapshot>;
   deleteGame(gameId: string, clearGameData?: boolean): Promise<ViewerStateSnapshot>;
+  reorderGames(gameIds: string[]): Promise<ViewerStateSnapshot>;
   updateProfiles(profiles: ProfileConfig[]): Promise<ViewerStateSnapshot>;
+  exportConfig(): Promise<{ ok: boolean; path?: string; canceled?: boolean; error?: string }>;
+  importConfig(): Promise<{ ok: boolean; state?: ViewerStateSnapshot; canceled?: boolean; error?: string }>;
   livesDiscover(force?: boolean): Promise<ViewerStateSnapshot>;
   livesLoadOnline(gameId?: string): Promise<LoadOnlineLivesResult>;
   livesOpenLogin(platform: LivePlatform): Promise<ViewerStateSnapshot>;
