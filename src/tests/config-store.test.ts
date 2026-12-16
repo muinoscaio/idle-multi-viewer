@@ -233,7 +233,7 @@ describe('config store', () => {
     assert.deepEqual(customLimited.profileIds, ['profile-1', 'profile-2']);
   });
 
-  it('includes Poke Away natively in default games with its referral URL', () => {
+  it('includes Poke Away, MisterFC and MineIdle natively in default games', () => {
     const base = createDefaultConfig();
     const pokeaway = base.games.find((g) => g.id === 'pokeaway');
     assert.ok(pokeaway, 'pokeaway should be present in default games');
@@ -241,6 +241,20 @@ describe('config store', () => {
     assert.equal(pokeaway.url, 'https://pokeaway.online/game?ref=3MXdloCto08nR5ND');
     assert.equal(pokeaway.layoutMode, 'single-full');
     assert.deepEqual(pokeaway.profileIds, ['profile-1']);
+
+    const misterfc = base.games.find((g) => g.id === 'misterfc');
+    assert.ok(misterfc, 'misterfc should be present in default games');
+    assert.equal(misterfc.name, 'MisterFC');
+    assert.equal(misterfc.url, 'https://misterfc.io/?ref=MFC2K');
+    assert.equal(misterfc.layoutMode, 'single-full');
+    assert.deepEqual(misterfc.profileIds, ['profile-1']);
+
+    const mineidle = base.games.find((g) => g.id === 'mineidle');
+    assert.ok(mineidle, 'mineidle should be present in default games');
+    assert.equal(mineidle.name, 'MineIdle');
+    assert.equal(mineidle.url, 'https://mineidle.com.br/?ref=muinos');
+    assert.equal(mineidle.layoutMode, 'single-full');
+    assert.deepEqual(mineidle.profileIds, ['profile-1']);
   });
 
   it('defaults theme to dark, preserves light, and handles legacy configs without theme', () => {

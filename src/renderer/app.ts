@@ -31,6 +31,8 @@ const GAME_BADGE_LABELS: Record<string, string> = {
   pokeafk: 'PokeAFK',
   pokehunt: 'PokeHunt',
   pokeaway: 'Poke Away',
+  misterfc: 'MisterFC',
+  mineidle: 'MineIdle',
   manual: 'Manual',
 };
 

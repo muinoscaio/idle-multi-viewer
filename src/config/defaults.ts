@@ -85,6 +85,22 @@ export const DEFAULT_GAMES: readonly GameConfig[] = [
     layoutMode: 'single-full',
     accentColor: '#06b6d4',
   },
+  {
+    id: 'misterfc',
+    name: 'MisterFC',
+    url: 'https://misterfc.io/?ref=MFC2K',
+    profileIds: ['profile-1'],
+    layoutMode: 'single-full',
+    accentColor: '#22c55e',
+  },
+  {
+    id: 'mineidle',
+    name: 'MineIdle',
+    url: 'https://mineidle.com.br/?ref=muinos',
+    profileIds: ['profile-1'],
+    layoutMode: 'single-full',
+    accentColor: '#f97316',
+  },
 ];
 
 export const DEFAULT_APP_CONFIG: AppConfig = {
