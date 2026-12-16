@@ -308,18 +308,18 @@ select:focus-visible {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
-  margin-left: 1px;
+  width: 24px;
+  height: 24px;
+  margin-left: 3px;
   padding: 0;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-dim);
-  font-size: 14px;
-  font-weight: 600;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background-color: color-mix(in srgb, var(--surface-elevated) 75%, transparent);
+  color: var(--text-muted);
+  font-size: 18px;
+  font-weight: 700;
   line-height: 1;
-  opacity: 0.45;
+  opacity: 0.85;
   transition: opacity 0.12s ease, background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
 
@@ -327,6 +327,7 @@ select:focus-visible {
 .game-tab.active .game-tab-close,
 .game-tab-close:focus-visible {
   opacity: 1;
+  color: var(--text);
 }
 
 .game-tab-close:hover {
@@ -969,16 +970,16 @@ select:focus-visible {
 }
 
 .ctrl-btn--icon-only {
-  width: 34px;
+  width: 36px;
   padding: 0;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .ctrl-btn--icon {
-  width: 26px;
+  width: 28px;
   padding: 0;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 700;
 }
 
 .btn-icon-svg {
@@ -988,8 +989,8 @@ select:focus-visible {
 }
 
 .btn-svg {
-  width: 17px;
-  height: 17px;
+  width: 19px;
+  height: 19px;
   flex-shrink: 0;
 }
 
@@ -1279,15 +1280,15 @@ select:focus-visible {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 24px;
-  min-width: 24px;
+  height: 26px;
+  min-width: 26px;
   padding: 0 6px;
   border-radius: 5px;
   border: 1px solid var(--border);
   background-color: var(--surface-elevated);
   color: var(--text);
-  font-size: 12.5px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
   line-height: 1;
   transition: background-color 0.1s ease, color 0.1s ease, border-color 0.1s ease;
 }
@@ -1312,6 +1313,8 @@ select:focus-visible {
 
 .panel-btn--close {
   margin-left: 4px;
+  font-size: 15px;
+  font-weight: 700;
 }
 
 .panel-btn--close:hover {
@@ -2028,17 +2031,22 @@ select:focus-visible {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  border: 1px solid var(--border);
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-muted);
+  background-color: var(--surface-elevated);
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
 .modal-close-btn:hover {
-  background-color: var(--surface-hover);
-  color: var(--text);
+  background-color: var(--danger-bg);
+  border-color: var(--danger-border);
+  color: var(--danger);
 }
 
 .modal-body {
