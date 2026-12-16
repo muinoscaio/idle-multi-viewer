@@ -154,8 +154,31 @@ describe('computeLivePanelRects', () => {
     }
   });
 
-  it('caps maxOpenStreams safely at 6 in config normalization', () => {
-    const cfg = validateAndNormalizeConfig({
+  it('allows up to 12 maxOpenStreams and defaults out-of-range values to 6 in config normalization', () => {
+    const allowedCfg = validateAndNormalizeConfig({
+      version: 1,
+      activeGameId: 'pokeidle',
+      globalMuted: false,
+      profiles: [{ id: 'profile-1', label: 'P1', partition: 'persist:profile-1' }],
+      games: [
+        {
+          id: 'pokeidle',
+          name: 'PokeIdle',
+          url: 'https://pokeidle.io/',
+          profileIds: ['profile-1'],
+          layoutMode: 'single-full',
+        },
+      ],
+      lives: {
+        layoutMode: 'mini',
+        muteByDefault: true,
+        maxOpenStreams: 12,
+        pinnedChannels: [],
+      },
+    });
+    assert.equal(allowedCfg.lives?.maxOpenStreams, 12);
+
+    const overflowCfg = validateAndNormalizeConfig({
       version: 1,
       activeGameId: 'pokeidle',
       globalMuted: false,
@@ -176,7 +199,7 @@ describe('computeLivePanelRects', () => {
         pinnedChannels: [],
       },
     });
-    assert.equal(cfg.lives?.maxOpenStreams, 6);
+    assert.equal(overflowCfg.lives?.maxOpenStreams, 6);
   });
 });
 

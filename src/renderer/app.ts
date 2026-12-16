@@ -1501,9 +1501,9 @@ class IdleViewerController {
       this.livesSessionSelect.value = selectedSessionValue;
     }
 
-    const presetMaxValues = [2, 4, 6];
+    const presetMaxValues = [2, 4, 6, 8, 10, 12];
     const nearestMax =
-      presetMaxValues.find((v) => v >= lives.maxOpenStreams) ?? 6;
+      presetMaxValues.find((v) => v >= lives.maxOpenStreams) ?? 12;
     if (this.livesMaxSelect.value !== String(nearestMax)) {
       this.livesMaxSelect.value = String(nearestMax);
     }

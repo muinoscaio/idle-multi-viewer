@@ -10,7 +10,7 @@ export type LiveAuthStatus = 'authenticated' | 'anonymous' | 'unknown';
 
 export const LIVES_PARTITION = 'persist:lives';
 
-export const MAX_OPEN_LIVE_STREAMS = 6;
+export const MAX_OPEN_LIVE_STREAMS = 12;
 export const DEFAULT_MAX_OPEN_LIVE_STREAMS = 6;
 
 export interface PinnedLiveChannel {

@@ -46,6 +46,7 @@ export class LiveDiscoveryService {
   private readonly attachedPokeIdle = new WeakSet<WebContents>();
   private pokeIdleCache: PokeIdleCache | null = null;
   private lastResult: LiveDiscoveryResult | null = null;
+  private lastGameIdsSignature = '';
 
   /**
    * Passively observes incoming PokeIdle WebSocket text frames via Electron's
@@ -177,48 +178,74 @@ export class LiveDiscoveryService {
     pinnedChannels: readonly PinnedLiveChannel[],
     force = false,
   ): Promise<LiveDiscoveryResult> {
+    const config = ctx.getConfig();
+    const activeGameIds = new Set(config.games.map((g) => g.id));
+    const gameIdsSignature = [...activeGameIds].sort().join(',');
+
     if (
       !force &&
       this.lastResult &&
+      this.lastGameIdsSignature === gameIdsSignature &&
       Date.now() - this.lastResult.discoveredAt < DISCOVERY_CACHE_TTL_MS
     ) {
       return this.mergeWithPinned(this.lastResult, pinnedChannels);
     }
 
-    const config = ctx.getConfig();
-    const [pokeIdleRes, farmRes, uoIdleRes] = await Promise.allSettled([
-      this.discoverPokeIdle(ctx),
-      this.discoverFarmRicochet(config),
-      this.discoverUoIdle(ctx),
-    ]);
+    const tasks: Array<{
+      id: string;
+      name: string;
+      promise: Promise<{ entries: DiscoveredEntry[]; diagnostic: LiveSourceDiagnostic }>;
+    }> = [];
+
+    if (activeGameIds.has('pokeidle')) {
+      tasks.push({
+        id: 'pokeidle',
+        name: 'PokeIdle',
+        promise: this.discoverPokeIdle(ctx),
+      });
+    }
+    if (activeGameIds.has('farmricochet')) {
+      tasks.push({
+        id: 'farmricochet',
+        name: 'Farm Ricochet',
+        promise: this.discoverFarmRicochet(config),
+      });
+    }
+    if (activeGameIds.has('uoidle')) {
+      tasks.push({
+        id: 'uoidle',
+        name: 'UOIdle',
+        promise: this.discoverUoIdle(ctx),
+      });
+    }
+
+    const settledList = await Promise.allSettled(tasks.map((t) => t.promise));
 
     const entries: DiscoveredEntry[] = [];
     const sources: LiveSourceDiagnostic[] = [];
 
-    for (const [fallbackId, fallbackName, settled] of [
-      ['pokeidle', 'PokeIdle', pokeIdleRes],
-      ['farmricochet', 'Farm Ricochet', farmRes],
-      ['uoidle', 'UOIdle', uoIdleRes],
-    ] as const) {
-      if (settled.status === 'fulfilled') {
+    tasks.forEach((task, index) => {
+      const settled = settledList[index];
+      if (settled && settled.status === 'fulfilled') {
         entries.push(...settled.value.entries);
         sources.push(settled.value.diagnostic);
       } else {
         sources.push({
-          gameId: fallbackId,
-          gameName: fallbackName,
+          gameId: task.id,
+          gameName: task.name,
           status: 'error',
           liveCount: 0,
           totalCount: 0,
           message: 'Falha ao consultar canais parceiros.',
         });
       }
-    }
+    });
 
     const discoveredAt = Date.now();
     const channels = this.aggregateChannels(entries, pinnedChannels, discoveredAt);
     const result: LiveDiscoveryResult = { channels, sources, discoveredAt };
     this.lastResult = result;
+    this.lastGameIdsSignature = gameIdsSignature;
     return result;
   }
 
