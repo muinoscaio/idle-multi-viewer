@@ -632,14 +632,23 @@ export class LiveManager {
     const nextLow = !(this.livesConfig.lowQualityTwitch ?? true);
     this.updateLivesConfig((prev) => ({ ...prev, lowQualityTwitch: nextLow }));
     for (const panel of this.panels.values()) {
-      if (panel.state.platform !== 'twitch' || panel.view.webContents.isDestroyed()) continue;
+      if (panel.view.webContents.isDestroyed()) continue;
       try {
-        await panel.view.webContents.executeJavaScript(
-          nextLow
-            ? `localStorage.setItem('video-quality', '{"default":"160p30"}')`
-            : `localStorage.removeItem('video-quality')`,
-        );
-        panel.view.webContents.reload();
+        if (panel.state.platform === 'twitch') {
+          await panel.view.webContents.executeJavaScript(
+            nextLow
+              ? `localStorage.setItem('video-quality', '{"default":"160p30"}')`
+              : `localStorage.removeItem('video-quality')`,
+          );
+          panel.view.webContents.reload();
+        } else if (panel.state.platform === 'kick') {
+          await panel.view.webContents.executeJavaScript(
+            nextLow
+              ? `sessionStorage.setItem('stream_quality', '160'); localStorage.setItem('stream_quality', '160');`
+              : `sessionStorage.removeItem('stream_quality'); localStorage.removeItem('stream_quality');`,
+          );
+          panel.view.webContents.reload();
+        }
       } catch {
         // ignore if page isn't ready
       }
@@ -963,16 +972,16 @@ export class LiveManager {
     });
 
     webContents.on('did-start-loading', () => update({ isLoading: true, errorText: null }));
-    let appliedTwitchLowQuality = false;
+    let appliedInitialQuality = false;
     webContents.on('dom-ready', () => {
       panel.compactCssKey = undefined;
       void this.syncCompactCss(panel);
       if (
         channel.platform === 'twitch' &&
-        !appliedTwitchLowQuality &&
+        !appliedInitialQuality &&
         !webContents.isDestroyed()
       ) {
-        appliedTwitchLowQuality = true;
+        appliedInitialQuality = true;
         const enforceLowQuality = this.livesConfig.lowQualityTwitch ?? true;
         void webContents
           .executeJavaScript(
@@ -991,6 +1000,34 @@ export class LiveManager {
               const vol = Number(localStorage.getItem('volume'));
               if (!Number.isFinite(vol) || vol <= 0) {
                 localStorage.setItem('volume', '0.5');
+                changed = true;
+              }
+              return changed;
+            })()`,
+          )
+          .then((needsReload) => {
+            if (needsReload && !webContents.isDestroyed()) {
+              webContents.reload();
+            }
+          })
+          .catch(() => {});
+      } else if (
+        channel.platform === 'kick' &&
+        (this.livesConfig.lowQualityTwitch ?? true) &&
+        !appliedInitialQuality &&
+        !webContents.isDestroyed()
+      ) {
+        appliedInitialQuality = true;
+        void webContents
+          .executeJavaScript(
+            `(() => {
+              let changed = false;
+              if (sessionStorage.getItem('stream_quality') !== '160') {
+                sessionStorage.setItem('stream_quality', '160');
+                changed = true;
+              }
+              if (localStorage.getItem('stream_quality') !== '160') {
+                localStorage.setItem('stream_quality', '160');
                 changed = true;
               }
               return changed;
