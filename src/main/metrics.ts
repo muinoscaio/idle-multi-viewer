@@ -1,0 +1,141 @@
+import * as fs from 'node:fs/promises';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { app, type BaseWindow } from 'electron';
+import type { SystemMetricsSnapshot } from '../shared/metrics';
+
+const RAM_POLL_MS = 5_000;
+const DISK_POLL_MS = 60_000;
+
+/**
+ * Computes total size in bytes of a directory recursively, ignoring transient
+ * lock/permission errors safely (Electron/Chromium constantly rotates cache files).
+ */
+export async function computeDirectorySize(rootDir: string, maxDepth = 8): Promise<number> {
+  let total = 0;
+
+  async function walk(dir: string, depth: number): Promise<void> {
+    if (depth > maxDepth) return;
+    let entries;
+    try {
+      entries = await fs.readdir(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isSymbolicLink()) continue;
+      if (entry.isDirectory()) {
+        await walk(fullPath, depth + 1);
+      } else if (entry.isFile()) {
+        try {
+          const stat = await fs.stat(fullPath);
+          total += stat.size;
+        } catch {
+          // ignore files deleted mid-scan
+        }
+      }
+    }
+  }
+
+  await walk(rootDir, 0);
+  return total;
+}
+
+export class ResourceMonitor {
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private disposed = false;
+  private diskScanInFlight = false;
+  private lastDiskScanAt = 0;
+  private cachedHubDiskBytes = 0;
+  private cachedDiskFreeBytes: number | null = null;
+  private cachedDiskTotalBytes: number | null = null;
+  private latest: SystemMetricsSnapshot;
+
+  constructor(
+    private readonly window: BaseWindow,
+    private readonly userDataDir: string,
+    private readonly onUpdate: (metrics: SystemMetricsSnapshot) => void,
+  ) {
+    this.latest = this.collectRamOnly();
+  }
+
+  get snapshot(): SystemMetricsSnapshot {
+    return this.latest;
+  }
+
+  start(): void {
+    if (this.disposed || this.timer) return;
+    void this.refresh(true);
+    this.timer = setInterval(() => {
+      if (this.disposed || this.window.isDestroyed()) return;
+      if (!this.window.isVisible()) return;
+      const shouldScanDisk = Date.now() - this.lastDiskScanAt >= DISK_POLL_MS;
+      void this.refresh(shouldScanDisk);
+    }, RAM_POLL_MS);
+  }
+
+  async refresh(includeDisk = false): Promise<SystemMetricsSnapshot> {
+    if (this.disposed) return this.latest;
+
+    if (includeDisk && !this.diskScanInFlight) {
+      this.diskScanInFlight = true;
+      try {
+        const [hubBytes, fsStats] = await Promise.all([
+          computeDirectorySize(this.userDataDir),
+          fs.statfs(this.userDataDir).catch(() => null),
+        ]);
+        this.cachedHubDiskBytes = hubBytes;
+        if (fsStats) {
+          this.cachedDiskFreeBytes = Number(fsStats.bavail) * Number(fsStats.bsize);
+          this.cachedDiskTotalBytes = Number(fsStats.blocks) * Number(fsStats.bsize);
+        }
+        this.lastDiskScanAt = Date.now();
+      } finally {
+        this.diskScanInFlight = false;
+      }
+    }
+
+    this.latest = this.collectRamOnly();
+    if (!this.disposed) {
+      this.onUpdate(this.latest);
+    }
+    return this.latest;
+  }
+
+  private collectRamOnly(): SystemMetricsSnapshot {
+    let appRamKb = 0;
+    let processCount = 0;
+    try {
+      const metrics = app.getAppMetrics();
+      processCount = metrics.length;
+      for (const proc of metrics) {
+        appRamKb += proc.memory?.workingSetSize ?? 0;
+      }
+    } catch {
+      // ignore if app metrics unavailable
+    }
+
+    const totalMem = os.totalmem();
+    const freeMem = os.freemem();
+
+    return {
+      appRamBytes: Math.max(0, Math.round(appRamKb * 1024)),
+      appProcessCount: processCount,
+      systemRamUsedBytes: Math.max(0, totalMem - freeMem),
+      systemRamTotalBytes: totalMem,
+      hubDiskBytes: this.cachedHubDiskBytes,
+      diskFreeBytes: this.cachedDiskFreeBytes,
+      diskTotalBytes: this.cachedDiskTotalBytes,
+      updatedAt: Date.now(),
+    };
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+  }
+}

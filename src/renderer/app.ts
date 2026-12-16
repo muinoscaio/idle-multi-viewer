@@ -6,6 +6,7 @@ import type {
   LivePlatform,
   LivesSnapshot,
 } from '../shared/lives.js';
+import type { SystemMetricsSnapshot } from '../shared/metrics.js';
 import type {
   AppLanguage,
   GameConfig,
@@ -113,6 +114,14 @@ function clampZoom(zoom: number): number {
 
 function formatZoomPercent(zoom: number): string {
   return `${Math.round(zoom * 100)}%`;
+}
+
+function formatBytesCompact(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 MB';
+  const mb = bytes / (1024 * 1024);
+  if (mb < 1024) return `${Math.round(mb)} MB`;
+  const gb = mb / 1024;
+  return gb >= 100 ? `${Math.round(gb)} GB` : `${gb.toFixed(1)} GB`;
 }
 
 function isValidHttpUrl(raw: string): boolean {
@@ -231,6 +240,11 @@ class IdleViewerController {
   private readonly btnLayout = getRequiredElement<HTMLButtonElement>('btn-layout');
   private readonly layoutLabelEl = getRequiredElement<HTMLElement>('layout-label');
   private readonly btnReloadAll = getRequiredElement<HTMLButtonElement>('btn-reload-all');
+  private readonly btnResourceMonitor = getRequiredElement<HTMLButtonElement>('btn-resource-monitor');
+  private readonly metricsRamDotEl = getRequiredElement<HTMLElement>('metrics-ram-dot');
+  private readonly metricsRamTextEl = getRequiredElement<HTMLElement>('metrics-ram-text');
+  private readonly metricsDiskTextEl = getRequiredElement<HTMLElement>('metrics-disk-text');
+  private lastMetrics: SystemMetricsSnapshot | null = null;
   private readonly btnHibernateInactive = getRequiredElement<HTMLButtonElement>('btn-hibernate-inactive');
   private readonly btnHideTray = getRequiredElement<HTMLButtonElement>('btn-hide-tray');
   private readonly btnZoomOut = getRequiredElement<HTMLButtonElement>('btn-zoom-out');
@@ -358,8 +372,52 @@ class IdleViewerController {
     this.api.onStateChanged((nextState) => {
       this.render(nextState);
     });
-    const initialState = await this.api.getState();
+    this.api.onMetricsChanged((metrics) => {
+      this.renderMetrics(metrics);
+    });
+    const [initialState, initialMetrics] = await Promise.all([
+      this.api.getState(),
+      this.api.getMetrics(false).catch(() => null),
+    ]);
     this.render(initialState);
+    if (initialMetrics) {
+      this.renderMetrics(initialMetrics);
+    }
+  }
+
+  private renderMetrics(metrics: SystemMetricsSnapshot): void {
+    this.lastMetrics = metrics;
+    const tr = this.tr();
+    const appRam = formatBytesCompact(metrics.appRamBytes);
+    const hubDisk = formatBytesCompact(metrics.hubDiskBytes);
+    const sysUsed = formatBytesCompact(metrics.systemRamUsedBytes);
+    const sysTotal = formatBytesCompact(metrics.systemRamTotalBytes);
+    const sysPct =
+      metrics.systemRamTotalBytes > 0
+        ? Math.round((metrics.systemRamUsedBytes / metrics.systemRamTotalBytes) * 100)
+        : 0;
+    const diskFree =
+      metrics.diskFreeBytes !== null ? formatBytesCompact(metrics.diskFreeBytes) : null;
+
+    this.metricsRamTextEl.textContent = `RAM ${appRam}`;
+    this.metricsDiskTextEl.textContent =
+      metrics.hubDiskBytes > 0 ? tr.metricsDiskShort(hubDisk) : tr.metricsDiskShort('…');
+
+    const appGb = metrics.appRamBytes / (1024 * 1024 * 1024);
+    const isHigh = appGb >= 3.5 || sysPct >= 93;
+    const isWarn = !isHigh && (appGb >= 2.0 || sysPct >= 85);
+    this.metricsRamDotEl.classList.toggle('is-high', isHigh);
+    this.metricsRamDotEl.classList.toggle('is-warn', isWarn);
+
+    this.btnResourceMonitor.title = tr.metricsTooltip({
+      appRam,
+      procs: metrics.appProcessCount,
+      sysUsed,
+      sysTotal,
+      sysPct,
+      hubDisk: metrics.hubDiskBytes > 0 ? hubDisk : '…',
+      diskFree,
+    });
   }
 
   private runAction(promise: Promise<unknown>, fallbackMessage = 'Erro ao executar ação.'): void {
@@ -464,6 +522,31 @@ class IdleViewerController {
 
     this.btnGlobalMute.addEventListener('click', () => {
       this.runAction(this.api.toggleGlobalMute());
+    });
+
+    this.btnResourceMonitor.addEventListener('click', () => {
+      this.runAction(
+        this.api.getMetrics(true).then((metrics) => {
+          this.renderMetrics(metrics);
+          const tr = this.tr();
+          const sysPct =
+            metrics.systemRamTotalBytes > 0
+              ? Math.round((metrics.systemRamUsedBytes / metrics.systemRamTotalBytes) * 100)
+              : 0;
+          this.showToast(
+            tr.metricsToast({
+              appRam: formatBytesCompact(metrics.appRamBytes),
+              sysPct,
+              hubDisk: formatBytesCompact(metrics.hubDiskBytes),
+              diskFree:
+                metrics.diskFreeBytes !== null
+                  ? formatBytesCompact(metrics.diskFreeBytes)
+                  : null,
+            }),
+            'info',
+          );
+        }),
+      );
     });
 
     this.btnHideTray.addEventListener('click', () => {
@@ -1123,6 +1206,9 @@ class IdleViewerController {
     if (this.lastAppliedLang !== activeLang) {
       this.lastAppliedLang = activeLang;
       applyStaticTranslations(document, activeLang);
+      if (this.lastMetrics) {
+        this.renderMetrics(this.lastMetrics);
+      }
       if (this.pendingDeleteGame) {
         this.populateDeleteConfirmModal(this.pendingDeleteGame);
       }

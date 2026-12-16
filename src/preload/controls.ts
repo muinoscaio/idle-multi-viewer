@@ -8,6 +8,7 @@ import type {
   LivePlatform,
   LoadOnlineLivesResult,
 } from '../shared/lives';
+import type { SystemMetricsSnapshot } from '../shared/metrics';
 import type { UpdateSnapshot } from '../shared/updater';
 import type {
   AppConfig,
@@ -82,6 +83,8 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   extToggle: 'idle-viewer:ext-toggle',
   extRemove: 'idle-viewer:ext-remove',
   extOpenPopup: 'idle-viewer:ext-open-popup',
+  getMetrics: 'idle-viewer:get-metrics',
+  onMetricsChanged: 'idle-viewer:metrics-changed',
 };
 
 const api: IdleViewerApi = {
@@ -329,6 +332,20 @@ const api: IdleViewerApi = {
 
   openExtensionPopup(slug: string, profileId: ProfileId): Promise<void> {
     return ipcRenderer.invoke(IPC_CHANNELS.extOpenPopup, slug, profileId);
+  },
+
+  getMetrics(includeDisk = false): Promise<SystemMetricsSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.getMetrics, includeDisk);
+  },
+
+  onMetricsChanged(listener: (metrics: SystemMetricsSnapshot) => void): () => void {
+    const handler = (_event: IpcRendererEvent, metrics: SystemMetricsSnapshot) => {
+      listener(metrics);
+    };
+    ipcRenderer.on(IPC_CHANNELS.onMetricsChanged, handler);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.onMetricsChanged, handler);
+    };
   },
 };
 

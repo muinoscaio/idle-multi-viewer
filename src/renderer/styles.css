@@ -641,6 +641,44 @@ select:focus-visible {
   letter-spacing: 0.04em;
 }
 
+.resource-monitor {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  gap: 5px;
+  padding: 0 8px;
+  color: var(--text-muted);
+}
+
+.metrics-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--ok);
+  flex-shrink: 0;
+}
+
+.metrics-dot.is-warn {
+  background-color: var(--warn);
+}
+
+.metrics-dot.is-high {
+  background-color: var(--danger);
+}
+
+.metrics-sep {
+  color: var(--text-dim);
+  opacity: 0.7;
+}
+
+@media (max-width: 1120px) {
+  .metrics-sep,
+  .metrics-disk {
+    display: none;
+  }
+}
+
 .lang-switcher {
   display: inline-flex;
   align-items: center;

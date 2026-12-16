@@ -6,6 +6,7 @@ import type {
   LivePlatform,
   LoadOnlineLivesResult,
 } from './lives';
+import type { SystemMetricsSnapshot } from './metrics';
 import type { UpdateSnapshot } from './updater';
 import type {
   AppConfig,
@@ -78,6 +79,8 @@ export const IPC_CHANNELS = {
   extToggle: 'idle-viewer:ext-toggle',
   extRemove: 'idle-viewer:ext-remove',
   extOpenPopup: 'idle-viewer:ext-open-popup',
+  getMetrics: 'idle-viewer:get-metrics',
+  onMetricsChanged: 'idle-viewer:metrics-changed',
 } as const;
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS];
@@ -152,6 +155,8 @@ export interface IdleViewerApi {
   toggleExtension(slug: string, enabled: boolean): Promise<ViewerStateSnapshot>;
   removeExtension(slug: string): Promise<ViewerStateSnapshot>;
   openExtensionPopup(slug: string, profileId: ProfileId): Promise<void>;
+  getMetrics(includeDisk?: boolean): Promise<SystemMetricsSnapshot>;
+  onMetricsChanged(listener: (metrics: SystemMetricsSnapshot) => void): () => void;
 }
 
 declare global {

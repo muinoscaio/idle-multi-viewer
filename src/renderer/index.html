@@ -413,6 +413,21 @@
 
       <div class="bar-group bar-group--right">
         <button
+          id="btn-resource-monitor"
+          type="button"
+          class="ctrl-btn ctrl-btn--flat resource-monitor"
+          title="Monitor de RAM e disco — clique para atualizar"
+          aria-label="Monitor de consumo de RAM e espaço em disco"
+        >
+          <span id="metrics-ram-dot" class="metrics-dot" aria-hidden="true"></span>
+          <span id="metrics-ram-text">RAM —</span>
+          <span class="metrics-sep" aria-hidden="true">·</span>
+          <span id="metrics-disk-text" class="metrics-disk">Disco —</span>
+        </button>
+
+        <span class="bar-divider" aria-hidden="true"></span>
+
+        <button
           id="btn-hibernate-inactive"
           type="button"
           class="ctrl-btn ctrl-btn--flat ctrl-btn--ram"

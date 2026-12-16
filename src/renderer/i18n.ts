@@ -236,6 +236,22 @@ export interface RendererTranslations {
   confirmDeleteBtn: string;
   toastGameRemoved: (gameName: string) => string;
   toastGameRemovedAndCleared: (gameName: string) => string;
+  metricsDiskShort: (hubDisk: string) => string;
+  metricsTooltip: (info: {
+    appRam: string;
+    procs: number;
+    sysUsed: string;
+    sysTotal: string;
+    sysPct: number;
+    hubDisk: string;
+    diskFree: string | null;
+  }) => string;
+  metricsToast: (info: {
+    appRam: string;
+    sysPct: number;
+    hubDisk: string;
+    diskFree: string | null;
+  }) => string;
 }
 
 export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
@@ -478,6 +494,19 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
     confirmDeleteBtn: 'Sim, remover aba',
     toastGameRemoved: (name) => `Aba "${name}" removida.`,
     toastGameRemovedAndCleared: (name) => `Aba "${name}" removida e logins/dados do jogo apagados.`,
+    metricsDiskShort: (hubDisk) => `Disco ${hubDisk}`,
+    metricsTooltip: ({ appRam, procs, sysUsed, sysTotal, sysPct, hubDisk, diskFree }) =>
+      [
+        `RAM do Hub: ${appRam} (${procs} processos)`,
+        `RAM do PC: ${sysUsed} / ${sysTotal} (${sysPct}%)`,
+        `Dados do Hub em disco: ${hubDisk}`,
+        diskFree ? `Espaço livre no disco: ${diskFree}` : null,
+        'Clique para atualizar leitura',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    metricsToast: ({ appRam, sysPct, hubDisk, diskFree }) =>
+      `Hub: ${appRam} RAM (PC ${sysPct}%) · Disco: ${hubDisk}${diskFree ? ` (${diskFree} livres)` : ''}`,
   },
 
   en: {
@@ -719,6 +748,19 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
     confirmDeleteBtn: 'Yes, remove tab',
     toastGameRemoved: (name) => `Removed "${name}" tab.`,
     toastGameRemovedAndCleared: (name) => `Removed "${name}" tab and cleared its saved data.`,
+    metricsDiskShort: (hubDisk) => `Disk ${hubDisk}`,
+    metricsTooltip: ({ appRam, procs, sysUsed, sysTotal, sysPct, hubDisk, diskFree }) =>
+      [
+        `Hub RAM: ${appRam} (${procs} processes)`,
+        `System RAM: ${sysUsed} / ${sysTotal} (${sysPct}%)`,
+        `Hub disk usage: ${hubDisk}`,
+        diskFree ? `Free disk space: ${diskFree}` : null,
+        'Click to refresh stats',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    metricsToast: ({ appRam, sysPct, hubDisk, diskFree }) =>
+      `Hub: ${appRam} RAM (PC ${sysPct}%) · Disk: ${hubDisk}${diskFree ? ` (${diskFree} free)` : ''}`,
   },
 
   es: {
@@ -960,6 +1002,19 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
     confirmDeleteBtn: 'Sí, quitar pestaña',
     toastGameRemoved: (name) => `Pestaña "${name}" eliminada.`,
     toastGameRemovedAndCleared: (name) => `Pestaña "${name}" eliminada y datos del juego borrados.`,
+    metricsDiskShort: (hubDisk) => `Disco ${hubDisk}`,
+    metricsTooltip: ({ appRam, procs, sysUsed, sysTotal, sysPct, hubDisk, diskFree }) =>
+      [
+        `RAM del Hub: ${appRam} (${procs} procesos)`,
+        `RAM del PC: ${sysUsed} / ${sysTotal} (${sysPct}%)`,
+        `Datos del Hub en disco: ${hubDisk}`,
+        diskFree ? `Espacio libre en disco: ${diskFree}` : null,
+        'Haz clic para actualizar lectura',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    metricsToast: ({ appRam, sysPct, hubDisk, diskFree }) =>
+      `Hub: ${appRam} RAM (PC ${sysPct}%) · Disco: ${hubDisk}${diskFree ? ` (${diskFree} libres)` : ''}`,
   },
 };
 

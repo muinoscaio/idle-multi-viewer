@@ -11,6 +11,7 @@ import { ExtensionManager } from './extensions';
 import { registerIpc } from './ipc';
 import { LiveDiscoveryService } from './live-discovery';
 import { getDefaultLivesConfig, LiveManager } from './lives';
+import { ResourceMonitor } from './metrics';
 import { AppTray } from './tray';
 import { AppUpdater } from './updater';
 import { PanelManager } from './views';
@@ -70,6 +71,7 @@ export function createMainWindow(): BaseWindow {
   let updater!: AppUpdater;
   let extensions!: ExtensionManager;
   let tray!: AppTray;
+  let metrics!: ResourceMonitor;
 
   const getSnapshot = (): ViewerStateSnapshot => ({
     ...panels.baseSnapshot,
@@ -174,6 +176,13 @@ export function createMainWindow(): BaseWindow {
     onQuit: requestFullQuit,
   });
 
+  metrics = new ResourceMonitor(window, app.getPath('userData'), (snapshot) => {
+    if (!closing && !controls.isDestroyed()) {
+      controls.send(IPC_CHANNELS.onMetricsChanged, snapshot);
+    }
+  });
+  metrics.start();
+
   const unregisterIpc = registerIpc(
     controls,
     panels,
@@ -181,6 +190,7 @@ export function createMainWindow(): BaseWindow {
     updater,
     extensions,
     tray,
+    metrics,
     getSnapshot,
     setActiveSection,
     persistConfig,
@@ -266,6 +276,7 @@ export function createMainWindow(): BaseWindow {
     stopControlBridge();
     app.removeListener('before-quit', stopControlBridge);
     unregisterIpc();
+    metrics.dispose();
     tray.dispose();
     extensions.dispose();
     updater.dispose();

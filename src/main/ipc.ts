@@ -19,6 +19,7 @@ import {
 import type { ExtensionManager } from './extensions';
 import { listInstalledBrowserProfiles } from './external-browser';
 import type { LiveManager } from './lives';
+import type { ResourceMonitor } from './metrics';
 import type { AppTray } from './tray';
 import type { AppUpdater } from './updater';
 import type { PanelManager } from './views';
@@ -94,6 +95,7 @@ export function registerIpc(
   updater: AppUpdater,
   extensions: ExtensionManager,
   tray: AppTray,
+  metrics: ResourceMonitor,
   getSnapshot: () => ViewerStateSnapshot,
   setActiveSection: (section: ActiveSection) => void,
   persist: (config: AppConfig) => AppConfig,
@@ -174,14 +176,21 @@ export function registerIpc(
   };
   handle(IPC_CHANNELS.reloadPanel, panelAction((id, pid) => panels.reloadPanel(id, pid)));
   handle(IPC_CHANNELS.reloadActiveGame, () => panels.reloadActiveGame());
-  handle(IPC_CHANNELS.hibernateInactiveGames, () => panels.hibernateInactiveGames());
+  handle(IPC_CHANNELS.hibernateInactiveGames, async () => {
+    const count = await panels.hibernateInactiveGames();
+    setTimeout(() => {
+      void metrics.refresh(false);
+    }, 600);
+    return count;
+  });
   handle(IPC_CHANNELS.OPEN_PROFILE_ACCOUNTS, (id) => {
     requireValid(isText(id), 'Perfil inválido');
     return panels.openProfileAccounts(id);
   });
-  handle(IPC_CHANNELS.CLEAR_PROFILE_SESSION, (id) => {
+  handle(IPC_CHANNELS.CLEAR_PROFILE_SESSION, async (id) => {
     requireValid(isText(id), 'Perfil inválido');
-    return panels.clearProfileSession(id);
+    await panels.clearProfileSession(id);
+    void metrics.refresh(true);
   });
   state(IPC_CHANNELS.setPanelZoom, (id, pid, value) => {
     const target = game(id);
@@ -257,6 +266,7 @@ export function registerIpc(
     save({ ...current, games: current.games.filter((entry) => entry !== target) });
     if (clearGameData === true) {
       await panels.clearGameOriginData(target.url);
+      void metrics.refresh(true);
     }
   });
   state(IPC_CHANNELS.updateProfiles, async (value) => {
@@ -370,6 +380,7 @@ export function registerIpc(
     );
     return extensions.openExtensionPopup(slug, profileId);
   });
+  handle(IPC_CHANNELS.getMetrics, (includeDisk) => metrics.refresh(includeDisk === true));
 
   return () => {
     for (const channel of channels) ipcMain.removeHandler(channel);
