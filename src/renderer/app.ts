@@ -3057,13 +3057,25 @@ class IdleViewerController {
       verEl.className = 'profile-badge';
       verEl.textContent = `v${ext.version}`;
 
+      const hasCompatWarning = !ext.error && (ext.unsupportedApis?.length ?? 0) > 0;
+
       const statusEl = document.createElement('span');
-      statusEl.className = `extension-status ${ext.error ? 'extension-status--err' : ext.enabled ? 'extension-status--on' : ''}`;
+      statusEl.className = `extension-status ${
+        ext.error
+          ? 'extension-status--err'
+          : ext.enabled && hasCompatWarning
+            ? 'extension-status--warn'
+            : ext.enabled
+              ? 'extension-status--on'
+              : ''
+      }`;
       statusEl.textContent = ext.error
         ? tr.extStatusError
-        : ext.enabled
-          ? tr.extStatusActive
-          : tr.extStatusPaused;
+        : ext.enabled && hasCompatWarning
+          ? tr.extStatusLimited
+          : ext.enabled
+            ? tr.extStatusActive
+            : tr.extStatusPaused;
 
       titleRow.append(nameEl, verEl, statusEl);
       info.appendChild(titleRow);
@@ -3106,6 +3118,25 @@ class IdleViewerController {
       controls.append(toggleBtn, removeBtn);
       head.append(info, controls);
       card.appendChild(head);
+
+      if (hasCompatWarning) {
+        const warnBox = document.createElement('div');
+        warnBox.className = 'extension-card-warning';
+
+        const warnText = document.createElement('span');
+        warnText.textContent = `⚠ ${tr.extCompatWarning(ext.unsupportedApis)}`;
+
+        const switchBtn = document.createElement('button');
+        switchBtn.type = 'button';
+        switchBtn.className = 'btn btn-secondary btn-sm extension-compat-btn';
+        switchBtn.textContent = tr.extBtnSwitchToGames;
+        switchBtn.addEventListener('click', () => {
+          this.switchModalTab('games');
+        });
+
+        warnBox.append(warnText, switchBtn);
+        card.appendChild(warnBox);
+      }
 
       if (ext.enabled && ext.popupPath) {
         const popupsRow = document.createElement('div');

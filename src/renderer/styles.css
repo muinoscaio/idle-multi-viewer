@@ -955,9 +955,15 @@ select:focus-visible {
 }
 
 .extension-status--on {
-  color: var(--success);
-  background-color: var(--success-bg);
-  border-color: var(--success-border);
+  color: var(--ok);
+  background-color: var(--ok-bg);
+  border-color: var(--ok-border);
+}
+
+.extension-status--warn {
+  color: var(--warn);
+  background-color: var(--warn-bg);
+  border-color: var(--warn-border);
 }
 
 .extension-status--err {
@@ -976,6 +982,29 @@ select:focus-visible {
   margin: 0;
   font-size: 11.5px;
   color: var(--danger);
+}
+
+.extension-card-warning {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--warn-border);
+  background-color: var(--warn-bg);
+  color: var(--warn);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.extension-card-warning > span {
+  flex: 1 1 260px;
+}
+
+.extension-compat-btn {
+  flex: 0 0 auto;
 }
 
 .extension-card-controls {
