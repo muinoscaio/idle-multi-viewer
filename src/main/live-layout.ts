@@ -51,18 +51,20 @@ export function computeLivePanelRects(params: LiveLayoutParams): LivePanelRect[]
   const gap = Math.min(6, width, height);
 
   if (layoutMode === 'mini') {
-    // Mini Cantinho: ultra-compact tiles tucked neatly into the bottom-right corner
-    // (show up to 6 mini previews while any additional streams keep running in background).
-    const visible = channelIds.slice(0, 6);
+    // Mini Cantinho: compact tiles tucked neatly into the bottom-right corner
+    // so every open stream (up to 12) stays visible and plays reliably in Chromium.
+    const visible = channelIds;
     const count = visible.length;
     const margin = Math.min(12, Math.floor(width / 20), Math.floor(height / 20));
     const usableW = Math.max(0, width - margin * 2);
     const usableH = Math.max(0, height - margin * 2);
 
-    const maxCols = count <= 2 ? count : count <= 4 ? 2 : 3;
+    const maxCols = count <= 2 ? count : count <= 4 ? 2 : count <= 6 ? 3 : 4;
     const rows = Math.ceil(count / maxCols);
-    const tileW = Math.min(340, Math.max(240, Math.floor((usableW - gap * (maxCols - 1)) / maxCols)));
-    const tileH = Math.min(220, Math.max(170, Math.floor((usableH - gap * (rows - 1)) / rows)));
+    const preferredMaxW = count <= 6 ? 340 : 280;
+    const preferredMaxH = count <= 6 ? 220 : 185;
+    const tileW = Math.min(preferredMaxW, Math.max(180, Math.floor((usableW - gap * (maxCols - 1)) / maxCols)));
+    const tileH = Math.min(preferredMaxH, Math.max(120, Math.floor((usableH - gap * (rows - 1)) / rows)));
     const finalW = Math.min(tileW, Math.floor((usableW - gap * (maxCols - 1)) / maxCols));
     const finalH = Math.min(tileH, Math.floor((usableH - gap * (rows - 1)) / rows));
 
