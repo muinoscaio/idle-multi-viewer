@@ -401,6 +401,18 @@ export function registerIpc(
   state(IPC_CHANNELS.livesToggleLowQuality, async () => {
     await lives.toggleLowQualityTwitch();
   });
+  state(IPC_CHANNELS.livesToggleEco, () => {
+    lives.toggleEcoMode();
+  });
+  handle(IPC_CHANNELS.livesHibernateAll, async () => {
+    const count = await lives.hibernateAllChannels();
+    setTimeout(() => void metrics.refresh(true), 500);
+    return { count, state: getSnapshot() };
+  });
+  handle(IPC_CHANNELS.livesRestoreHibernated, () => {
+    const count = lives.restoreHibernatedChannels();
+    return { count, state: getSnapshot() };
+  });
   state(IPC_CHANNELS.livesSetFocused, (channelId) => {
     if (channelId !== null) requireValid(isText(channelId), 'Canal inválido');
     lives.setFocusedChannel(channelId);

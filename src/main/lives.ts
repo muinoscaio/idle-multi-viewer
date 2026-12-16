@@ -1,4 +1,4 @@
-import { BaseWindow, shell, WebContentsView, type Rectangle } from 'electron';
+import { BaseWindow, shell, WebContentsView, type Rectangle, type Session } from 'electron';
 import {
   buildLiveChannelId,
   buildLiveChannelUrl,
@@ -8,6 +8,7 @@ import {
   MAX_OPEN_LIVE_STREAMS,
   parseLiveChannelInput,
   selectTargetLiveChannels,
+  shouldBlockLiveEcoRequest,
   type LiveAuthStatus,
   type LiveChannel,
   type LiveLayoutMode,
@@ -39,6 +40,35 @@ interface LivePanel {
 const MINI_ZOOM = 0.55;
 const FULL_ZOOM = 1.0;
 const PLAYER_POLL_MS = 8000;
+
+/**
+ * Per-Session set of WebContents IDs currently running in Live Eco Mode.
+ * Scoping strictly by `webContentsId` guarantees we NEVER block any request
+ * from game tabs, login windows, or a live focused in "Ver / Chat" mode,
+ * even when Lives shares `persist:profile-1` with game views.
+ */
+const liveEcoBlockedWebContentsBySession = new WeakMap<Session, Set<number>>();
+
+function ensureLiveEcoRequestHook(targetSession: Session): Set<number> {
+  let blockedIds = liveEcoBlockedWebContentsBySession.get(targetSession);
+  if (!blockedIds) {
+    blockedIds = new Set<number>();
+    liveEcoBlockedWebContentsBySession.set(targetSession, blockedIds);
+    const idsRef = blockedIds;
+    targetSession.webRequest.onBeforeRequest((details, callback) => {
+      if (
+        typeof details.webContentsId === 'number' &&
+        idsRef.has(details.webContentsId) &&
+        shouldBlockLiveEcoRequest(details.url)
+      ) {
+        callback({ cancel: true });
+        return;
+      }
+      callback({});
+    });
+  }
+  return blockedIds;
+}
 
 /**
  * Lightweight reversible CSS injected ONLY in Mini/Hidden modes (removed
@@ -79,6 +109,7 @@ export function getDefaultLivesConfig(): LivesConfig {
 export class LiveManager {
   private readonly panels = new Map<string, LivePanel>();
   private readonly openOrder: string[] = [];
+  private hibernatedChannels: LiveChannel[] = [];
   private readonly authManager: LiveAuthManager;
   private readonly popups: PopupManager;
   private active = false;
@@ -114,6 +145,10 @@ export class LiveManager {
     this.playerPollTimer = setInterval(() => {
       void this.pollPlayerStatuses();
     }, PLAYER_POLL_MS);
+    this.window.on('minimize', this.syncLiveEcoRuntime);
+    this.window.on('restore', this.syncLiveEcoRuntime);
+    this.window.on('hide', this.syncLiveEcoRuntime);
+    this.window.on('show', this.syncLiveEcoRuntime);
   }
 
   private get livesConfig(): LivesConfig {
@@ -162,6 +197,8 @@ export class LiveManager {
       layoutMode: cfg.layoutMode,
       muteByDefault: cfg.muteByDefault,
       lowQualityTwitch: cfg.lowQualityTwitch ?? true,
+      ecoMode: cfg.ecoMode ?? true,
+      hibernatedCount: this.hibernatedChannels.length,
       maxOpenStreams: cfg.maxOpenStreams,
       sessionProfileId: this.resolveSessionProfileId(),
       auth: { ...this.authStatus },
@@ -619,10 +656,88 @@ export class LiveManager {
       this.removePanel(id, panel);
     }
     this.openOrder.length = 0;
+    this.hibernatedChannels = [];
     this.focusedChannelId = null;
     this.applyZoomForMode();
     this.layout();
     return count;
+  }
+
+  /**
+   * Truly frees 100% of Live RAM (0 MB) by saving open channels and destroying
+   * every live WebContentsView + trimming live caches. Users can restore all
+   * channels in 1 click via `restoreHibernatedChannels()`.
+   */
+  async hibernateAllChannels(): Promise<number> {
+    if (this.openOrder.length === 0) return 0;
+    const saved: LiveChannel[] = [];
+    for (const id of [...this.openOrder]) {
+      const panel = this.panels.get(id);
+      if (!panel) continue;
+      const existingDiscovered = this.discoveredChannels.find((c) => c.id === id);
+      saved.push(
+        existingDiscovered ?? {
+          id: panel.state.channelId,
+          platform: panel.state.platform,
+          slug: panel.state.slug,
+          name: panel.state.name,
+          url: panel.state.url,
+          gameIds: [...panel.state.gameIds],
+          live: null,
+          pinned: panel.state.pinned,
+          source: 'manual',
+          updatedAt: Date.now(),
+        },
+      );
+      this.removePanel(id, panel);
+    }
+    this.openOrder.length = 0;
+    this.hibernatedChannels = saved;
+    this.focusedChannelId = null;
+    await this.trimMemory();
+    this.applyZoomForMode();
+    this.layout();
+    this.notify(
+      `${saved.length} live(s) hibernada(s) (0 MB de RAM). Clique em Restaurar para reabrir todas.`,
+      'info',
+    );
+    return saved.length;
+  }
+
+  restoreHibernatedChannels(): number {
+    if (this.hibernatedChannels.length === 0) return 0;
+    const toRestore = [...this.hibernatedChannels];
+    this.hibernatedChannels = [];
+    let opened = 0;
+    for (const ch of toRestore) {
+      if (this.openChannelInternal(ch)) opened += 1;
+    }
+    if (opened > 0) {
+      this.catalogOpen = false;
+      this.ensureVisibleModeForLoading();
+    }
+    this.layout();
+    this.notify(`${opened} live(s) restaurada(s).`, 'info');
+    return opened;
+  }
+
+  toggleEcoMode(): void {
+    const nextEco = !(this.livesConfig.ecoMode ?? true);
+    this.updateLivesConfig((prev) => ({ ...prev, ecoMode: nextEco }));
+    this.syncLiveEcoRuntime();
+    // Reload currently open lives so chat WS / emotes cleanly detach or reattach.
+    for (const panel of this.panels.values()) {
+      if (!panel.view.webContents.isDestroyed()) {
+        panel.view.webContents.reload();
+      }
+    }
+    this.notify(
+      nextEco
+        ? 'Modo Eco das Lives ativado: bloqueia chat/emotes/avatares e limita FPS oculto mantendo drops ativos.'
+        : 'Modo Eco das Lives desativado: páginas completas restauradas.',
+      'info',
+    );
+    this.onStateChange();
   }
 
   setLayoutMode(layoutMode: LiveLayoutMode): void {
@@ -752,13 +867,48 @@ export class LiveManager {
       }
       panel.view.setBounds(panel.bounds);
       panel.view.setVisible(panel.displayed);
-      // Do NOT throttle live streams to 2 FPS in background so HLS playback stays uninterrupted.
     }
+    this.syncLiveEcoRuntime();
 
     this.onStateChange();
   }
 
+  private readonly syncLiveEcoRuntime = (): void => {
+    const ecoEnabled = this.livesConfig.ecoMode ?? true;
+    const windowHidden =
+      !this.window.isDestroyed() && (this.window.isMinimized() || !this.window.isVisible());
+
+    for (const [id, panel] of this.panels) {
+      const wc = panel.view.webContents;
+      if (wc.isDestroyed()) continue;
+      const blockedSet = ensureLiveEcoRequestHook(wc.session);
+      const isFocusedFull = this.focusedChannelId === id;
+      const shouldBlockBloat =
+        ecoEnabled && !isFocusedFull && this.livesConfig.layoutMode !== 'grid';
+      if (shouldBlockBloat) {
+        blockedSet.add(wc.id);
+      } else {
+        blockedSet.delete(wc.id);
+      }
+
+      const isHidden = !panel.displayed || windowHidden;
+      const targetFps = ecoEnabled && isHidden ? 1 : isFocusedFull ? 60 : 30;
+      try {
+        wc.setFrameRate(targetFps);
+        wc.setBackgroundThrottling(false);
+      } catch {
+        // ignore if platform restricts setFrameRate
+      }
+    }
+  };
+
   dispose(): void {
+    if (!this.window.isDestroyed()) {
+      this.window.removeListener('minimize', this.syncLiveEcoRuntime);
+      this.window.removeListener('restore', this.syncLiveEcoRuntime);
+      this.window.removeListener('hide', this.syncLiveEcoRuntime);
+      this.window.removeListener('show', this.syncLiveEcoRuntime);
+    }
     if (this.playerPollTimer) {
       clearInterval(this.playerPollTimer);
       this.playerPollTimer = null;
@@ -919,6 +1069,7 @@ export class LiveManager {
 
     const activePartition = this.currentPartition();
     const liveSession = getLivesSession(activePartition);
+    const blockedSet = ensureLiveEcoRequestHook(liveSession);
     const view = new WebContentsView({
       webPreferences: {
         session: liveSession,
@@ -929,6 +1080,10 @@ export class LiveManager {
       },
     });
     const { webContents } = view;
+    if ((this.livesConfig.ecoMode ?? true) && this.livesConfig.layoutMode !== 'grid') {
+      blockedSet.add(webContents.id);
+    }
+    this.hibernatedChannels = this.hibernatedChannels.filter((c) => c.id !== channel.id);
     webContents.setUserAgent(getCleanChromeUserAgent(webContents.getUserAgent()));
 
     const initialMuted = this.livesConfig.muteByDefault;
@@ -1117,6 +1272,9 @@ export class LiveManager {
       this.window.contentView.removeChildView(panel.view);
     }
     if (!panel.view.webContents.isDestroyed()) {
+      liveEcoBlockedWebContentsBySession.get(panel.view.webContents.session)?.delete(
+        panel.view.webContents.id,
+      );
       panel.view.webContents.close();
     }
   }

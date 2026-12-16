@@ -399,7 +399,7 @@ function normalizeLivesConfig(
     }
   }
 
-  return {
+  const result: LivesConfig = {
     layoutMode,
     muteByDefault,
     lowQualityTwitch,
@@ -407,6 +407,10 @@ function normalizeLivesConfig(
     sessionProfileId,
     pinnedChannels,
   };
+  if (typeof rawLives.ecoMode === 'boolean') {
+    result.ecoMode = rawLives.ecoMode;
+  }
+  return result;
 }
 
 /**

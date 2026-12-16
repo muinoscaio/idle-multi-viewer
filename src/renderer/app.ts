@@ -409,9 +409,13 @@ class IdleViewerController {
   private readonly btnLivesModeHidden = getRequiredElement<HTMLButtonElement>('btn-lives-mode-hidden');
   private readonly btnLivesModeMini = getRequiredElement<HTMLButtonElement>('btn-lives-mode-mini');
   private readonly btnLivesModeGrid = getRequiredElement<HTMLButtonElement>('btn-lives-mode-grid');
+  private readonly btnLivesEco = getRequiredElement<HTMLButtonElement>('btn-lives-eco');
+  private readonly livesEcoLabelEl = getRequiredElement<HTMLElement>('lives-eco-label');
   private readonly btnLivesLowQuality = getRequiredElement<HTMLButtonElement>('btn-lives-low-quality');
   private readonly livesLowQualityLabelEl = getRequiredElement<HTMLElement>('lives-low-quality-label');
   private readonly btnLivesMuteAll = getRequiredElement<HTMLButtonElement>('btn-lives-mute-all');
+  private readonly btnLivesHibernate = getRequiredElement<HTMLButtonElement>('btn-lives-hibernate');
+  private readonly livesHibernateLabelEl = getRequiredElement<HTMLElement>('lives-hibernate-label');
   private readonly btnLivesCloseAll = getRequiredElement<HTMLButtonElement>('btn-lives-close-all');
 
   private readonly livesRunningPanelEl = getRequiredElement<HTMLElement>('lives-running-panel');
@@ -1696,6 +1700,10 @@ class IdleViewerController {
       this.runAction(this.api.livesSetLayout('grid'));
     });
 
+    this.btnLivesEco.addEventListener('click', () => {
+      this.runAction(this.api.livesToggleEco());
+    });
+
     this.btnLivesLowQuality.addEventListener('click', () => {
       this.runAction(
         this.api.livesToggleLowQuality().then((next) => {
@@ -1715,6 +1723,24 @@ class IdleViewerController {
           this.showToast('Todas as lives silenciadas no navegador (players ativos).', 'info');
         }),
       );
+    });
+
+    this.btnLivesHibernate.addEventListener('click', () => {
+      const hibernatedCount = this.state?.lives.hibernatedCount ?? 0;
+      const openCount = this.state?.lives.openChannelIds.length ?? 0;
+      if (hibernatedCount > 0 && openCount === 0) {
+        this.runAction(
+          this.api.livesRestoreHibernated().then((res) => {
+            this.render(res.state);
+          }),
+        );
+      } else if (openCount > 0) {
+        this.runAction(
+          this.api.livesHibernateAll().then((res) => {
+            this.render(res.state);
+          }),
+        );
+      }
     });
 
     this.btnLivesCloseAll.addEventListener('click', () => {
@@ -2797,8 +2823,20 @@ class IdleViewerController {
     this.btnLivesModeMini.classList.toggle('is-active', lives.layoutMode === 'mini');
     this.btnLivesModeGrid.classList.toggle('is-active', lives.layoutMode === 'grid');
 
+    const ecoOn = lives.ecoMode !== false;
+    this.btnLivesEco.classList.toggle('ctrl-btn--eco-on', ecoOn);
+    this.livesEcoLabelEl.textContent = ecoOn ? '⚡ Eco ✓' : '⚡ Eco';
+
     this.btnLivesLowQuality.classList.toggle('ctrl-btn--eco-on', lives.lowQualityTwitch);
     this.livesLowQualityLabelEl.textContent = lives.lowQualityTwitch ? '160p ✓' : 'Auto';
+
+    const hibernatedCount = lives.hibernatedCount ?? 0;
+    const canRestore = hibernatedCount > 0 && lives.openChannelIds.length === 0;
+    this.btnLivesHibernate.disabled = !canRestore && lives.openChannelIds.length === 0;
+    this.btnLivesHibernate.classList.toggle('ctrl-btn--accent', canRestore);
+    this.livesHibernateLabelEl.textContent = canRestore
+      ? `▶ Restaurar (${hibernatedCount})`
+      : '💤 0 MB';
 
     this.btnLivesCloseAll.disabled = lives.openChannelIds.length === 0;
     this.btnLivesMuteAll.disabled = lives.openChannelIds.length === 0;

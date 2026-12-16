@@ -23,6 +23,8 @@ export interface LivesConfig {
   layoutMode: LiveLayoutMode;
   muteByDefault: boolean;
   lowQualityTwitch?: boolean;
+  /** Eco mode for live streams: blocks chat WS/emotes/avatars and caps hidden FPS to 1 while keeping drops/video alive. */
+  ecoMode?: boolean;
   maxOpenStreams: number;
   /** Profile ID whose Electron partition is shared by Lives (`null` = isolated `persist:lives`). */
   sessionProfileId?: string | null;
@@ -252,6 +254,8 @@ export interface LivesSnapshot {
   layoutMode: LiveLayoutMode;
   muteByDefault: boolean;
   lowQualityTwitch: boolean;
+  ecoMode: boolean;
+  hibernatedCount: number;
   maxOpenStreams: number;
   sessionProfileId: string | null;
   auth: Record<LivePlatform, LiveAuthStatus>;
@@ -436,6 +440,81 @@ export function isAllowedLiveExternalUrl(rawUrl: string): boolean {
       host === 'kick.com' ||
       host.endsWith('.kick.com')
     );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Pure URL filter for Live Eco Mode.
+ * Strictly blocks high-memory bloat (chat WebSockets, 7TV/BTTV/FFZ/Twitch emotes,
+ * user avatars, badges, and video thumbnails) ONLY for non-focused Live WebContents,
+ * while NEVER blocking HLS video playback, auth, GQL, Spade, or drop-tracking endpoints.
+ */
+export function shouldBlockLiveEcoRequest(rawUrl: string): boolean {
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.toLowerCase();
+    const path = parsed.pathname.toLowerCase();
+
+    // Never touch HLS playlists/segments or video delivery CDNs
+    if (
+      path.endsWith('.m3u8') ||
+      path.endsWith('.ts') ||
+      path.endsWith('.m4s') ||
+      host.includes('usher.ttvnw.net') ||
+      host.includes('video-weaver') ||
+      host.includes('video-edge') ||
+      host.includes('live-video.net')
+    ) {
+      return false;
+    }
+
+    // Chat WebSockets (Twitch IRC WS & Kick Pusher WS)
+    if (
+      host === 'irc-ws.chat.twitch.tv' ||
+      host === 'irc-ws-r.chat.twitch.tv' ||
+      /^ws-[a-z0-9-]+\.pusher\.com$/.test(host)
+    ) {
+      return true;
+    }
+
+    // Third-party chat emote/badge CDNs (7TV, BetterTTV, FrankerFaceZ)
+    if (
+      host === 'cdn.7tv.app' ||
+      host === 'events.7tv.io' ||
+      host === '7tv.io' ||
+      host === 'cdn.betterttv.net' ||
+      host === 'api.betterttv.net' ||
+      host === 'cdn.frankerfacez.com' ||
+      host === 'api.frankerfacez.com'
+    ) {
+      return true;
+    }
+
+    // Twitch static emote, badge, avatar, boxart, and preview thumbnails
+    if (host === 'static-cdn.jtvnw.net') {
+      return (
+        path.startsWith('/emoticons/') ||
+        path.startsWith('/badges/') ||
+        path.startsWith('/jtv_user_pictures/') ||
+        path.startsWith('/previews-ttv/') ||
+        path.startsWith('/ttv-boxart/')
+      );
+    }
+
+    // Kick user avatars, channel banners, emotes, and video thumbnails
+    if (host === 'files.kick.com' || host === 'images.kick.com') {
+      return (
+        path.startsWith('/images/user/') ||
+        path.startsWith('/images/channel/') ||
+        path.startsWith('/images/emotes/') ||
+        path.startsWith('/video_thumbnails/')
+      );
+    }
+
+    return false;
   } catch {
     return false;
   }

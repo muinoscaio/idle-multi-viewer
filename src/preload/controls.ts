@@ -76,6 +76,9 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   livesCloseAll: 'idle-viewer:lives-close-all',
   livesSetLayout: 'idle-viewer:lives-set-layout',
   livesToggleLowQuality: 'idle-viewer:lives-toggle-low-quality',
+  livesToggleEco: 'idle-viewer:lives-toggle-eco',
+  livesHibernateAll: 'idle-viewer:lives-hibernate-all',
+  livesRestoreHibernated: 'idle-viewer:lives-restore-hibernated',
   livesSetFocused: 'idle-viewer:lives-set-focused',
   livesSetCatalogOpen: 'idle-viewer:lives-set-catalog-open',
   livesToggleMute: 'idle-viewer:lives-toggle-mute',
@@ -309,6 +312,18 @@ const api: IdleViewerApi = {
 
   livesToggleLowQuality(): Promise<ViewerStateSnapshot> {
     return ipcRenderer.invoke(IPC_CHANNELS.livesToggleLowQuality);
+  },
+
+  livesToggleEco(): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.livesToggleEco);
+  },
+
+  livesHibernateAll(): Promise<{ count: number; state: ViewerStateSnapshot }> {
+    return ipcRenderer.invoke(IPC_CHANNELS.livesHibernateAll);
+  },
+
+  livesRestoreHibernated(): Promise<{ count: number; state: ViewerStateSnapshot }> {
+    return ipcRenderer.invoke(IPC_CHANNELS.livesRestoreHibernated);
   },
 
   livesSetFocused(channelId: string | null): Promise<ViewerStateSnapshot> {

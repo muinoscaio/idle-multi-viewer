@@ -72,6 +72,9 @@ export const IPC_CHANNELS = {
   livesCloseAll: 'idle-viewer:lives-close-all',
   livesSetLayout: 'idle-viewer:lives-set-layout',
   livesToggleLowQuality: 'idle-viewer:lives-toggle-low-quality',
+  livesToggleEco: 'idle-viewer:lives-toggle-eco',
+  livesHibernateAll: 'idle-viewer:lives-hibernate-all',
+  livesRestoreHibernated: 'idle-viewer:lives-restore-hibernated',
   livesSetFocused: 'idle-viewer:lives-set-focused',
   livesSetCatalogOpen: 'idle-viewer:lives-set-catalog-open',
   livesToggleMute: 'idle-viewer:lives-toggle-mute',
@@ -165,6 +168,9 @@ export interface IdleViewerApi {
   livesCloseAll(): Promise<ViewerStateSnapshot>;
   livesSetLayout(layoutMode: LiveLayoutMode): Promise<ViewerStateSnapshot>;
   livesToggleLowQuality(): Promise<ViewerStateSnapshot>;
+  livesToggleEco(): Promise<ViewerStateSnapshot>;
+  livesHibernateAll(): Promise<{ count: number; state: ViewerStateSnapshot }>;
+  livesRestoreHibernated(): Promise<{ count: number; state: ViewerStateSnapshot }>;
   livesSetFocused(channelId: string | null): Promise<ViewerStateSnapshot>;
   livesSetCatalogOpen(open: boolean): Promise<ViewerStateSnapshot>;
   livesToggleMute(channelId: string): Promise<ViewerStateSnapshot>;

@@ -143,6 +143,15 @@
 
       <div class="lives-toolbar-right">
         <button
+          id="btn-lives-eco"
+          type="button"
+          class="ctrl-btn"
+          title="Modo Eco das Lives: bloqueia chat/emotes/avatares na rede e limita FPS oculto para economizar RAM mantendo drops ativos"
+        >
+          <span class="btn-label" id="lives-eco-label">⚡ Eco ✓</span>
+        </button>
+
+        <button
           id="btn-lives-low-quality"
           type="button"
           class="ctrl-btn"
@@ -162,6 +171,15 @@
         </button>
 
         <span class="bar-divider" aria-hidden="true"></span>
+
+        <button
+          id="btn-lives-hibernate"
+          type="button"
+          class="ctrl-btn ctrl-btn--ghost"
+          title="Hibernar lives (0 MB de RAM real — pausa drops até restaurar em 1 clique)"
+        >
+          <span id="lives-hibernate-label" class="btn-label">💤 0 MB</span>
+        </button>
 
         <button
           id="btn-lives-close-all"
