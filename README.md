@@ -1,6 +1,24 @@
 # Idle Multi-Viewer
 
+[![Última versão](https://img.shields.io/github/v/release/muinoscaio/idle-multi-viewer?label=Download&color=22c55e&style=for-the-badge)](https://github.com/muinoscaio/idle-multi-viewer/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/muinoscaio/idle-multi-viewer/total?label=Downloads&color=6366f1&style=for-the-badge)](https://github.com/muinoscaio/idle-multi-viewer/releases/latest)
+[![Licença MIT](https://img.shields.io/badge/Licen%C3%A7a-MIT-blue?style=for-the-badge)](./LICENSE)
+
 Hub desktop multi-perfil em **Electron + TypeScript** para rodar, organizar e alternar vários jogos idle de navegador (**Windows, Linux e macOS**) com sessões 100% isoladas, baixo consumo em segundo plano e zero configuração complicada.
+
+> ### ⬇️ Download pronto (Windows e Linux — grátis e sem precisar instalar Node.js)
+>
+> **[👉 Baixar a última versão (`Releases / Latest`)](https://github.com/muinoscaio/idle-multi-viewer/releases/latest)**
+>
+> - **Windows:** Instalador (`Setup-Win64.exe`) ou Portátil (`Portable-Win64.exe`, só baixar e abrir)
+> - **Linux:** `Linux-x86_64.AppImage` (`chmod +x` e executar)
+> - **Já usa o app?** Atualize em **1 clique** pelo botão verde no canto inferior direito.
+> - Curtiu o projeto? Deixa uma **⭐ Star** aqui no topo do repositório!
+
+<p align="center">
+  <img src="./docs/preview-lives.png" alt="Idle Multi-Viewer v1.4.0 — novo visual em 2 barras, 9 jogos e Central de Lives" width="49%" />
+  <img src="./docs/preview-metrics.png" alt="Idle Multi-Viewer v1.4.0 — monitor de CPU, RAM e Disco por aba e perfil" width="49%" />
+</p>
 
 ---
 
