@@ -50,6 +50,7 @@ export class ResourceMonitor {
   private cachedHubDiskBytes = 0;
   private cachedDiskFreeBytes: number | null = null;
   private cachedDiskTotalBytes: number | null = null;
+  private prevCpuTotals: { idle: number; total: number } | null = null;
   private latest: SystemMetricsSnapshot;
 
   constructor(
@@ -103,23 +104,60 @@ export class ResourceMonitor {
     return this.latest;
   }
 
+  private sampleSystemCpuPercent(): number | null {
+    try {
+      const cpus = os.cpus();
+      if (!cpus || cpus.length === 0) return null;
+      let idle = 0;
+      let total = 0;
+      for (const cpu of cpus) {
+        idle += cpu.times.idle;
+        total +=
+          cpu.times.user +
+          cpu.times.nice +
+          cpu.times.sys +
+          cpu.times.idle +
+          cpu.times.irq;
+      }
+      const prev = this.prevCpuTotals;
+      this.prevCpuTotals = { idle, total };
+      if (!prev) return null;
+      const totalDiff = total - prev.total;
+      const idleDiff = idle - prev.idle;
+      if (totalDiff <= 0) return null;
+      return Math.min(100, Math.max(0, Math.round(((totalDiff - idleDiff) / totalDiff) * 100)));
+    } catch {
+      return null;
+    }
+  }
+
   private collectRamOnly(): SystemMetricsSnapshot {
     let appRamKb = 0;
+    let rawCpuPercent = 0;
     let processCount = 0;
+    const logicalCores = Math.max(1, os.cpus()?.length || 1);
     try {
       const metrics = app.getAppMetrics();
       processCount = metrics.length;
       for (const proc of metrics) {
         appRamKb += proc.memory?.workingSetSize ?? 0;
+        rawCpuPercent += proc.cpu?.percentCPUUsage ?? 0;
       }
     } catch {
       // ignore if app metrics unavailable
     }
 
+    const appCpuPercent = Math.min(
+      100,
+      Math.max(0, Math.round((rawCpuPercent / logicalCores) * 10) / 10),
+    );
+    const systemCpuPercent = this.sampleSystemCpuPercent();
     const totalMem = os.totalmem();
     const freeMem = os.freemem();
 
     return {
+      appCpuPercent,
+      systemCpuPercent,
       appRamBytes: Math.max(0, Math.round(appRamKb * 1024)),
       appProcessCount: processCount,
       systemRamUsedBytes: Math.max(0, totalMem - freeMem),

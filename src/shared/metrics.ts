@@ -1,4 +1,8 @@
 export interface SystemMetricsSnapshot {
+  /** Normalized CPU usage (0-100%) across all Idle Multi-Viewer processes. */
+  appCpuPercent: number;
+  /** Total system CPU usage (0-100%) across all cores, or null on first sample. */
+  systemCpuPercent: number | null;
   /** Total working-set RAM used by Idle Multi-Viewer processes (bytes). */
   appRamBytes: number;
   /** Number of Electron/Chromium processes currently running for the app. */

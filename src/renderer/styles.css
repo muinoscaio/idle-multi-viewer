@@ -672,9 +672,16 @@ select:focus-visible {
   opacity: 0.7;
 }
 
-@media (max-width: 1120px) {
-  .metrics-sep,
+@media (max-width: 1200px) {
+  .metrics-disk-sep,
   .metrics-disk {
+    display: none;
+  }
+}
+
+@media (max-width: 1020px) {
+  .metrics-cpu-sep,
+  .metrics-cpu {
     display: none;
   }
 }

@@ -416,12 +416,14 @@
           id="btn-resource-monitor"
           type="button"
           class="ctrl-btn ctrl-btn--flat resource-monitor"
-          title="Monitor de RAM e disco — clique para atualizar"
-          aria-label="Monitor de consumo de RAM e espaço em disco"
+          title="Monitor de CPU, RAM e disco — clique para atualizar"
+          aria-label="Monitor de consumo de CPU, RAM e espaço em disco"
         >
           <span id="metrics-ram-dot" class="metrics-dot" aria-hidden="true"></span>
+          <span id="metrics-cpu-text" class="metrics-cpu">CPU —</span>
+          <span class="metrics-sep metrics-cpu-sep" aria-hidden="true">·</span>
           <span id="metrics-ram-text">RAM —</span>
-          <span class="metrics-sep" aria-hidden="true">·</span>
+          <span class="metrics-sep metrics-disk-sep" aria-hidden="true">·</span>
           <span id="metrics-disk-text" class="metrics-disk">Disco —</span>
         </button>
 

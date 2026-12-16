@@ -242,6 +242,7 @@ class IdleViewerController {
   private readonly btnReloadAll = getRequiredElement<HTMLButtonElement>('btn-reload-all');
   private readonly btnResourceMonitor = getRequiredElement<HTMLButtonElement>('btn-resource-monitor');
   private readonly metricsRamDotEl = getRequiredElement<HTMLElement>('metrics-ram-dot');
+  private readonly metricsCpuTextEl = getRequiredElement<HTMLElement>('metrics-cpu-text');
   private readonly metricsRamTextEl = getRequiredElement<HTMLElement>('metrics-ram-text');
   private readonly metricsDiskTextEl = getRequiredElement<HTMLElement>('metrics-disk-text');
   private lastMetrics: SystemMetricsSnapshot | null = null;
@@ -388,6 +389,7 @@ class IdleViewerController {
   private renderMetrics(metrics: SystemMetricsSnapshot): void {
     this.lastMetrics = metrics;
     const tr = this.tr();
+    const appCpu = `${Math.round(metrics.appCpuPercent)}%`;
     const appRam = formatBytesCompact(metrics.appRamBytes);
     const hubDisk = formatBytesCompact(metrics.hubDiskBytes);
     const sysUsed = formatBytesCompact(metrics.systemRamUsedBytes);
@@ -399,17 +401,21 @@ class IdleViewerController {
     const diskFree =
       metrics.diskFreeBytes !== null ? formatBytesCompact(metrics.diskFreeBytes) : null;
 
+    this.metricsCpuTextEl.textContent = `CPU ${appCpu}`;
     this.metricsRamTextEl.textContent = `RAM ${appRam}`;
     this.metricsDiskTextEl.textContent =
       metrics.hubDiskBytes > 0 ? tr.metricsDiskShort(hubDisk) : tr.metricsDiskShort('…');
 
     const appGb = metrics.appRamBytes / (1024 * 1024 * 1024);
-    const isHigh = appGb >= 3.5 || sysPct >= 93;
-    const isWarn = !isHigh && (appGb >= 2.0 || sysPct >= 85);
+    const sysCpu = metrics.systemCpuPercent;
+    const isHigh = appGb >= 3.5 || sysPct >= 93 || (sysCpu !== null && sysCpu >= 90);
+    const isWarn = !isHigh && (appGb >= 2.0 || sysPct >= 85 || (sysCpu !== null && sysCpu >= 75));
     this.metricsRamDotEl.classList.toggle('is-high', isHigh);
     this.metricsRamDotEl.classList.toggle('is-warn', isWarn);
 
     this.btnResourceMonitor.title = tr.metricsTooltip({
+      appCpu,
+      sysCpu,
       appRam,
       procs: metrics.appProcessCount,
       sysUsed,
@@ -535,6 +541,8 @@ class IdleViewerController {
               : 0;
           this.showToast(
             tr.metricsToast({
+              appCpu: `${Math.round(metrics.appCpuPercent)}%`,
+              sysCpu: metrics.systemCpuPercent,
               appRam: formatBytesCompact(metrics.appRamBytes),
               sysPct,
               hubDisk: formatBytesCompact(metrics.hubDiskBytes),

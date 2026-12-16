@@ -238,6 +238,8 @@ export interface RendererTranslations {
   toastGameRemovedAndCleared: (gameName: string) => string;
   metricsDiskShort: (hubDisk: string) => string;
   metricsTooltip: (info: {
+    appCpu: string;
+    sysCpu: number | null;
     appRam: string;
     procs: number;
     sysUsed: string;
@@ -247,6 +249,8 @@ export interface RendererTranslations {
     diskFree: string | null;
   }) => string;
   metricsToast: (info: {
+    appCpu: string;
+    sysCpu: number | null;
     appRam: string;
     sysPct: number;
     hubDisk: string;
@@ -495,8 +499,9 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
     toastGameRemoved: (name) => `Aba "${name}" removida.`,
     toastGameRemovedAndCleared: (name) => `Aba "${name}" removida e logins/dados do jogo apagados.`,
     metricsDiskShort: (hubDisk) => `Disco ${hubDisk}`,
-    metricsTooltip: ({ appRam, procs, sysUsed, sysTotal, sysPct, hubDisk, diskFree }) =>
+    metricsTooltip: ({ appCpu, sysCpu, appRam, procs, sysUsed, sysTotal, sysPct, hubDisk, diskFree }) =>
       [
+        `CPU do Hub: ${appCpu}${sysCpu !== null ? ` · PC: ${sysCpu}%` : ''}`,
         `RAM do Hub: ${appRam} (${procs} processos)`,
         `RAM do PC: ${sysUsed} / ${sysTotal} (${sysPct}%)`,
         `Dados do Hub em disco: ${hubDisk}`,
@@ -505,8 +510,8 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
       ]
         .filter(Boolean)
         .join('\n'),
-    metricsToast: ({ appRam, sysPct, hubDisk, diskFree }) =>
-      `Hub: ${appRam} RAM (PC ${sysPct}%) · Disco: ${hubDisk}${diskFree ? ` (${diskFree} livres)` : ''}`,
+    metricsToast: ({ appCpu, sysCpu, appRam, sysPct, hubDisk, diskFree }) =>
+      `CPU: ${appCpu}${sysCpu !== null ? ` (PC ${sysCpu}%)` : ''} · RAM: ${appRam} (PC ${sysPct}%) · Disco: ${hubDisk}${diskFree ? ` (${diskFree} livres)` : ''}`,
   },
 
   en: {
@@ -749,8 +754,9 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
     toastGameRemoved: (name) => `Removed "${name}" tab.`,
     toastGameRemovedAndCleared: (name) => `Removed "${name}" tab and cleared its saved data.`,
     metricsDiskShort: (hubDisk) => `Disk ${hubDisk}`,
-    metricsTooltip: ({ appRam, procs, sysUsed, sysTotal, sysPct, hubDisk, diskFree }) =>
+    metricsTooltip: ({ appCpu, sysCpu, appRam, procs, sysUsed, sysTotal, sysPct, hubDisk, diskFree }) =>
       [
+        `Hub CPU: ${appCpu}${sysCpu !== null ? ` · PC: ${sysCpu}%` : ''}`,
         `Hub RAM: ${appRam} (${procs} processes)`,
         `System RAM: ${sysUsed} / ${sysTotal} (${sysPct}%)`,
         `Hub disk usage: ${hubDisk}`,
@@ -759,8 +765,8 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
       ]
         .filter(Boolean)
         .join('\n'),
-    metricsToast: ({ appRam, sysPct, hubDisk, diskFree }) =>
-      `Hub: ${appRam} RAM (PC ${sysPct}%) · Disk: ${hubDisk}${diskFree ? ` (${diskFree} free)` : ''}`,
+    metricsToast: ({ appCpu, sysCpu, appRam, sysPct, hubDisk, diskFree }) =>
+      `CPU: ${appCpu}${sysCpu !== null ? ` (PC ${sysCpu}%)` : ''} · RAM: ${appRam} (PC ${sysPct}%) · Disk: ${hubDisk}${diskFree ? ` (${diskFree} free)` : ''}`,
   },
 
   es: {
@@ -1003,8 +1009,9 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
     toastGameRemoved: (name) => `Pestaña "${name}" eliminada.`,
     toastGameRemovedAndCleared: (name) => `Pestaña "${name}" eliminada y datos del juego borrados.`,
     metricsDiskShort: (hubDisk) => `Disco ${hubDisk}`,
-    metricsTooltip: ({ appRam, procs, sysUsed, sysTotal, sysPct, hubDisk, diskFree }) =>
+    metricsTooltip: ({ appCpu, sysCpu, appRam, procs, sysUsed, sysTotal, sysPct, hubDisk, diskFree }) =>
       [
+        `CPU del Hub: ${appCpu}${sysCpu !== null ? ` · PC: ${sysCpu}%` : ''}`,
         `RAM del Hub: ${appRam} (${procs} procesos)`,
         `RAM del PC: ${sysUsed} / ${sysTotal} (${sysPct}%)`,
         `Datos del Hub en disco: ${hubDisk}`,
@@ -1013,8 +1020,8 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
       ]
         .filter(Boolean)
         .join('\n'),
-    metricsToast: ({ appRam, sysPct, hubDisk, diskFree }) =>
-      `Hub: ${appRam} RAM (PC ${sysPct}%) · Disco: ${hubDisk}${diskFree ? ` (${diskFree} libres)` : ''}`,
+    metricsToast: ({ appCpu, sysCpu, appRam, sysPct, hubDisk, diskFree }) =>
+      `CPU: ${appCpu}${sysCpu !== null ? ` (PC ${sysCpu}%)` : ''} · RAM: ${appRam} (PC ${sysPct}%) · Disco: ${hubDisk}${diskFree ? ` (${diskFree} libres)` : ''}`,
   },
 };
 
