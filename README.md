@@ -6,6 +6,14 @@ Hub desktop multi-perfil em **Electron + TypeScript** para rodar, organizar e al
 
 ## Principais recursos
 
+- **✨ Novo visual em 2 barras + 3 idiomas (`PT-BR`, `EN`, `ES`) (`v1.4.0`):**
+  - Barra superior limpa (`44px`) só para navegação entre **`🔴 Lives`** e as abas dos jogos (com botão **`×`** para remover abas com confirmação e opção de limpar os dados/logins daquele jogo), menu nativo removido e barra inferior compacta (`36px`) com os controles do jogo à esquerda e utilitários do app à direita.
+  - Suporte completo a **Português, Inglês e Espanhol** com detecção automática do idioma do sistema operacional e troca rápida em 1 clique.
+- **📊 Monitor de CPU, RAM e Disco global, por aba e por perfil (`v1.4.0`):**
+  - Medição real sem duplicar memória compartilhada (`PSS` no Linux / `privateBytes` no Windows), exibida na barra inferior (global + aba ativa), em cada painel individual (`P1`–`P4`) e em cada live aberta, além do modal **Consumo por Aba e Perfil** com ranking e botão **Limpar Cache** (sem pausar nenhum jogo ou live).
+- **🎮 9 jogos idle pré-configurados + Lives até 12 telas e 160p na Twitch e Kick (`v1.4.0`):**
+  - Novos jogos nativos: **MisterFC**, **MineIdle** e **ValorIdle** (além de PokeIdle, UOIdle, Farm Ricochet, PokeAFK, PokeHunt e Poke Away).
+  - Central de Lives evoluída: até **12 transmissões simultâneas** no seletor ao lado de `⚡ Carregar Lives Online`, modo econômico **`160p`** aplicado na **Twitch e Kick**, detecção filtrada apenas para os jogos ativos no seu hub e badges multi-jogo quando um streamer atende mais de um jogo ao mesmo tempo.
 - **⏼ Bandeja do Sistema (System Tray) (`v1.3.0`):**
   - Feche ou clique em **`⏼`** no topo para ocultar a janela para a bandeja mantendo seus jogos idle e lives rodando em segundo plano. Menu rápido na bandeja para mostrar/ocultar, mutar áudio global, economizar RAM, verificar atualizações ou encerrar completamente (configurável em **⚙ Configurar → Perfis**).
 - **🧩 Gerenciador de Extensões do Chrome por Perfil (`v1.3.0`):**
@@ -24,12 +32,12 @@ Hub desktop multi-perfil em **Electron + TypeScript** para rodar, organizar e al
   - **Botão 1 clique (`⚡ Carregar Lives Online` e `⚡ Lives` direto na barra dos jogos):** valida seu login (com orientação automática caso o Google bloqueie novos logins embutidos, além de botão **`↗`** para abrir qualquer live no navegador padrão se preferir), detecta parceiros ao vivo nos jogos suportados (**PokeIdle**, **Farm Ricochet** e **UOIdle**) e abre as lives direto no hub.
   - **Clique em live dentro do jogo:** ao clicar em qualquer link de canal da Twitch ou Kick dentro do jogo, a live abre direto na aba **`🔴 Lives`** (silenciada no app, mantendo sua sessão da Twitch/Kick) sem interromper o jogo nem afetar links de OAuth/vínculo de conta.
   - **3 modos de exibição:** **`🙈 Oculto`** (as lives rodam em segundo plano sem vídeo na tela, só com cards de status real do player), **`◳ Mini`** (quadros bem pequenos encaixados no cantinho inferior direito) e **`⊞ Grade`** — além do botão **`⛶ Ver / Chat`** para expandir qualquer live em tela cheia (`Esc` volta).
-  - **Mutado no navegador + Qualidade 160p (Twitch):** cada live abre silenciada no `WebContents` do aplicativo (`🟢 Rodando · App mudo`) sem mutar o player do site, com aviso automático se o vídeo pausar ou pedir ação, e opção **`160p`** na Twitch para economizar banda.
+  - **Mutado no navegador + Qualidade 160p (Twitch e Kick):** cada live abre silenciada no `WebContents` do aplicativo (`🟢 Rodando · App mudo`) sem mutar o player do site, com aviso automático se o vídeo pausar ou pedir ação, e opção **`160p`** na Twitch e na Kick para economizar banda e RAM.
 - **Perfis isolados (`persist:profile-1` a `persist:profile-4`):** cookies, contas Google e saves separados por perfil, sem conflito entre abas.
-- **Ligar / desligar perfis em 1 clique:** botões **`P1` `P2` `P3` `P4`** na barra superior (e botão **`✕`** no cabeçalho de cada painel) para ativar ou desativar rapidamente só as contas que você realmente joga naquele jogo — desligar um perfil já libera a memória dele na hora.
+- **Ligar / desligar perfis em 1 clique:** botões **`P1` `P2` `P3` `P4`** na barra inferior (e botão **`✕`** no cabeçalho de cada painel) para ativar ou desativar rapidamente só as contas que você realmente joga naquele jogo — desligar um perfil já libera a memória dele na hora.
 - **Economia real de RAM sem pausar o idle:**
-  - Mantém timers JS e WebSockets ativos em segundo plano (`backgroundThrottling: false`) enquanto oculta a renderização das abas inativas.
-  - Botão **`⏾ Economizar RAM`** na barra superior para hibernar abas de outros jogos e limpar cache HTTP com 1 clique (sem perder logins nem saves).
+  - Mantém timers JS e WebSockets ativos em segundo plano (`backgroundThrottling: false`) enquanto oculta a renderização das abas inativas e oculta chat/sidebars pesados nas lives em modo Mini/Oculto.
+  - Botão **`Limpar Cache`** na barra inferior para limpar cache HTTP e code cache de todos os perfis em 1 clique **sem pausar jogos nem lives** e sem perder logins ou saves.
   - Limite de heap V8 por painel (`--max-old-space-size=256`) para evitar vazamento de memória em sessões longas.
 - **Botões de copiar funcionando:** permissão de área de transferência habilitada para copiar links de convite/código dentro dos jogos.
 - **Layouts flexíveis:** `Tela Cheia`, `Grid 2×2`, `2 + 1 Largo`, `3 Centro`, zoom individual/global, mudo individual/global, atalhos `Ctrl+1..9` e `Esc` para sair do modo foco.
