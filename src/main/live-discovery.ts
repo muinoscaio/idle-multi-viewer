@@ -590,11 +590,20 @@ export class LiveDiscoveryService {
     const pinnedSet = new Set(
       pinnedChannels.map((c) => buildLiveChannelId(c.platform, c.slug)),
     );
-    const byId = new Map<string, LiveChannel>();
+    const canonicalMergeKey = (platform: LivePlatform, slug: string): string => {
+      const normalizedSlug =
+        platform === 'kick'
+          ? slug.trim().toLowerCase().replace(/_/g, '-')
+          : slug.trim().toLowerCase();
+      return `${platform}:${normalizedSlug}`;
+    };
+
+    const byKey = new Map<string, LiveChannel>();
 
     for (const entry of entries) {
       const id = buildLiveChannelId(entry.platform, entry.slug);
-      const existing = byId.get(id);
+      const mergeKey = canonicalMergeKey(entry.platform, entry.slug);
+      const existing = byKey.get(mergeKey);
       if (existing) {
         if (!existing.gameIds.includes(entry.gameId)) {
           existing.gameIds.push(entry.gameId);
@@ -606,7 +615,7 @@ export class LiveDiscoveryService {
         }
         if (entry.rewardsReady) existing.rewardsReady = true;
       } else {
-        byId.set(id, {
+        byKey.set(mergeKey, {
           id,
           platform: entry.platform,
           slug: entry.slug,
@@ -625,11 +634,12 @@ export class LiveDiscoveryService {
 
     for (const pin of pinnedChannels) {
       const id = buildLiveChannelId(pin.platform, pin.slug);
-      const existing = byId.get(id);
+      const mergeKey = canonicalMergeKey(pin.platform, pin.slug);
+      const existing = byKey.get(mergeKey);
       if (existing) {
         existing.pinned = true;
       } else {
-        byId.set(id, {
+        byKey.set(mergeKey, {
           id,
           platform: pin.platform,
           slug: pin.slug,
@@ -644,15 +654,19 @@ export class LiveDiscoveryService {
       }
     }
 
-    return this.sortChannels([...byId.values()]);
+    return this.sortChannels([...byKey.values()]);
   }
 
   private sortChannels(channels: LiveChannel[]): LiveChannel[] {
+    const gameCount = (ch: LiveChannel) =>
+      ch.gameIds.filter((gid) => gid !== 'manual').length;
     return channels.sort((a, b) => {
       const liveRank = (v: boolean | null) => (v === true ? 2 : v === null ? 1 : 0);
       const diff = liveRank(b.live) - liveRank(a.live);
       if (diff !== 0) return diff;
       if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+      const multiDiff = gameCount(b) - gameCount(a);
+      if (multiDiff !== 0) return multiDiff;
       const viewersDiff = (b.viewers ?? -1) - (a.viewers ?? -1);
       if (viewersDiff !== 0) return viewersDiff;
       return a.name.localeCompare(b.name);

@@ -1879,14 +1879,40 @@ select:focus-visible {
 .live-game-pill {
   display: inline-flex;
   align-items: center;
+  gap: 5px;
   height: 20px;
   padding: 0 7px;
   border-radius: 5px;
   font-size: 10.5px;
   font-weight: 600;
   background-color: var(--surface-elevated);
-  border: 1px solid var(--border);
-  color: var(--text-muted);
+  border: 1px solid color-mix(in srgb, var(--game-pill-color, var(--border)) 42%, var(--border));
+  color: var(--text);
+}
+
+.live-game-pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--game-pill-color, var(--accent));
+  flex-shrink: 0;
+}
+
+.live-multi-game-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background-color: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  color: var(--warn);
+}
+
+.live-channel-card.is-multi-game {
+  border-color: color-mix(in srgb, var(--warn-border) 70%, var(--border));
 }
 
 .live-channel-meta {

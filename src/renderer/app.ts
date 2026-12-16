@@ -36,6 +36,33 @@ const GAME_BADGE_LABELS: Record<string, string> = {
   manual: 'Manual',
 };
 
+const GAME_BADGE_COLORS: Record<string, string> = {
+  pokeidle: '#ef4444',
+  farmricochet: '#10b981',
+  uoidle: '#f59e0b',
+  pokeafk: '#3b82f6',
+  pokehunt: '#a855f7',
+  pokeaway: '#06b6d4',
+  misterfc: '#22c55e',
+  mineidle: '#f97316',
+};
+
+function createGameBadgePill(gid: string): HTMLSpanElement {
+  const pill = document.createElement('span');
+  pill.className = 'live-game-pill';
+  const color = GAME_BADGE_COLORS[gid];
+  if (color) {
+    pill.style.setProperty('--game-pill-color', color);
+    const dot = document.createElement('span');
+    dot.className = 'live-game-pill-dot';
+    pill.appendChild(dot);
+  }
+  const text = document.createElement('span');
+  text.textContent = GAME_BADGE_LABELS[gid] ?? gid;
+  pill.appendChild(text);
+  return pill;
+}
+
 const ZOOM_MIN = 0.5;
 const ZOOM_MAX = 2.0;
 const ZOOM_STEP = 0.1;
@@ -1635,10 +1662,7 @@ class IdleViewerController {
 
       titleWrap.append(plat, name);
       for (const gid of panel.gameIds) {
-        const gp = document.createElement('span');
-        gp.className = 'live-game-pill';
-        gp.textContent = GAME_BADGE_LABELS[gid] ?? gid;
-        titleWrap.appendChild(gp);
+        titleWrap.appendChild(createGameBadgePill(gid));
       }
 
       top.appendChild(titleWrap);
@@ -1694,11 +1718,12 @@ class IdleViewerController {
   private renderLivesDiscoveryPanel(lives: LivesSnapshot): void {
     this.livesSourcesListEl.textContent = '';
     if (lives.sources.length === 0) {
+      const activeIds = new Set((this.state?.config.games ?? []).map((g) => g.id));
       const defaults = [
-        { name: 'PokeIdle', msg: 'Clique em "Carregar Lives Online" para detectar parceiros ao vivo.' },
-        { name: 'Farm Ricochet', msg: 'Usa sua sessão logada do jogo para listar canais da Twitch e Kick.' },
-        { name: 'UOIdle', msg: 'Detecta lives oficiais na Kick e na Twitch.' },
-      ];
+        { id: 'pokeidle', name: 'PokeIdle', msg: 'Clique em "Carregar Lives Online" para detectar parceiros ao vivo.' },
+        { id: 'farmricochet', name: 'Farm Ricochet', msg: 'Usa sua sessão logada do jogo para listar canais da Twitch e Kick.' },
+        { id: 'uoidle', name: 'UOIdle', msg: 'Detecta lives oficiais na Kick e na Twitch.' },
+      ].filter((item) => activeIds.size === 0 || activeIds.has(item.id));
       for (const item of defaults) {
         const card = document.createElement('div');
         card.className = 'live-source-card';
@@ -1778,8 +1803,12 @@ class IdleViewerController {
   }
 
   private buildDiscoveredChannelCard(channel: LiveChannel): HTMLElement {
+    const realGames = channel.gameIds.filter((gid) => gid !== 'manual');
+    const isMultiGame = realGames.length >= 2;
     const card = document.createElement('div');
-    card.className = channel.live === true ? 'live-channel-card is-live' : 'live-channel-card';
+    card.className = 'live-channel-card';
+    if (channel.live === true) card.classList.add('is-live');
+    if (isMultiGame) card.classList.add('is-multi-game');
 
     const top = document.createElement('div');
     top.className = 'live-channel-card-top';
@@ -1811,11 +1840,16 @@ class IdleViewerController {
       meta.appendChild(offPill);
     }
 
+    if (isMultiGame) {
+      const multiPill = document.createElement('span');
+      multiPill.className = 'live-multi-game-pill';
+      multiPill.textContent = `★ ${realGames.length} jogos`;
+      multiPill.title = `Parceiro em ${realGames.length} jogos ao mesmo tempo`;
+      meta.appendChild(multiPill);
+    }
+
     for (const gid of channel.gameIds) {
-      const badge = document.createElement('span');
-      badge.className = 'live-game-pill';
-      badge.textContent = GAME_BADGE_LABELS[gid] ?? gid;
-      meta.appendChild(badge);
+      meta.appendChild(createGameBadgePill(gid));
     }
 
     const actions = document.createElement('div');
@@ -1887,10 +1921,7 @@ class IdleViewerController {
     left.append(platPill, nameEl);
 
     for (const gid of panel?.gameIds ?? []) {
-      const gamePill = document.createElement('span');
-      gamePill.className = 'live-game-pill';
-      gamePill.textContent = GAME_BADGE_LABELS[gid] ?? gid;
-      left.appendChild(gamePill);
+      left.appendChild(createGameBadgePill(gid));
     }
 
     if (panel?.playerStatus === 'paused' || panel?.playerStatus === 'player-muted') {

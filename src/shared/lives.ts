@@ -286,8 +286,10 @@ export function selectTargetLiveChannels(
   const seenGames: string[] = [];
   for (const ch of liveCandidates) {
     if (!activePlatforms.includes(ch.platform)) continue;
-    const g = ch.gameIds[0] ?? 'other';
-    if (!seenGames.includes(g)) seenGames.push(g);
+    const gids = ch.gameIds.length > 0 ? ch.gameIds : ['other'];
+    for (const g of gids) {
+      if (!seenGames.includes(g)) seenGames.push(g);
+    }
   }
 
   for (const gameId of seenGames) {
