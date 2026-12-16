@@ -25,6 +25,7 @@ import { listInstalledBrowserProfiles } from './external-browser';
 import type { HunteraEcoManager } from './huntera-eco';
 import type { LiveManager } from './lives';
 import type { ResourceMonitor } from './metrics';
+import type { TimerManager } from './timers';
 import type { AppTray } from './tray';
 import type { AppUpdater } from './updater';
 import type { PanelManager } from './views';
@@ -103,6 +104,7 @@ export function registerIpc(
   updater: AppUpdater,
   extensions: ExtensionManager,
   hunteraEco: HunteraEcoManager,
+  timers: TimerManager,
   tray: AppTray,
   metrics: ResourceMonitor,
   getSnapshot: () => ViewerStateSnapshot,
@@ -271,6 +273,7 @@ export function registerIpc(
         autoRecoverCrashedTabs: value.autoRecoverCrashedTabs ?? config().autoRecoverCrashedTabs,
         launchAtLogin: value.launchAtLogin ?? config().launchAtLogin,
         launchAtLoginMinimized: value.launchAtLoginMinimized ?? config().launchAtLoginMinimized,
+        timers: value.timers ?? config().timers,
       }),
     );
     syncHunteraEcoProfiles();
@@ -354,6 +357,7 @@ export function registerIpc(
         };
       }
       save(normalized);
+      timers.replaceAll(normalized.timers);
       syncHunteraEcoProfiles();
       await extensions.syncAllProfiles();
       return { ok: true, state: getSnapshot() };
@@ -564,6 +568,28 @@ export function registerIpc(
   });
 
   handle(IPC_CHANNELS.getGameCatalog, () => [...GAME_CATALOG]);
+  state(IPC_CHANNELS.timersAdd, (input) => {
+    requireValid(isRecord(input) && isText(input.label), 'Informe o nome do lembrete');
+    requireValid(
+      typeof input.intervalMinutes === 'number' && Number.isFinite(input.intervalMinutes) && input.intervalMinutes >= 1,
+      'Informe um tempo válido em minutos',
+    );
+    timers.addTimer({
+      label: input.label as string,
+      gameId: typeof input.gameId === 'string' && input.gameId.trim() ? input.gameId.trim() : null,
+      intervalMinutes: input.intervalMinutes as number,
+      recurring: input.recurring === true,
+      sendToDiscord: input.sendToDiscord === true,
+    });
+  });
+  state(IPC_CHANNELS.timersToggle, (id) => {
+    requireValid(isText(id), 'ID de lembrete inválido');
+    timers.toggleTimer(id as string);
+  });
+  state(IPC_CHANNELS.timersDelete, (id) => {
+    requireValid(isText(id), 'ID de lembrete inválido');
+    timers.deleteTimer(id as string);
+  });
   handle(IPC_CHANNELS.getMetrics, (includeDisk) => metrics.refresh(includeDisk === true));
 
   return () => {

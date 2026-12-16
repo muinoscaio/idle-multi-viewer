@@ -3,6 +3,7 @@ import type { GameCatalogEntry } from '../shared/catalog';
 import type { InstalledExtensionInfo } from '../shared/extensions';
 import type { DetectedBrowserProfile } from '../shared/external-browser';
 import type { HunteraEcoAlertsConfig } from '../shared/huntera';
+import type { CreateReminderTimerInput } from '../shared/timers';
 import type { IPC_CHANNELS as SharedIpcChannels, IdleViewerApi } from '../shared/ipc';
 import type {
   ActiveSection,
@@ -100,6 +101,9 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   hunteraUpdateAlertsConfig: 'idle-viewer:huntera-update-alerts-config',
   hunteraTestDiscordWebhook: 'idle-viewer:huntera-test-discord-webhook',
   getGameCatalog: 'idle-viewer:get-game-catalog',
+  timersAdd: 'idle-viewer:timers-add',
+  timersToggle: 'idle-viewer:timers-toggle',
+  timersDelete: 'idle-viewer:timers-delete',
   getMetrics: 'idle-viewer:get-metrics',
   onMetricsChanged: 'idle-viewer:metrics-changed',
 };
@@ -409,6 +413,18 @@ const api: IdleViewerApi = {
 
   getGameCatalog(): Promise<GameCatalogEntry[]> {
     return ipcRenderer.invoke(IPC_CHANNELS.getGameCatalog);
+  },
+
+  timersAdd(input: CreateReminderTimerInput): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.timersAdd, input);
+  },
+
+  timersToggle(id: string): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.timersToggle, id);
+  },
+
+  timersDelete(id: string): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.timersDelete, id);
   },
 
   getMetrics(includeDisk = false): Promise<SystemMetricsSnapshot> {

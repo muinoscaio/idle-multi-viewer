@@ -1,5 +1,6 @@
 import type { InstalledExtensionInfo } from './extensions';
 import type { HunteraEcoAlertsConfig, HunteraEcoSnapshot } from './huntera';
+import type { ReminderTimer } from './timers';
 import type { AppLanguage } from './i18n';
 import type { ActiveSection, LivesConfig, LivesSnapshot } from './lives';
 import type { UpdateSnapshot } from './updater';
@@ -79,6 +80,7 @@ export interface AppConfig {
   autoRecoverCrashedTabs?: boolean;
   launchAtLogin?: boolean;
   launchAtLoginMinimized?: boolean;
+  timers?: ReminderTimer[];
 }
 
 export interface PanelRect {
@@ -117,4 +119,5 @@ export interface ViewerStateSnapshot {
   update: UpdateSnapshot;
   extensions: InstalledExtensionInfo[];
   hunteraEco: HunteraEcoSnapshot;
+  timers: ReminderTimer[];
 }

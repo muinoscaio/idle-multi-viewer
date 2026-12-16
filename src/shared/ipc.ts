@@ -2,6 +2,7 @@ import type { GameCatalogEntry } from './catalog';
 import type { InstalledExtensionInfo } from './extensions';
 import type { DetectedBrowserProfile } from './external-browser';
 import type { HunteraEcoAlertsConfig } from './huntera';
+import type { CreateReminderTimerInput } from './timers';
 import type {
   ActiveSection,
   LiveLayoutMode,
@@ -96,6 +97,9 @@ export const IPC_CHANNELS = {
   hunteraUpdateAlertsConfig: 'idle-viewer:huntera-update-alerts-config',
   hunteraTestDiscordWebhook: 'idle-viewer:huntera-test-discord-webhook',
   getGameCatalog: 'idle-viewer:get-game-catalog',
+  timersAdd: 'idle-viewer:timers-add',
+  timersToggle: 'idle-viewer:timers-toggle',
+  timersDelete: 'idle-viewer:timers-delete',
   getMetrics: 'idle-viewer:get-metrics',
   onMetricsChanged: 'idle-viewer:metrics-changed',
 } as const;
@@ -190,6 +194,9 @@ export interface IdleViewerApi {
     webhookUrl?: string,
   ): Promise<{ ok: boolean; error?: string }>;
   getGameCatalog(): Promise<GameCatalogEntry[]>;
+  timersAdd(input: CreateReminderTimerInput): Promise<ViewerStateSnapshot>;
+  timersToggle(id: string): Promise<ViewerStateSnapshot>;
+  timersDelete(id: string): Promise<ViewerStateSnapshot>;
   getMetrics(includeDisk?: boolean): Promise<SystemMetricsSnapshot>;
   onMetricsChanged(listener: (metrics: SystemMetricsSnapshot) => void): () => void;
 }

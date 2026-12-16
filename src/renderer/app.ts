@@ -362,6 +362,20 @@ class IdleViewerController {
   private readonly haFormErrorEl = getRequiredElement<HTMLElement>('ha-form-error');
   private readonly btnHaCancel = getRequiredElement<HTMLButtonElement>('btn-ha-cancel');
   private hunteraAlertsModalOpen = false;
+  private readonly btnTimers = getRequiredElement<HTMLButtonElement>('btn-timers');
+  private readonly timersBtnLabelEl = getRequiredElement<HTMLElement>('timers-btn-label');
+  private readonly timersModalEl = getRequiredElement<HTMLElement>('timers-modal');
+  private readonly timersModalBackdropEl = getRequiredElement<HTMLElement>('timers-modal-backdrop');
+  private readonly btnTimersModalClose = getRequiredElement<HTMLButtonElement>('btn-timers-modal-close');
+  private readonly timersAddFormEl = getRequiredElement<HTMLFormElement>('timers-add-form');
+  private readonly timerLabelInput = getRequiredElement<HTMLInputElement>('timer-label-input');
+  private readonly timerGameSelect = getRequiredElement<HTMLSelectElement>('timer-game-select');
+  private readonly timerMinutesInput = getRequiredElement<HTMLInputElement>('timer-minutes-input');
+  private readonly timersPresetBtnsEl = getRequiredElement<HTMLElement>('timers-preset-btns');
+  private readonly timerRecurringInput = getRequiredElement<HTMLInputElement>('timer-recurring-input');
+  private readonly timerDiscordInput = getRequiredElement<HTMLInputElement>('timer-discord-input');
+  private readonly timersListEl = getRequiredElement<HTMLElement>('timers-list');
+  private timersModalOpen = false;
   private readonly btnThemeToggle = getRequiredElement<HTMLButtonElement>('btn-theme-toggle');
   private readonly themeToggleIconEl = getRequiredElement<HTMLElement>('theme-toggle-icon');
   private readonly btnSettings = getRequiredElement<HTMLButtonElement>('btn-settings');
@@ -722,6 +736,116 @@ class IdleViewerController {
     this.hunteraAlertsModalEl.classList.add('hidden');
     if (this.state?.modalOpen) {
       await this.api.setModalOpen(false);
+    }
+  }
+
+  private async openTimersModal(): Promise<void> {
+    if (!this.state) return;
+    this.timersModalOpen = true;
+    this.populateTimerGamesSelect(this.state);
+    this.renderTimersList(this.state);
+    this.timersModalEl.classList.remove('hidden');
+    await this.api.setModalOpen(true);
+    this.timerLabelInput.focus();
+  }
+
+  private async closeTimersModal(): Promise<void> {
+    this.timersModalOpen = false;
+    this.timersModalEl.classList.add('hidden');
+    if (this.state?.modalOpen) {
+      await this.api.setModalOpen(false);
+    }
+  }
+
+  private populateTimerGamesSelect(state: ViewerStateSnapshot): void {
+    const prev = this.timerGameSelect.value;
+    this.timerGameSelect.textContent = '';
+    const noneOpt = document.createElement('option');
+    noneOpt.value = '';
+    noneOpt.textContent = 'Geral (sem jogo vinculado)';
+    this.timerGameSelect.appendChild(noneOpt);
+    for (const g of state.config.games) {
+      const opt = document.createElement('option');
+      opt.value = g.id;
+      opt.textContent = g.name;
+      this.timerGameSelect.appendChild(opt);
+    }
+    this.timerGameSelect.value = prev || (state.activeSection === 'games' ? state.activeGameId : '');
+  }
+
+  private renderTimersButton(state: ViewerStateSnapshot): void {
+    const active = (state.timers ?? []).filter((t) => t.enabled);
+    if (active.length === 0) {
+      this.timersBtnLabelEl.textContent = '';
+      this.timersBtnLabelEl.classList.add('hidden');
+      this.btnTimers.classList.remove('timers-btn--active');
+      return;
+    }
+    const soonest = active.reduce((best, cur) => (cur.nextFireAt < best.nextFireAt ? cur : best), active[0]);
+    const remMs = Math.max(0, soonest.nextFireAt - Date.now());
+    this.timersBtnLabelEl.textContent = formatHunteraDurationMs(remMs);
+    this.timersBtnLabelEl.classList.remove('hidden');
+    this.btnTimers.classList.add('timers-btn--active');
+  }
+
+  private renderTimersList(state: ViewerStateSnapshot): void {
+    this.timersListEl.textContent = '';
+    const items = state.timers ?? [];
+    if (items.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'huntera-empty';
+      empty.textContent = 'Nenhum lembrete criado ainda. Use os atalhos acima pra criar alertas de boss, colheita ou drops.';
+      this.timersListEl.appendChild(empty);
+      return;
+    }
+    const gameNameById = new Map(state.config.games.map((g) => [g.id, g.name]));
+    const now = Date.now();
+    for (const timer of items) {
+      const row = document.createElement('div');
+      row.className = `timer-item${timer.enabled ? '' : ' timer-item--paused'}`;
+
+      const info = document.createElement('div');
+      info.className = 'timer-item-info';
+      const title = document.createElement('strong');
+      title.textContent = timer.label;
+      const meta = document.createElement('span');
+      meta.className = 'timer-item-meta';
+      const parts: string[] = [];
+      if (timer.gameId && gameNameById.has(timer.gameId)) {
+        parts.push(gameNameById.get(timer.gameId)!);
+      }
+      parts.push(timer.recurring ? `a cada ${timer.intervalMinutes}m` : `${timer.intervalMinutes}m`);
+      if (timer.sendToDiscord) parts.push('Discord');
+      if (timer.enabled) {
+        parts.push(`faltam ${formatHunteraDurationMs(Math.max(0, timer.nextFireAt - now))}`);
+      } else {
+        parts.push('pausado / concluído');
+      }
+      meta.textContent = parts.join(' · ');
+      info.append(title, meta);
+
+      const actions = document.createElement('div');
+      actions.className = 'timer-item-actions';
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = 'btn btn-ghost btn-sm';
+      toggleBtn.textContent = timer.enabled ? '⏸' : '▶';
+      toggleBtn.title = timer.enabled ? 'Pausar' : 'Reiniciar contagem';
+      toggleBtn.addEventListener('click', () => {
+        this.runAction(this.api.timersToggle(timer.id));
+      });
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn btn-ghost btn-sm';
+      delBtn.textContent = '✕';
+      delBtn.title = 'Remover lembrete';
+      delBtn.addEventListener('click', () => {
+        this.runAction(this.api.timersDelete(timer.id));
+      });
+      actions.append(toggleBtn, delBtn);
+
+      row.append(info, actions);
+      this.timersListEl.appendChild(row);
     }
   }
 
@@ -1088,6 +1212,52 @@ class IdleViewerController {
         }),
       );
     });
+
+    this.btnTimers.addEventListener('click', () => {
+      this.runAction(this.openTimersModal());
+    });
+    this.timersModalBackdropEl.addEventListener('click', () => {
+      this.runAction(this.closeTimersModal());
+    });
+    this.btnTimersModalClose.addEventListener('click', () => {
+      this.runAction(this.closeTimersModal());
+    });
+    this.timersPresetBtnsEl.addEventListener('click', (event) => {
+      const btn = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>('button[data-min]');
+      if (!btn?.dataset.min) return;
+      this.timerMinutesInput.value = btn.dataset.min;
+    });
+    this.timersAddFormEl.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const label = this.timerLabelInput.value.trim();
+      const mins = Number(this.timerMinutesInput.value);
+      if (!label || !Number.isFinite(mins) || mins < 1) {
+        this.showToast('Informe o nome e os minutos do lembrete.', 'error');
+        return;
+      }
+      this.runAction(
+        this.api
+          .timersAdd({
+            label,
+            gameId: this.timerGameSelect.value || null,
+            intervalMinutes: mins,
+            recurring: this.timerRecurringInput.checked,
+            sendToDiscord: this.timerDiscordInput.checked,
+          })
+          .then((next) => {
+            this.timerLabelInput.value = '';
+            this.render(next);
+            this.showToast(`Lembrete "${label}" criado (${mins} min).`, 'info');
+          }),
+      );
+    });
+    window.setInterval(() => {
+      if (!this.state) return;
+      this.renderTimersButton(this.state);
+      if (this.timersModalOpen) {
+        this.renderTimersList(this.state);
+      }
+    }, 1000);
 
     this.btnHunteraEcoAll.addEventListener('click', () => {
       const state = this.state;
@@ -1707,6 +1877,9 @@ class IdleViewerController {
       if (this.pendingDeleteGame) {
         event.preventDefault();
         this.runAction(this.closeDeleteGameConfirm());
+      } else if (this.timersModalOpen) {
+        event.preventDefault();
+        this.runAction(this.closeTimersModal());
       } else if (this.hunteraAlertsModalOpen) {
         event.preventDefault();
         this.runAction(this.closeHunteraAlertsModal());
@@ -2114,7 +2287,12 @@ class IdleViewerController {
       nextState.modalOpen &&
       !this.pendingDeleteGame &&
       !this.metricsModalOpen &&
-      !this.hunteraAlertsModalOpen;
+      !this.hunteraAlertsModalOpen &&
+      !this.timersModalOpen;
+    this.renderTimersButton(nextState);
+    if (this.timersModalOpen) {
+      this.renderTimersList(nextState);
+    }
     if (showSettingsModal && !wasModalOpen) {
       if (!this.gameDraft || this.profileDrafts.length === 0) {
         this.initModalDrafts(nextState);

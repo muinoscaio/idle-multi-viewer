@@ -101,7 +101,7 @@ export class PanelManager {
 
   get baseSnapshot(): Omit<
     ViewerStateSnapshot,
-    'activeSection' | 'lives' | 'update' | 'extensions' | 'hunteraEco'
+    'activeSection' | 'lives' | 'update' | 'extensions' | 'hunteraEco' | 'timers'
   > {
     return {
       config: this.config,

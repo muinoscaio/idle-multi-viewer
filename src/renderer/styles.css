@@ -3650,3 +3650,93 @@ select:focus-visible {
   align-items: center;
   gap: 6px;
 }
+
+/* Global Timers & Reminders */
+.timers-btn--active {
+  color: var(--accent-text);
+  background-color: var(--accent-soft);
+  border-color: var(--accent-border);
+  font-variant-numeric: tabular-nums;
+}
+
+.timers-dialog {
+  max-width: 520px;
+}
+
+.timers-add-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.timers-presets-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.timers-minutes-field {
+  width: 110px;
+}
+
+.timers-preset-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.timers-opts-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.timers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.timer-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background-color: var(--surface-2);
+}
+
+.timer-item--paused {
+  opacity: 0.6;
+}
+
+.timer-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.timer-item-info strong {
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.timer-item-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.timer-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}

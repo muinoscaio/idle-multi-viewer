@@ -10,6 +10,7 @@ import { startControlBridge } from './control-bridge';
 import { ExtensionManager } from './extensions';
 import { HunteraEcoManager } from './huntera-eco';
 import { shouldStartMinimized } from './startup';
+import { TimerManager } from './timers';
 import { registerIpc } from './ipc';
 import { LiveDiscoveryService } from './live-discovery';
 import { getDefaultLivesConfig, LiveManager } from './lives';
@@ -73,6 +74,7 @@ export function createMainWindow(): BaseWindow {
   let updater!: AppUpdater;
   let extensions!: ExtensionManager;
   let hunteraEco!: HunteraEcoManager;
+  let timers!: TimerManager;
   let tray!: AppTray;
   let metrics!: ResourceMonitor;
 
@@ -83,10 +85,11 @@ export function createMainWindow(): BaseWindow {
     update: updater.snapshot,
     extensions: extensions.snapshot,
     hunteraEco: hunteraEco.snapshot,
+    timers: timers.snapshot,
   });
 
   const emitState = () => {
-    if (closing || statePending || !panels || !lives || !updater || !extensions || !hunteraEco) return;
+    if (closing || statePending || !panels || !lives || !updater || !extensions || !hunteraEco || !timers) return;
     statePending = true;
     queueMicrotask(() => {
       statePending = false;
@@ -235,6 +238,24 @@ export function createMainWindow(): BaseWindow {
   );
   metrics.start();
 
+  timers = new TimerManager(
+    window,
+    initialConfig.timers,
+    (nextTimers) => {
+      const saved = persistConfig({ ...panels.currentConfig, timers: nextTimers });
+      panels.setConfig(saved);
+    },
+    emitState,
+    (gameId) => {
+      if (panels.currentConfig.games.some((g) => g.id === gameId)) {
+        setActiveSection('games');
+        panels.switchGame(gameId);
+      }
+    },
+    (title, description) => hunteraEco.sendExternalDiscordNotice(title, description),
+    (gameId) => panels.currentConfig.games.find((g) => g.id === gameId)?.name,
+  );
+
   const unregisterIpc = registerIpc(
     controls,
     panels,
@@ -242,6 +263,7 @@ export function createMainWindow(): BaseWindow {
     updater,
     extensions,
     hunteraEco,
+    timers,
     tray,
     metrics,
     getSnapshot,
@@ -342,6 +364,7 @@ export function createMainWindow(): BaseWindow {
     unregisterIpc();
     metrics.dispose();
     tray.dispose();
+    timers.dispose();
     hunteraEco.dispose();
     extensions.dispose();
     updater.dispose();

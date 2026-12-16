@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { normalizeLanguage } from '../shared/i18n';
 import { normalizeHunteraAlertsConfig } from '../shared/huntera';
+import { normalizeReminderTimers } from '../shared/timers';
 import {
   buildLiveChannelId,
   DEFAULT_MAX_OPEN_LIVE_STREAMS,
@@ -471,6 +472,9 @@ export function validateAndNormalizeConfig(raw: unknown): AppConfig {
   }
   if (raw.hunteraAlerts !== undefined) {
     result.hunteraAlerts = normalizeHunteraAlertsConfig(raw.hunteraAlerts);
+  }
+  if (raw.timers !== undefined) {
+    result.timers = normalizeReminderTimers(raw.timers);
   }
   return result;
 }
