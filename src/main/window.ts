@@ -1,6 +1,8 @@
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { app, BaseWindow, WebContentsView } from 'electron';
 import { loadConfig, saveConfig } from '../config/store';
+import { detectSystemLanguage } from '../shared/i18n';
 import { IPC_CHANNELS } from '../shared/ipc';
 import type { ActiveSection, LivesConfig } from '../shared/lives';
 import type { AppConfig, ViewerStateSnapshot } from '../shared/types';
@@ -15,7 +17,11 @@ import { PanelManager } from './views';
 
 export function createMainWindow(): BaseWindow {
   const configPath = path.join(app.getPath('userData'), 'config.json');
+  const hasExistingConfig = fs.existsSync(configPath);
   const initialConfig = loadConfig(configPath);
+  if (!hasExistingConfig) {
+    initialConfig.language = detectSystemLanguage(app.getLocale());
+  }
   const windowBg = (theme?: 'dark' | 'light') => (theme === 'light' ? '#f2f5f9' : '#10141c');
   const window = new BaseWindow({
     width: 1600,
@@ -151,6 +157,7 @@ export function createMainWindow(): BaseWindow {
   });
 
   tray = new AppTray(window, {
+    getLanguage: () => panels.currentConfig.language ?? 'pt-BR',
     isGlobalMuted: () => panels.currentConfig.globalMuted,
     onToggleGlobalMute: () => {
       panels.toggleGlobalMute(persistConfig);

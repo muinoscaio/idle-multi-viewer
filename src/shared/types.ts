@@ -1,7 +1,9 @@
 import type { InstalledExtensionInfo } from './extensions';
+import type { AppLanguage } from './i18n';
 import type { ActiveSection, LivesConfig, LivesSnapshot } from './lives';
 import type { UpdateSnapshot } from './updater';
 
+export type { AppLanguage };
 export type AppTheme = 'dark' | 'light';
 
 export type GameLaunchMode = 'embedded' | 'external';
@@ -65,6 +67,7 @@ export interface AppConfig {
   globalMuted: boolean;
   minimizeToTray?: boolean;
   theme?: AppTheme;
+  language?: AppLanguage;
   lives?: LivesConfig;
 }
 

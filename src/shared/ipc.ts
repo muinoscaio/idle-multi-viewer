@@ -9,6 +9,7 @@ import type {
 import type { UpdateSnapshot } from './updater';
 import type {
   AppConfig,
+  AppLanguage,
   AppTheme,
   ExternalBrowserLaunchSummary,
   GameConfig,
@@ -42,6 +43,7 @@ export const IPC_CHANNELS = {
   setMinimizeToTray: 'idle-viewer:set-minimize-to-tray',
   hideToTray: 'idle-viewer:hide-to-tray',
   setTheme: 'idle-viewer:set-theme',
+  setLanguage: 'idle-viewer:set-language',
   openPanelDevTools: 'idle-viewer:open-panel-devtools',
   focusPanelPopup: 'idle-viewer:focus-panel-popup',
   recoverPanel: 'idle-viewer:recover-panel',
@@ -111,6 +113,7 @@ export interface IdleViewerApi {
   setMinimizeToTray(enabled: boolean): Promise<ViewerStateSnapshot>;
   hideToTray(): Promise<void>;
   setTheme(theme: AppTheme): Promise<ViewerStateSnapshot>;
+  setLanguage(language: AppLanguage): Promise<ViewerStateSnapshot>;
   openPanelDevTools(gameId: string, profileId: ProfileId): Promise<void>;
   focusPanelPopup(gameId: string, profileId: ProfileId): Promise<void>;
   recoverPanel(gameId: string, profileId: ProfileId): Promise<void>;

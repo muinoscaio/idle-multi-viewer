@@ -1,8 +1,10 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { BaseWindow, Menu, nativeImage, Notification, Tray } from 'electron';
+import { TRAY_STRINGS, type AppLanguage } from '../shared/i18n';
 
 export interface AppTrayActions {
+  getLanguage: () => AppLanguage;
   isGlobalMuted: () => boolean;
   onToggleGlobalMute: () => void;
   onHibernateInactive: () => Promise<number>;
@@ -44,7 +46,7 @@ export class AppTray {
     try {
       const image = nativeImage.createFromPath(iconPath).resize({ width: 20, height: 20 });
       this.tray = new Tray(image);
-      this.tray.setToolTip('Idle Multi-Viewer — jogos e lives ativos');
+      this.tray.setToolTip(TRAY_STRINGS[this.actions.getLanguage()].tooltip);
       this.tray.on('click', () => this.toggleWindow());
       this.tray.on('double-click', () => this.showWindow());
       this.refreshMenu();
@@ -72,17 +74,17 @@ export class AppTray {
 
     if (notifyFirstTime && !this.hideHintShown) {
       this.hideHintShown = true;
+      const strings = TRAY_STRINGS[this.actions.getLanguage()];
       try {
         if (process.platform === 'win32' && this.tray) {
           this.tray.displayBalloon({
-            title: 'Idle Multi-Viewer em segundo plano',
-            content:
-              'Seus jogos e lives continuam rodando na bandeja. Clique no ícone para reabrir ou com o botão direito para sair.',
+            title: strings.balloonTitle,
+            content: strings.balloonBody,
           });
         } else if (Notification.isSupported()) {
           new Notification({
-            title: 'Idle Multi-Viewer na bandeja',
-            body: 'Seus jogos e lives continuam rodando em segundo plano. Clique no ícone da bandeja para voltar.',
+            title: strings.notifyTitle,
+            body: strings.notifyBody,
             silent: true,
           }).show();
         }
@@ -103,27 +105,29 @@ export class AppTray {
 
   refreshMenu(): void {
     if (!this.tray) return;
+    const strings = TRAY_STRINGS[this.actions.getLanguage()];
+    this.tray.setToolTip(strings.tooltip);
     const isVisible = !this.window.isDestroyed() && this.window.isVisible() && !this.window.isMinimized();
     const muted = this.actions.isGlobalMuted();
 
     const menu = Menu.buildFromTemplate([
       {
-        label: isVisible ? 'Ocultar para a bandeja' : 'Mostrar Idle Multi-Viewer',
+        label: isVisible ? strings.hideToTray : strings.showApp,
         click: () => this.toggleWindow(),
       },
       { type: 'separator' },
       {
-        label: muted ? '🔊 Ativar áudio global' : '🔇 Mutar áudio global',
+        label: muted ? strings.unmuteGlobal : strings.muteGlobal,
         click: () => this.actions.onToggleGlobalMute(),
       },
       {
-        label: '💤 Economizar RAM (hibernar inativos)',
+        label: strings.hibernateRam,
         click: () => {
           void this.actions.onHibernateInactive();
         },
       },
       {
-        label: '↻ Verificar atualizações',
+        label: strings.checkUpdates,
         click: () => {
           this.showWindow();
           this.actions.onCheckUpdates();
@@ -131,7 +135,7 @@ export class AppTray {
       },
       { type: 'separator' },
       {
-        label: 'Sair completamente',
+        label: strings.quitAll,
         click: () => this.actions.onQuit(),
       },
     ]);

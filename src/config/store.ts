@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { normalizeLanguage } from '../shared/i18n';
 import {
   buildLiveChannelId,
   DEFAULT_MAX_OPEN_LIVE_STREAMS,
@@ -426,6 +427,8 @@ export function validateAndNormalizeConfig(raw: unknown): AppConfig {
   const minimizeToTray =
     typeof raw.minimizeToTray === 'boolean' ? raw.minimizeToTray : true;
   const theme: AppTheme = raw.theme === 'light' ? 'light' : 'dark';
+  const language =
+    raw.language !== undefined ? normalizeLanguage(raw.language, 'pt-BR') : undefined;
 
   const result: AppConfig = {
     version: 1,
@@ -436,6 +439,9 @@ export function validateAndNormalizeConfig(raw: unknown): AppConfig {
     minimizeToTray,
     theme,
   };
+  if (language !== undefined) {
+    result.language = language;
+  }
   if (raw.lives !== undefined) {
     result.lives = normalizeLivesConfig(raw.lives, validProfileIds);
   }

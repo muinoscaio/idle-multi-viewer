@@ -16,7 +16,7 @@
           title="Central de Lives — Twitch e Kick (Ctrl+0)"
         >
           <span class="game-tab-dot" aria-hidden="true"></span>
-          <span class="game-tab-name">Lives</span>
+          <span id="lives-tab-name" class="game-tab-name">Lives</span>
           <span id="lives-tab-badge" class="game-tab-badge hidden">0</span>
         </button>
 
@@ -70,7 +70,7 @@
           title="Sair do modo maximizado (Esc)"
         >
           <span class="btn-icon" aria-hidden="true">⤢</span>
-          <span class="btn-label">Sair Foco</span>
+          <span id="exit-focus-label" class="btn-label">Sair Foco</span>
         </button>
 
         <span id="divider-games-actions" class="bar-divider" aria-hidden="true"></span>
@@ -207,7 +207,7 @@
             <rect x="3.5" y="4.5" width="11" height="9" rx="1.6" />
             <path d="M6.25 2.25v2.25M9 2.25v2.25M11.75 2.25v2.25M6.25 13.5v2.25M9 13.5v2.25M11.75 13.5v2.25" />
           </svg>
-          <span class="btn-label btn-label--ram">RAM</span>
+          <span id="ram-btn-label" class="btn-label btn-label--ram">RAM</span>
         </button>
 
         <button
@@ -232,7 +232,17 @@
           aria-label="Versão e atualizações do aplicativo"
         >
           <span id="update-app-icon" class="btn-icon hidden" aria-hidden="true">⬇</span>
-          <span id="update-app-label" class="btn-label">v1.3.1</span>
+          <span id="update-app-label" class="btn-label">v1.4.0</span>
+        </button>
+
+        <button
+          id="btn-lang-toggle"
+          type="button"
+          class="ctrl-btn ctrl-btn--tool ctrl-btn--lang"
+          title="Idioma: Português (BR) — clique para alternar (PT / EN / ES)"
+          aria-label="Alterar idioma (PT / EN / ES)"
+        >
+          <span id="lang-toggle-label">PT</span>
         </button>
 
         <button
@@ -264,7 +274,7 @@
             <circle cx="9" cy="9" r="2.6" />
             <path d="M14.7 11.1a1.2 1.2 0 0 0 .24 1.32l.05.05a1.45 1.45 0 1 1-2.05 2.05l-.05-.05a1.2 1.2 0 0 0-1.32-.24 1.2 1.2 0 0 0-.72 1.1v.12a1.45 1.45 0 0 1-2.9 0v-.06a1.2 1.2 0 0 0-.78-1.1 1.2 1.2 0 0 0-1.32.24l-.05.05a1.45 1.45 0 1 1-2.05-2.05l.05-.05a1.2 1.2 0 0 0 .24-1.32 1.2 1.2 0 0 0-1.1-.72h-.12a1.45 1.45 0 0 1 0-2.9h.06a1.2 1.2 0 0 0 1.1-.78 1.2 1.2 0 0 0-.24-1.32l-.05-.05a1.45 1.45 0 1 1 2.05-2.05l.05.05a1.2 1.2 0 0 0 1.32.24h.06a1.2 1.2 0 0 0 .72-1.1v-.12a1.45 1.45 0 0 1 2.9 0v.06a1.2 1.2 0 0 0 .72 1.1 1.2 1.2 0 0 0 1.32-.24l.05-.05a1.45 1.45 0 1 1 2.05 2.05l-.05.05a1.2 1.2 0 0 0-.24 1.32v.06a1.2 1.2 0 0 0 1.1.72h.12a1.45 1.45 0 0 1 0 2.9h-.06a1.2 1.2 0 0 0-1.1.72Z" />
           </svg>
-          <span class="btn-label btn-label--settings">Configurar</span>
+          <span id="settings-btn-label" class="btn-label btn-label--settings">Configurar</span>
         </button>
       </div>
     </header>
@@ -336,7 +346,7 @@
           title="Silenciar todas as lives no navegador (mantém o player rodando sem mutar o site)"
         >
           <span class="btn-icon" aria-hidden="true">🔇</span>
-          <span class="btn-label btn-label--lives-compact">Mutar todas</span>
+          <span id="lives-mute-all-label" class="btn-label btn-label--lives-compact">Mutar todas</span>
         </button>
 
         <span class="bar-divider" aria-hidden="true"></span>
@@ -348,7 +358,7 @@
           title="Fechar todas as lives abertas e liberar RAM (mantém logins)"
         >
           <span class="btn-icon" aria-hidden="true">✕</span>
-          <span class="btn-label btn-label--lives-compact">Fechar todas</span>
+          <span id="lives-close-all-label" class="btn-label btn-label--lives-compact">Fechar todas</span>
         </button>
       </div>
     </section>
@@ -372,10 +382,10 @@
         <div class="lives-catalog-top">
           <div class="lives-catalog-heading">
             <div class="lives-catalog-title-row">
-              <h2>Central de Lives</h2>
+              <h2 id="lives-catalog-heading-title">Central de Lives</h2>
               <span class="lives-hero-badge">Twitch &amp; Kick</span>
             </div>
-            <p>
+            <p id="lives-catalog-subtitle">
               As lives abrem <strong>silenciadas no app</strong> (em <strong>Oculto</strong> ou <strong>Mini Cantinho</strong>). Clique em <strong>⛶</strong> para tela cheia ou <strong>↗</strong> para abrir no navegador.
             </p>
           </div>
@@ -399,7 +409,7 @@
             placeholder="Abrir canal manual ou URL (ex: twitch.tv/canal ou kick.com/canal)"
             autocomplete="off"
           />
-          <button type="submit" class="btn btn-primary btn-sm" title="Abrir canal na aba Lives">
+          <button id="btn-lives-add-submit" type="submit" class="btn btn-primary btn-sm" title="Abrir canal na aba Lives">
             + Abrir canal
           </button>
         </form>
@@ -422,7 +432,7 @@
           <div>
             <div class="external-game-title-row">
               <h2 id="external-game-name">Farm Ricochet</h2>
-              <span class="external-game-badge">Chrome / Edge Oficial</span>
+              <span id="external-game-badge" class="external-game-badge">Chrome / Edge Oficial</span>
             </div>
             <p id="external-game-url" class="external-game-url"></p>
           </div>
@@ -448,7 +458,7 @@
         <div id="external-game-profiles" class="external-game-profiles"></div>
 
         <div class="external-game-footer">
-          <span class="external-game-hint">
+          <span id="external-game-hint" class="external-game-hint">
             Dica: se uma janela desse perfil já estiver aberta, feche-a antes para o Chrome/Edge aplicar a nova posição da grade.
           </span>
           <button id="btn-external-switch-embedded" type="button" class="btn btn-ghost btn-sm">
@@ -506,7 +516,12 @@
             </div>
           </div>
           <div class="modal-header-right">
-            <span id="modal-app-version" class="modal-version-pill">v1.2.1</span>
+            <div id="modal-lang-switcher" class="lang-switcher" role="group" aria-label="Idioma" title="Idioma da interface">
+              <button type="button" class="lang-pill is-active" data-lang-choice="pt-BR" aria-pressed="true" title="Português (BR)">PT</button>
+              <button type="button" class="lang-pill" data-lang-choice="en" aria-pressed="false" title="English">EN</button>
+              <button type="button" class="lang-pill" data-lang-choice="es" aria-pressed="false" title="Español">ES</button>
+            </div>
+            <span id="modal-app-version" class="modal-version-pill">v1.4.0</span>
             <button
               id="btn-check-updates"
               type="button"
@@ -532,7 +547,7 @@
             <div class="games-layout">
               <aside class="games-sidebar">
                 <div class="sidebar-header">
-                  <span class="sidebar-title">Jogos cadastrados</span>
+                  <span id="games-sidebar-title" class="sidebar-title">Jogos cadastrados</span>
                   <button
                     id="btn-add-game"
                     type="button"
@@ -547,7 +562,7 @@
               <form id="game-editor-form" class="editor-form" novalidate>
                 <div class="form-row two-cols">
                   <label class="field">
-                    <span class="field-label">Nome do jogo</span>
+                    <span id="label-game-name" class="field-label">Nome do jogo</span>
                     <input
                       id="game-name-input"
                       type="text"
@@ -558,7 +573,7 @@
                   </label>
 
                   <label class="field">
-                    <span class="field-label">Cor de destaque</span>
+                    <span id="label-accent-color" class="field-label">Cor de destaque</span>
                     <div class="color-input-wrap">
                       <input id="game-color-input" type="color" value="#3b82f6" />
                       <span id="game-color-hex" class="color-hex">#3b82f6</span>
@@ -567,7 +582,7 @@
                 </div>
 
                 <label class="field">
-                  <span class="field-label">URL do jogo (HTTP/HTTPS)</span>
+                  <span id="label-game-url" class="field-label">URL do jogo (HTTP/HTTPS)</span>
                   <input
                     id="game-url-input"
                     type="url"
@@ -578,26 +593,26 @@
 
                 <div class="form-row two-cols">
                   <label class="field">
-                    <span class="field-label">Layout padrão</span>
+                    <span id="label-default-layout" class="field-label">Layout padrão</span>
                     <select id="game-layout-select"></select>
                   </label>
 
                   <label class="field">
-                    <span class="field-label">Modo de abertura</span>
+                    <span id="label-launch-mode" class="field-label">Modo de abertura</span>
                     <select id="game-launch-mode-select">
-                      <option value="embedded">Dentro do hub (Electron)</option>
-                      <option value="external">Chrome/Edge oficial em grade (Google / Ronin)</option>
+                      <option id="opt-launch-embedded" value="embedded">Dentro do hub (Electron)</option>
+                      <option id="opt-launch-external" value="external">Chrome/Edge oficial em grade (Google / Ronin)</option>
                     </select>
                   </label>
                 </div>
 
                 <div class="field">
-                  <span class="field-label">Telas selecionadas</span>
+                  <span id="label-selected-screens" class="field-label">Telas selecionadas</span>
                   <div id="game-profiles-summary" class="field-static">0 perfis</div>
                 </div>
 
                 <div class="field">
-                  <span class="field-label">Perfis participantes</span>
+                  <span id="label-participating-profiles" class="field-label">Perfis participantes</span>
                   <div id="game-max-profiles-warning" class="notice-banner hidden">
                     Limite de 1 conta (regra oficial do jogo)
                   </div>
@@ -642,7 +657,7 @@
             aria-labelledby="modal-tab-profiles"
           >
             <form id="profiles-editor-form" class="editor-form" novalidate>
-              <div class="info-banner">
+              <div id="profiles-info-banner" class="info-banner">
                 Cada perfil utiliza uma sessão persistente e totalmente isolada
                 (<code>persist:profile-1</code> a <code>persist:profile-4</code>) dentro do hub.<br />
                 <strong>Modo Chrome/Edge (Login Google / Ronin):</strong> escolha abaixo se cada perfil abre numa <strong>pasta isolada do hub</strong> ou se usa um <strong>perfil já existente do seu Chrome/Edge</strong> (via <code>--profile-directory</code> oficial, sem copiar cookies).
@@ -650,7 +665,7 @@
 
               <label class="tray-setting-row">
                 <input id="toggle-minimize-tray" type="checkbox" checked />
-                <span>
+                <span id="tray-setting-label">
                   <strong>Minimizar para a bandeja ao fechar (X)</strong> — mantém seus jogos idle e lives rodando em segundo plano (clique direito no ícone da bandeja → <em>Sair completamente</em> para encerrar).
                 </span>
               </label>
@@ -685,7 +700,7 @@
             aria-labelledby="modal-tab-extensions"
           >
             <div class="extensions-tab-layout">
-              <div class="info-banner">
+              <div id="extensions-info-banner" class="info-banner">
                 Carregue extensões do Chrome diretamente nos perfis isolados do hub (<code>P1–P4</code>), como carteiras (ex.: <strong>Ronin Wallet</strong>) ou utilitários, usando um pacote <code>.crx</code> / <code>.zip</code> ou pasta descompactada (com <code>manifest.json</code>).<br />
                 <em>Nota:</em> o Electron suporta a maioria das APIs padrão de extensões; se alguma extensão exigir APIs exclusivas do Chrome, use o botão <strong>🌐 Janela normal (extensões)</strong> no Modo Chrome/Edge.
               </div>
@@ -702,6 +717,41 @@
               <div id="extensions-list" class="extensions-list"></div>
             </div>
           </section>
+        </div>
+      </div>
+    </div>
+
+    <div
+      id="confirm-delete-modal"
+      class="modal hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-delete-title"
+    >
+      <div class="modal-backdrop" id="confirm-delete-backdrop"></div>
+      <div class="modal-dialog confirm-dialog">
+        <div class="modal-header">
+          <h2 id="confirm-delete-title">Remover aba?</h2>
+          <button
+            id="btn-confirm-delete-close"
+            type="button"
+            class="modal-close-btn"
+            title="Fechar (Esc)"
+            aria-label="Fechar confirmação"
+          >
+            ✕
+          </button>
+        </div>
+        <div class="modal-body confirm-dialog-body">
+          <p id="confirm-delete-message" class="confirm-dialog-message"></p>
+          <div class="form-footer form-footer--end">
+            <button id="btn-confirm-delete-cancel" type="button" class="btn btn-ghost">
+              Cancelar
+            </button>
+            <button id="btn-confirm-delete-ok" type="button" class="btn btn-danger">
+              Sim, remover aba
+            </button>
+          </div>
         </div>
       </div>
     </div>

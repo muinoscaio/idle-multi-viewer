@@ -7,6 +7,7 @@ import type {
   LivesSnapshot,
 } from '../shared/lives.js';
 import type {
+  AppLanguage,
   GameConfig,
   GameLaunchMode,
   LayoutMode,
@@ -16,6 +17,12 @@ import type {
   ProfileId,
   ViewerStateSnapshot,
 } from '../shared/types.js';
+import {
+  applyStaticTranslations,
+  getNextLanguage,
+  getTranslations,
+  type RendererTranslations,
+} from './i18n.js';
 
 const GAME_BADGE_LABELS: Record<string, string> = {
   pokeidle: 'PokeIdle',
@@ -30,14 +37,6 @@ const GAME_BADGE_LABELS: Record<string, string> = {
 const ZOOM_MIN = 0.5;
 const ZOOM_MAX = 2.0;
 const ZOOM_STEP = 0.1;
-
-const LAYOUT_LABELS: Record<LayoutMode, { short: string; full: string }> = {
-  'grid-2x2': { short: '2×2', full: 'Grid 2×2' },
-  'three-wide': { short: '2+1', full: '2 em cima + 1 largo' },
-  'three-centered': { short: '3C', full: '2 em cima + 1 centralizado' },
-  'single-full': { short: '1×1', full: 'Tela Cheia' },
-  'single-quadrant': { short: '¼', full: 'Quadrante 1/4' },
-};
 
 interface GameDraft {
   id: string | null;
@@ -214,6 +213,17 @@ class IdleViewerController {
   private readonly updateAppIconEl = getRequiredElement<HTMLElement>('update-app-icon');
   private readonly updateAppLabelEl = getRequiredElement<HTMLElement>('update-app-label');
   private lastNotifiedUpdateVersion: string | null = null;
+  private lastAppliedLang: AppLanguage | null = null;
+  private pendingDeleteGame: GameConfig | null = null;
+  private readonly btnLangToggle = getRequiredElement<HTMLButtonElement>('btn-lang-toggle');
+  private readonly modalLangSwitcherEl = getRequiredElement<HTMLElement>('modal-lang-switcher');
+  private readonly confirmDeleteModalEl = getRequiredElement<HTMLElement>('confirm-delete-modal');
+  private readonly confirmDeleteBackdropEl = getRequiredElement<HTMLElement>('confirm-delete-backdrop');
+  private readonly confirmDeleteTitleEl = getRequiredElement<HTMLElement>('confirm-delete-title');
+  private readonly confirmDeleteMessageEl = getRequiredElement<HTMLElement>('confirm-delete-message');
+  private readonly btnConfirmDeleteClose = getRequiredElement<HTMLButtonElement>('btn-confirm-delete-close');
+  private readonly btnConfirmDeleteCancel = getRequiredElement<HTMLButtonElement>('btn-confirm-delete-cancel');
+  private readonly btnConfirmDeleteOk = getRequiredElement<HTMLButtonElement>('btn-confirm-delete-ok');
   private readonly btnThemeToggle = getRequiredElement<HTMLButtonElement>('btn-theme-toggle');
   private readonly themeToggleIconEl = getRequiredElement<HTMLElement>('theme-toggle-icon');
   private readonly btnSettings = getRequiredElement<HTMLButtonElement>('btn-settings');
@@ -507,7 +517,33 @@ class IdleViewerController {
     this.btnThemeToggle.addEventListener('click', () => {
       const currentTheme = this.state?.config.theme === 'light' ? 'light' : 'dark';
       const nextTheme = currentTheme === 'light' ? 'dark' : 'light';
-      this.runAction(this.api.setTheme(nextTheme), 'Erro ao alternar tema.');
+      this.runAction(this.api.setTheme(nextTheme), this.tr().errThemeToggle);
+    });
+
+    this.btnLangToggle.addEventListener('click', () => {
+      const nextLang = getNextLanguage(this.currentLanguage);
+      this.changeLanguage(nextLang);
+    });
+
+    this.modalLangSwitcherEl
+      .querySelectorAll<HTMLButtonElement>('[data-lang-choice]')
+      .forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const choice = btn.dataset.langChoice as AppLanguage | undefined;
+          if (choice === 'pt-BR' || choice === 'en' || choice === 'es') {
+            this.changeLanguage(choice);
+          }
+        });
+      });
+
+    const cancelDelete = () => {
+      this.runAction(this.closeDeleteGameConfirm());
+    };
+    this.confirmDeleteBackdropEl.addEventListener('click', cancelDelete);
+    this.btnConfirmDeleteClose.addEventListener('click', cancelDelete);
+    this.btnConfirmDeleteCancel.addEventListener('click', cancelDelete);
+    this.btnConfirmDeleteOk.addEventListener('click', () => {
+      this.runAction(this.confirmDeletePendingGame());
     });
 
     this.btnLivesTab.addEventListener('click', () => {
@@ -809,7 +845,10 @@ class IdleViewerController {
     if (!this.state) return;
 
     if (event.key === 'Escape') {
-      if (this.state.modalOpen) {
+      if (this.pendingDeleteGame) {
+        event.preventDefault();
+        this.runAction(this.closeDeleteGameConfirm());
+      } else if (this.state.modalOpen) {
         event.preventDefault();
         this.runAction(this.closeModal());
       } else if (this.state.activeSection === 'lives' && this.state.lives.catalogOpen) {
@@ -851,6 +890,66 @@ class IdleViewerController {
       if (game) {
         event.preventDefault();
         this.runAction(this.api.switchGame(game.id));
+      }
+    }
+  }
+
+  private get currentLanguage(): AppLanguage {
+    const lang = this.state?.config.language;
+    return lang === 'en' || lang === 'es' || lang === 'pt-BR' ? lang : 'pt-BR';
+  }
+
+  private tr(): RendererTranslations {
+    return getTranslations(this.currentLanguage);
+  }
+
+  private changeLanguage(nextLang: AppLanguage): void {
+    if (nextLang === this.currentLanguage) return;
+    const targetTr = getTranslations(nextLang);
+    this.runAction(
+      this.api.setLanguage(nextLang).then(() => {
+        this.showToast(targetTr.toastLanguageChanged(targetTr.langNative), 'info');
+      }),
+      this.tr().errLanguageToggle,
+    );
+  }
+
+  private async openDeleteGameConfirm(game: GameConfig): Promise<void> {
+    if (!this.state) return;
+    if (this.state.config.games.length <= 1) {
+      this.showToast(this.tr().deleteGameKeepOne);
+      return;
+    }
+    this.pendingDeleteGame = game;
+    const tr = this.tr();
+    this.confirmDeleteTitleEl.textContent = tr.confirmDeleteTitle(game.name);
+    this.confirmDeleteMessageEl.innerHTML = tr.confirmDeleteBodyHtml(
+      game.name,
+      game.profileIds.length,
+    );
+    this.confirmDeleteModalEl.classList.remove('hidden');
+    await this.api.setModalOpen(true);
+  }
+
+  private async closeDeleteGameConfirm(): Promise<void> {
+    this.pendingDeleteGame = null;
+    this.confirmDeleteModalEl.classList.add('hidden');
+    if (this.state?.modalOpen) {
+      await this.api.setModalOpen(false);
+    }
+  }
+
+  private async confirmDeletePendingGame(): Promise<void> {
+    const target = this.pendingDeleteGame;
+    if (!target) return;
+    this.pendingDeleteGame = null;
+    this.confirmDeleteModalEl.classList.add('hidden');
+    try {
+      await this.api.deleteGame(target.id);
+      this.showToast(this.tr().toastGameRemoved(target.name), 'info');
+    } finally {
+      if (this.state?.modalOpen) {
+        await this.api.setModalOpen(false);
       }
     }
   }
@@ -956,6 +1055,26 @@ class IdleViewerController {
     const activeTheme = nextState.config.theme === 'light' ? 'light' : 'dark';
     document.documentElement.dataset.theme = activeTheme;
 
+    const activeLang = this.currentLanguage;
+    if (this.lastAppliedLang !== activeLang) {
+      this.lastAppliedLang = activeLang;
+      applyStaticTranslations(document, activeLang);
+      if (this.pendingDeleteGame) {
+        const tr = this.tr();
+        this.confirmDeleteTitleEl.textContent = tr.confirmDeleteTitle(
+          this.pendingDeleteGame.name,
+        );
+        this.confirmDeleteMessageEl.innerHTML = tr.confirmDeleteBodyHtml(
+          this.pendingDeleteGame.name,
+          this.pendingDeleteGame.profileIds.length,
+        );
+      }
+      if (nextState.modalOpen && !this.pendingDeleteGame) {
+        this.renderGamesEditor();
+        this.renderProfilesEditor();
+      }
+    }
+
     this.renderGameTabs(nextState, activeGame);
     this.renderGlobalControls(nextState, activeGame);
     this.renderLivesToolbar(nextState);
@@ -975,22 +1094,26 @@ class IdleViewerController {
     }
 
     this.toggleMinimizeTray.checked = nextState.config.minimizeToTray !== false;
-    if (nextState.modalOpen && !wasModalOpen) {
+    const showSettingsModal = nextState.modalOpen && !this.pendingDeleteGame;
+    if (showSettingsModal && !wasModalOpen) {
       if (!this.gameDraft || this.profileDrafts.length === 0) {
         this.initModalDrafts(nextState);
       }
       this.renderExtensionsEditor();
       this.modalEl.classList.remove('hidden');
-    } else if (!nextState.modalOpen && wasModalOpen) {
+    } else if (!showSettingsModal && wasModalOpen) {
       this.modalEl.classList.add('hidden');
-      this.gameDraft = null;
-      this.profileDrafts = [];
-    } else if (nextState.modalOpen) {
+      if (!this.pendingDeleteGame) {
+        this.gameDraft = null;
+        this.profileDrafts = [];
+      }
+    } else if (showSettingsModal) {
       this.renderExtensionsEditor();
       this.modalEl.classList.remove('hidden');
     } else {
       this.modalEl.classList.add('hidden');
     }
+    this.confirmDeleteModalEl.classList.toggle('hidden', !this.pendingDeleteGame);
   }
 
   private updateTabsOverflowState(): void {
@@ -1009,26 +1132,30 @@ class IdleViewerController {
     state: ViewerStateSnapshot,
     activeGame: GameConfig | undefined,
   ): void {
+    const tr = this.tr();
     // Fixed Lives tab pinned on the left outside the scrollable games strip
     const openLivesCount = state.lives.openChannelIds.length;
     this.btnLivesTab.classList.toggle('active', state.activeSection === 'lives');
     this.btnLivesTab.classList.toggle('has-open-lives', openLivesCount > 0);
     this.btnLivesTab.title =
       openLivesCount > 0
-        ? `Central de Lives — ${openLivesCount} live(s) aberta(s) (Ctrl+0)`
-        : 'Central de Lives — Twitch e Kick (Ctrl+0)';
+        ? tr.livesTabTooltipOpen(openLivesCount)
+        : tr.livesTabTooltipIdle;
     this.livesTabBadgeEl.textContent = String(openLivesCount);
     this.livesTabBadgeEl.classList.toggle('hidden', openLivesCount === 0);
 
     const prevScrollLeft = this.gameTabsEl.scrollLeft;
     this.gameTabsEl.textContent = '';
 
-    let activeTabEl: HTMLButtonElement | null = null;
+    const canRemoveTab = state.config.games.length > 1;
+    let activeTabEl: HTMLElement | null = null;
     state.config.games.forEach((game, index) => {
-      const tab = document.createElement('button');
-      tab.type = 'button';
+      const tab = document.createElement('div');
       tab.className = 'game-tab';
+      tab.setAttribute('role', 'tab');
+      tab.tabIndex = 0;
       const isActive = state.activeSection === 'games' && game.id === activeGame?.id;
+      tab.setAttribute('aria-selected', String(isActive));
       if (isActive) {
         tab.classList.add('active');
         activeTabEl = tab;
@@ -1037,7 +1164,7 @@ class IdleViewerController {
         tab.style.setProperty('--tab-accent', game.accentColor);
       }
       const shortcutHint = index < 9 ? ` (Ctrl+${index + 1})` : '';
-      tab.title = `${game.name} — ${game.profileIds.length} tela(s)${shortcutHint}`;
+      tab.title = tr.gameTabTitle(game.name, game.profileIds.length, shortcutHint);
 
       const dot = document.createElement('span');
       dot.className = 'game-tab-dot';
@@ -1051,8 +1178,29 @@ class IdleViewerController {
       badge.textContent = String(game.profileIds.length);
 
       tab.append(dot, name, badge);
+
+      if (canRemoveTab) {
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'game-tab-close';
+        closeBtn.textContent = '×';
+        closeBtn.title = tr.tabRemoveTitle(game.name);
+        closeBtn.setAttribute('aria-label', tr.tabRemoveTitle(game.name));
+        closeBtn.addEventListener('click', (event) => {
+          event.stopPropagation();
+          this.runAction(this.openDeleteGameConfirm(game));
+        });
+        tab.appendChild(closeBtn);
+      }
+
       tab.addEventListener('click', () => {
         this.runAction(this.api.switchGame(game.id));
+      });
+      tab.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          this.runAction(this.api.switchGame(game.id));
+        }
       });
 
       this.gameTabsEl.appendChild(tab);
@@ -1063,7 +1211,7 @@ class IdleViewerController {
     if (currentGameKey !== this.lastRenderedGameId) {
       this.lastRenderedGameId = currentGameKey;
       if (activeTabEl) {
-        (activeTabEl as HTMLButtonElement).scrollIntoView({
+        (activeTabEl as HTMLElement).scrollIntoView({
           block: 'nearest',
           inline: 'nearest',
         });
@@ -1076,6 +1224,7 @@ class IdleViewerController {
     state: ViewerStateSnapshot,
     activeGame: GameConfig | undefined,
   ): void {
+    const tr = this.tr();
     const isLives = state.activeSection === 'lives';
     const isLight = state.config.theme === 'light';
     const sunIcon = this.themeToggleIconEl.querySelector('.icon-theme-sun');
@@ -1083,8 +1232,8 @@ class IdleViewerController {
     sunIcon?.classList.toggle('hidden', isLight);
     moonIcon?.classList.toggle('hidden', !isLight);
     this.btnThemeToggle.title = isLight
-      ? 'Alternar tema — mudar para modo escuro'
-      : 'Alternar tema — mudar para modo claro';
+      ? tr.themeToDarkTitle
+      : tr.themeToLightTitle;
 
     const update = state.update;
     this.modalAppVersionEl.textContent = `v${update.currentVersion}`;
@@ -1100,37 +1249,37 @@ class IdleViewerController {
     this.updateAppIconEl.classList.toggle('hidden', !hasUpdate);
 
     if (update.status === 'checking') {
-      this.updateAppLabelEl.textContent = '...';
-      this.btnUpdateApp.title = 'Verificando atualizações no GitHub...';
+      this.updateAppLabelEl.textContent = tr.updateChecking;
+      this.btnUpdateApp.title = tr.updateCheckingTitle;
     } else if (update.status === 'downloading') {
       this.updateAppLabelEl.textContent = `${update.downloadPercent}%`;
-      this.btnUpdateApp.title = `Baixando v${update.latestVersion ?? ''} (${update.downloadPercent}%)...`;
+      this.btnUpdateApp.title = tr.updateDownloadingTitle(
+        update.latestVersion ?? '',
+        update.downloadPercent,
+      );
     } else if (update.status === 'ready') {
-      this.updateAppLabelEl.textContent = `Instalar v${update.latestVersion ?? ''}`;
-      this.btnUpdateApp.title = 'Atualização baixada — clique para instalar';
+      this.updateAppLabelEl.textContent = tr.updateInstall(update.latestVersion ?? '');
+      this.btnUpdateApp.title = tr.updateInstallTitle;
     } else if (update.status === 'available' && update.latestVersion) {
-      this.updateAppLabelEl.textContent = `Atualizar v${update.latestVersion}`;
-      this.btnUpdateApp.title = `Nova versão v${update.latestVersion} disponível no GitHub — clique para baixar e atualizar`;
+      this.updateAppLabelEl.textContent = tr.updateAvailable(update.latestVersion);
+      this.btnUpdateApp.title = tr.updateAvailableTitle(update.latestVersion);
       if (this.lastNotifiedUpdateVersion !== update.latestVersion) {
         this.lastNotifiedUpdateVersion = update.latestVersion;
-        this.showToast(
-          `Nova versão v${update.latestVersion} disponível! Clique em ⬇ Atualizar no topo.`,
-          'info',
-        );
+        this.showToast(tr.updateAvailableToast(update.latestVersion), 'info');
       }
     } else {
       this.updateAppLabelEl.textContent = `v${update.currentVersion}`;
-      this.btnUpdateApp.title = `Idle Multi-Viewer v${update.currentVersion} — clique para verificar atualizações`;
+      this.btnUpdateApp.title = tr.updateCurrentTitle(update.currentVersion);
     }
     this.btnCheckUpdates.disabled = update.status === 'checking' || update.status === 'downloading';
     this.btnCheckUpdates.textContent =
       update.status === 'checking'
-        ? 'Verificando...'
+        ? tr.checkUpdatesChecking
         : update.status === 'downloading'
-          ? `Baixando ${update.downloadPercent}%`
+          ? tr.checkUpdatesDownloading(update.downloadPercent)
           : update.status === 'available' && update.latestVersion
-            ? `⬇ Nova v${update.latestVersion}`
-            : '↻ Verificar atualizações';
+            ? tr.checkUpdatesAvailable(update.latestVersion)
+            : tr.checkUpdatesBtn;
 
     const supportsGameLives =
       !isLives &&
@@ -1141,7 +1290,7 @@ class IdleViewerController {
     this.profileTogglesEl.classList.toggle('hidden', isLives);
     this.btnGameLoadLives.classList.toggle('hidden', !supportsGameLives);
     if (supportsGameLives && activeGame) {
-      this.btnGameLoadLives.title = `Buscar e abrir lives parceiras ao vivo de ${activeGame.name} na aba Lives`;
+      this.btnGameLoadLives.title = tr.gameLivesBtnTitle(activeGame.name);
     }
     this.dividerGamesActionsEl.classList.toggle('hidden', isLives);
     this.btnLayout.classList.toggle('hidden', isLives);
@@ -1162,7 +1311,7 @@ class IdleViewerController {
 
     if (activeGame) {
       const allowedLayouts = getAllowedLayoutsForCount(activeGame.profileIds.length);
-      const layoutInfo = LAYOUT_LABELS[activeGame.layoutMode] ?? {
+      const layoutInfo = tr.layouts[activeGame.layoutMode] ?? {
         short: activeGame.layoutMode,
         full: activeGame.layoutMode,
       };
@@ -1170,8 +1319,8 @@ class IdleViewerController {
       this.btnLayout.disabled = allowedLayouts.length <= 1;
       this.btnLayout.title =
         allowedLayouts.length > 1
-          ? `Layout atual: ${layoutInfo.full}. Clique para alternar.`
-          : `Layout fixo: ${layoutInfo.full}`;
+          ? tr.layoutTitleSwitch(layoutInfo.full)
+          : tr.layoutTitleFixed(layoutInfo.full);
 
       const zoom = getActiveGameZoom(state, activeGame.id);
       this.zoomLabelEl.textContent = formatZoomPercent(zoom);
@@ -1188,10 +1337,10 @@ class IdleViewerController {
     const soundOffIcon = this.globalMuteIconEl.querySelector('.icon-sound-off');
     soundOnIcon?.classList.toggle('hidden', muted);
     soundOffIcon?.classList.toggle('hidden', !muted);
-    this.globalMuteLabelEl.textContent = muted ? 'Mudo' : 'Som';
+    this.globalMuteLabelEl.textContent = muted ? tr.mutedLabel : tr.soundLabel;
     this.btnGlobalMute.title = muted
-      ? 'Som global silenciado — clique para ativar o áudio de todas as telas'
-      : 'Som global — clique para silenciar o áudio de todas as telas';
+      ? tr.globalMuteTitleOn
+      : tr.globalMuteTitleOff;
   }
 
   private renderProfileToggles(
@@ -1216,12 +1365,12 @@ class IdleViewerController {
       btn.disabled = isLastOn || reachedMax;
       btn.setAttribute('aria-pressed', String(isOn));
       btn.title = isLastOn
-        ? `${profile.label} (mantenha pelo menos 1 perfil ativo neste jogo)`
+        ? this.tr().profileToggleLastTitle(profile.label)
         : reachedMax
-          ? `${profile.label} (limite de ${maxAllowed} perfil(is) neste jogo)`
+          ? this.tr().profileToggleMaxTitle(profile.label, maxAllowed)
           : isOn
-            ? `Desligar ${profile.label} em ${activeGame.name}`
-            : `Ligar ${profile.label} em ${activeGame.name}`;
+            ? this.tr().profileToggleOffTitle(profile.label, activeGame.name)
+            : this.tr().profileToggleOnTitle(profile.label, activeGame.name);
 
       btn.addEventListener('click', () => {
         this.toggleProfileInActiveGame(activeGame, profile.id);
@@ -1237,14 +1386,14 @@ class IdleViewerController {
 
     if (isCurrentlyOn) {
       if (game.profileIds.length <= 1) {
-        this.showToast('Mantenha pelo menos 1 perfil ativo (ou remova o jogo em Configurar).');
+        this.showToast(this.tr().toastKeepOneProfile);
         return;
       }
       nextProfileIds = game.profileIds.filter((id) => id !== profileId);
     } else {
       const maxAllowed = game.maxProfiles ?? 4;
       if (game.profileIds.length >= maxAllowed) {
-        this.showToast(`Este jogo permite no máximo ${maxAllowed} perfil(is).`);
+        this.showToast(this.tr().toastMaxProfiles(maxAllowed));
         return;
       }
       const order = new Map(this.state.config.profiles.map((p, idx) => [p.id, idx]));
@@ -1268,14 +1417,18 @@ class IdleViewerController {
   }
 
   private updateLivesLoadButtonState(): void {
+    const tr = this.tr();
     const busy = this.isLoadingOnlineLives || Boolean(this.state?.lives.isDiscovering);
     this.btnLivesLoadOnline.disabled = busy;
     this.btnGameLoadLives.disabled = busy;
-    this.livesLoadLabelEl.textContent = busy ? 'Buscando lives...' : 'Carregar Lives Online';
-    this.gameLoadLivesLabelEl.textContent = busy ? 'Buscando...' : 'Lives';
+    this.livesLoadLabelEl.textContent = busy
+      ? tr.livesLoadOnlineSearching
+      : tr.livesLoadOnline;
+    this.gameLoadLivesLabelEl.textContent = busy ? tr.gameLivesSearching : tr.gameLivesBtn;
   }
 
   private renderLivesToolbar(state: ViewerStateSnapshot): void {
+    const tr = this.tr();
     const isLives = state.activeSection === 'lives';
     this.livesToolbarEl.classList.toggle('hidden', !isLives);
     if (!isLives) return;
@@ -1285,19 +1438,19 @@ class IdleViewerController {
 
     const twitchAuthed = lives.auth.twitch === 'authenticated';
     this.btnLivesAuthTwitch.classList.toggle('is-auth', twitchAuthed);
-    this.livesAuthTwitchLabelEl.textContent = twitchAuthed ? 'Twitch ✓' : 'Entrar Twitch';
+    this.livesAuthTwitchLabelEl.textContent = twitchAuthed ? 'Twitch ✓' : tr.livesTwitchLogin;
 
     const kickAuthed = lives.auth.kick === 'authenticated';
     this.btnLivesAuthKick.classList.toggle('is-auth', kickAuthed);
-    this.livesAuthKickLabelEl.textContent = kickAuthed ? 'Kick ✓' : 'Entrar Kick';
+    this.livesAuthKickLabelEl.textContent = kickAuthed ? 'Kick ✓' : tr.livesKickLogin;
 
     const selectedSessionValue = lives.sessionProfileId ?? '__isolated__';
     const desiredOptions: Array<{ value: string; label: string }> = [
       ...state.config.profiles.map((profile, idx) => ({
         value: profile.id,
-        label: `Sessão: P${idx + 1}`,
+        label: tr.livesSessionProfile(idx + 1),
       })),
-      { value: '__isolated__', label: 'Sessão: Isolada' },
+      { value: '__isolated__', label: tr.livesSessionIsolated },
     ];
     const currentSignature = [...this.livesSessionSelect.options]
       .map((opt) => `${opt.value}:${opt.textContent}`)
@@ -1329,10 +1482,10 @@ class IdleViewerController {
     this.btnLivesCatalog.classList.toggle('ctrl-btn--accent', showingBackToLives);
     this.btnLivesCatalog.disabled = !hasOpenLives && lives.catalogOpen;
     this.livesCatalogLabelEl.textContent = showingBackToLives
-      ? 'Voltar às lives'
+      ? tr.livesBackToLives
       : liveNowCount > 0
-        ? `Canais (${liveNowCount} live)`
-        : 'Canais';
+        ? tr.livesChannelsLiveBtn(liveNowCount)
+        : tr.livesChannelsBtn;
 
     this.btnLivesModeHidden.classList.toggle('is-active', lives.layoutMode === 'hidden');
     this.btnLivesModeMini.classList.toggle('is-active', lives.layoutMode === 'mini');
@@ -1380,42 +1533,44 @@ class IdleViewerController {
     label: string;
     className: string;
   } {
-    if (!panel) return { label: 'Carregando...', className: 'live-player-badge--muted' };
+    const tr = this.tr();
+    if (!panel) return { label: tr.livesStatusLoading, className: 'live-player-badge--muted' };
     if (panel.isCrashed || panel.errorText) {
-      return { label: '⚠ Erro na página', className: 'live-player-badge--warn' };
+      return { label: tr.livesStatusError, className: 'live-player-badge--warn' };
     }
     if (panel.playerStatus === 'playing') {
       return {
-        label: panel.isMuted ? '🟢 Rodando · App mudo' : '🟢 Rodando com som',
+        label: panel.isMuted ? tr.livesStatusPlayingMuted : tr.livesStatusPlayingSound,
         className: 'live-player-badge--playing',
       };
     }
     if (panel.playerStatus === 'player-muted') {
       return {
-        label: '🟡 Mutado no site — clique em ⛶',
+        label: tr.livesStatusPlayerMuted,
         className: 'live-player-badge--warn',
       };
     }
     if (panel.playerStatus === 'paused') {
       return {
-        label: '🟠 Pausado / precisa de ação — clique em ⛶',
+        label: tr.livesStatusPaused,
         className: 'live-player-badge--warn',
       };
     }
     return {
-      label: panel.isMuted ? '🔇 App mudo · carregando...' : 'Carregando...',
+      label: panel.isMuted ? tr.livesStatusLoadingMuted : tr.livesStatusLoading,
       className: 'live-player-badge--muted',
     };
   }
 
   private renderLivesRunningCards(lives: LivesSnapshot): void {
+    const tr = this.tr();
     const isHiddenMode = lives.layoutMode === 'hidden';
     this.livesRunningTitleEl.textContent = isHiddenMode
-      ? `🙈 ${lives.openChannelIds.length} live(s) rodando ocultas em segundo plano`
-      : `◳ ${lives.openChannelIds.length} live(s) no Modo Mini Cantinho`;
+      ? tr.livesRunningHiddenTitle(lives.openChannelIds.length)
+      : tr.livesRunningMiniTitle(lives.openChannelIds.length);
     this.livesRunningSubtitleEl.textContent = isHiddenMode
-      ? 'Nenhum vídeo aparece na tela — as transmissões seguem abertas em segundo plano. Clique em "Ver / Chat" para expandir qualquer uma.'
-      : 'Os mini-players estão encaixados no cantinho inferior direito. Troque para "Oculto" se não quiser nem ver o vídeo na tela.';
+      ? tr.livesRunningHiddenSubtitle
+      : tr.livesRunningMiniSubtitle;
 
     this.livesRunningCardsEl.textContent = '';
     for (const channelId of lives.openChannelIds) {
@@ -1777,20 +1932,21 @@ class IdleViewerController {
   }
 
   private renderExternalGameCard(state: ViewerStateSnapshot, game: GameConfig): void {
+    const tr = this.tr();
     this.externalGameDotEl.style.backgroundColor = game.accentColor ?? 'var(--accent)';
     this.externalGameNameEl.textContent = game.name;
     this.externalGameUrlEl.textContent = game.url;
     this.externalGameDescEl.textContent =
       game.id === 'farmricochet'
-        ? 'O Farm Ricochet usa Login com Google ou Ronin Wallet — e o Google bloqueia login dentro de apps Electron. Por isso ele abre em janelas limpas e isoladas do seu Chrome ou Edge oficial (perfis P1–P4 separados), onde Google e Ronin funcionam nativamente.'
-        : 'Este jogo está configurado para abrir em janelas limpas e isoladas do seu Chrome ou Edge oficial (perfis P1–P4 separados), garantindo compatibilidade nativa com Login Google e extensões do navegador.';
+        ? tr.externalDescFarm
+        : tr.externalDescGeneric;
 
     const count = game.profileIds.length;
-    const layoutInfo = LAYOUT_LABELS[game.layoutMode]?.short ?? game.layoutMode;
+    const layoutInfo = tr.layouts[game.layoutMode]?.short ?? game.layoutMode;
     this.btnExternalLaunchGrid.textContent =
       count <= 1
-        ? `▶ Jogar no Chrome/Edge (${game.profileIds[0]?.replace('profile-', 'P') ?? 'P1'})`
-        : `▶ Abrir grade ${layoutInfo} no Chrome/Edge (${count} perfis)`;
+        ? tr.externalLaunchSingle(game.profileIds[0]?.replace('profile-', 'P') ?? 'P1')
+        : tr.externalLaunchGrid(layoutInfo, count);
 
     const profileMap = new Map(state.config.profiles.map((p) => [p.id, p]));
     this.externalGameProfilesEl.textContent = '';
@@ -1801,10 +1957,10 @@ class IdleViewerController {
       btn.type = 'button';
       btn.className = 'btn btn-secondary btn-sm';
       const browserHint = prof?.chromeProfileHint ? ` · ${prof.chromeProfileHint}` : '';
-      btn.textContent = `↗ Abrir só ${shortTag}${browserHint}`;
+      btn.textContent = tr.externalOpenOnly(shortTag, browserHint);
       btn.title = prof
-        ? `Abrir ${game.name} com ${prof.label}${prof.chromeProfileHint ? ` (${prof.chromeProfileHint})` : ' (perfil isolado)'}`
-        : `Abrir ${shortTag}`;
+        ? tr.externalOpenOnlyTitle(game.name, prof.label, prof.chromeProfileHint ?? '')
+        : tr.externalOpenOnly(shortTag, '');
       btn.addEventListener('click', () => {
         this.runAction(
           this.api.openGameInExternalBrowser(game.id, pid, false).then((res) => {
@@ -1867,17 +2023,18 @@ class IdleViewerController {
     const left = document.createElement('div');
     left.className = 'panel-header-left';
 
+    const tr = this.tr();
     const dot = document.createElement('span');
     dot.className = 'status-dot';
     if (hasError) {
       dot.classList.add('status-dot--error');
-      dot.title = panel?.errorText ?? 'Painel encerrado com erro';
+      dot.title = panel?.errorText ?? tr.panelStatusError;
     } else if (panel?.isLoading) {
       dot.classList.add('status-dot--loading');
-      dot.title = 'Carregando...';
+      dot.title = tr.panelStatusLoading;
     } else {
       dot.classList.add('status-dot--ok');
-      dot.title = 'Conectado';
+      dot.title = tr.panelStatusConnected;
     }
 
     const profileLabel = document.createElement('span');
@@ -1893,7 +2050,7 @@ class IdleViewerController {
       const errorBadge = document.createElement('span');
       errorBadge.className = 'panel-error-badge';
       errorBadge.textContent =
-        panel?.errorText ?? (panel?.isCrashed ? 'Processo encerrado' : 'Erro ao carregar');
+        panel?.errorText ?? (panel?.isCrashed ? tr.panelCrashed : tr.panelLoadError);
       errorBadge.title = errorBadge.textContent;
       left.appendChild(errorBadge);
     } else {
@@ -1915,8 +2072,8 @@ class IdleViewerController {
     if (hasError) {
       actions.appendChild(
         createPanelButton(
-          'Recuperar',
-          'Recuperar e recarregar esta tela',
+          tr.panelRecover,
+          tr.panelRecoverTitle,
           'panel-btn--recover',
           () => {
             this.runAction(this.api.recoverPanel(activeGame.id, rect.profileId));
@@ -1928,8 +2085,8 @@ class IdleViewerController {
     if (panel?.hasPopup) {
       actions.appendChild(
         createPanelButton(
-          'Popup',
-          'Focar janela popup aberta por este perfil',
+          tr.panelPopup,
+          tr.panelPopupTitle,
           'panel-btn--popup',
           () => {
             this.runAction(this.api.focusPanelPopup(activeGame.id, rect.profileId));
@@ -1942,7 +2099,7 @@ class IdleViewerController {
     const zoomGroup = document.createElement('div');
     zoomGroup.className = 'panel-zoom-group';
 
-    const zoomOutBtn = createPanelButton('−', 'Diminuir zoom desta tela', null, () => {
+    const zoomOutBtn = createPanelButton('−', tr.panelZoomOutTitle, null, () => {
       this.runAction(
         this.api.setPanelZoom(
           activeGame.id,
@@ -1953,13 +2110,13 @@ class IdleViewerController {
     });
     const zoomPctBtn = createPanelButton(
       formatZoomPercent(panelZoom),
-      'Resetar zoom desta tela (100%)',
+      tr.panelZoomResetTitle,
       'panel-zoom-pct',
       () => {
         this.runAction(this.api.setPanelZoom(activeGame.id, rect.profileId, 1));
       },
     );
-    const zoomInBtn = createPanelButton('+', 'Aumentar zoom desta tela', null, () => {
+    const zoomInBtn = createPanelButton('+', tr.panelZoomInTitle, null, () => {
       this.runAction(
         this.api.setPanelZoom(
           activeGame.id,
@@ -1977,10 +2134,10 @@ class IdleViewerController {
       createPanelButton(
         isEffectivelyMuted ? '🔇' : '🔊',
         isPanelMuted
-          ? 'Ativar som deste perfil'
+          ? tr.panelUnmuteTitle
           : state.config.globalMuted
-            ? 'Áudio global silenciado (clique para silenciar este perfil individualmente)'
-            : 'Silenciar este perfil',
+            ? tr.panelMuteGlobalTitle
+            : tr.panelMuteTitle,
         isEffectivelyMuted ? 'panel-btn--muted' : null,
         () => {
           this.runAction(this.api.togglePanelMute(activeGame.id, rect.profileId));
@@ -1989,7 +2146,7 @@ class IdleViewerController {
     );
 
     actions.appendChild(
-      createPanelButton('↻', 'Recarregar esta tela', null, () => {
+      createPanelButton('↻', tr.panelReloadTitle, null, () => {
         this.runAction(this.api.reloadPanel(activeGame.id, rect.profileId));
       }),
     );
@@ -1997,7 +2154,7 @@ class IdleViewerController {
     actions.appendChild(
       createPanelButton(
         '↗',
-        'Abrir este perfil no Chrome/Edge oficial (isolado — para Login Google)',
+        tr.panelOpenExternalTitle,
         null,
         () => {
           this.runAction(
@@ -2012,7 +2169,7 @@ class IdleViewerController {
     actions.appendChild(
       createPanelButton(
         isFocused ? '⤢' : '⛶',
-        isFocused ? 'Restaurar grade (Esc)' : 'Maximizar esta tela',
+        isFocused ? tr.panelRestoreGridTitle : tr.panelMaximizeTitle,
         isFocused ? 'panel-btn--active' : null,
         () => {
           this.runAction(
@@ -2023,7 +2180,7 @@ class IdleViewerController {
     );
 
     actions.appendChild(
-      createPanelButton('</>', 'Abrir DevTools desta tela', null, () => {
+      createPanelButton('</>', tr.panelDevToolsTitle, null, () => {
         this.runAction(this.api.openPanelDevTools(activeGame.id, rect.profileId));
       }),
     );
@@ -2032,7 +2189,7 @@ class IdleViewerController {
       actions.appendChild(
         createPanelButton(
           '✕',
-          `Desligar ${profile?.label ?? rect.profileId} neste jogo`,
+          tr.panelCloseProfileTitle(profile?.label ?? rect.profileId),
           'panel-btn--close',
           () => {
             this.toggleProfileInActiveGame(activeGame, rect.profileId);
@@ -2103,17 +2260,19 @@ class IdleViewerController {
     this.renderLayoutOptions(draft);
     this.renderProfileCheckboxes(draft);
 
+    const tr = this.tr();
     const canDelete = draft.id !== null && this.state.config.games.length > 1;
     this.btnDeleteGame.disabled = !canDelete;
     this.btnDeleteGame.title =
       draft.id === null
-        ? 'Salve o jogo antes de excluí-lo'
+        ? tr.deleteGameSaveFirst
         : this.state.config.games.length <= 1
-          ? 'Mantenha pelo menos 1 jogo cadastrado'
-          : 'Excluir este jogo';
+          ? tr.deleteGameKeepOne
+          : tr.deleteGameTitle;
   }
 
   private renderLayoutOptions(draft: GameDraft): void {
+    const tr = this.tr();
     const allowed = getAllowedLayoutsForCount(draft.profileIds.length);
     if (!allowed.includes(draft.layoutMode)) {
       draft.layoutMode = getDefaultLayoutForCount(draft.profileIds.length);
@@ -2123,7 +2282,7 @@ class IdleViewerController {
     for (const mode of allowed) {
       const option = document.createElement('option');
       option.value = mode;
-      option.textContent = LAYOUT_LABELS[mode].full;
+      option.textContent = tr.layouts[mode].full;
       option.selected = draft.layoutMode === mode;
       this.gameLayoutSelect.appendChild(option);
     }
@@ -2132,6 +2291,7 @@ class IdleViewerController {
 
   private renderProfileCheckboxes(draft: GameDraft): void {
     if (!this.state) return;
+    const tr = this.tr();
 
     const maxProfiles = draft.maxProfiles;
     const limitReached =
@@ -2139,18 +2299,14 @@ class IdleViewerController {
 
     if (maxProfiles !== undefined) {
       this.gameMaxProfilesWarningEl.classList.remove('hidden');
-      this.gameMaxProfilesWarningEl.textContent =
-        maxProfiles === 1
-          ? 'Limite de 1 conta (regra oficial do jogo)'
-          : `Limite de ${maxProfiles} contas (regra oficial do jogo)`;
+      this.gameMaxProfilesWarningEl.textContent = tr.maxProfilesLimit(maxProfiles);
     } else {
       this.gameMaxProfilesWarningEl.classList.add('hidden');
     }
 
-    this.gameProfilesSummaryEl.textContent =
-      draft.profileIds.length === 1
-        ? '1 perfil ativo'
-        : `${draft.profileIds.length} perfis ativos`;
+    this.gameProfilesSummaryEl.textContent = tr.profilesCountSummary(
+      draft.profileIds.length,
+    );
 
     this.gameProfilesCheckboxesEl.textContent = '';
     for (const profile of this.state.config.profiles) {
@@ -2210,14 +2366,14 @@ class IdleViewerController {
 
   private renderExtensionsEditor(): void {
     if (!this.state) return;
+    const tr = this.tr();
     this.extensionsListEl.textContent = '';
 
     const extensions = this.state.extensions ?? [];
     if (extensions.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'extensions-empty';
-      empty.textContent =
-        'Nenhuma extensão instalada ainda. Clique em "+ Instalar .crx / .zip" ou "+ Instalar pasta" acima para adicionar extensões como carteiras ou utilitários nos seus perfis.';
+      empty.textContent = tr.extensionsEmpty;
       this.extensionsListEl.appendChild(empty);
       return;
     }
@@ -2245,7 +2401,11 @@ class IdleViewerController {
 
       const statusEl = document.createElement('span');
       statusEl.className = `extension-status ${ext.error ? 'extension-status--err' : ext.enabled ? 'extension-status--on' : ''}`;
-      statusEl.textContent = ext.error ? 'Erro ao carregar' : ext.enabled ? 'Ativa' : 'Pausada';
+      statusEl.textContent = ext.error
+        ? tr.extStatusError
+        : ext.enabled
+          ? tr.extStatusActive
+          : tr.extStatusPaused;
 
       titleRow.append(nameEl, verEl, statusEl);
       info.appendChild(titleRow);
@@ -2270,7 +2430,7 @@ class IdleViewerController {
       const toggleBtn = document.createElement('button');
       toggleBtn.type = 'button';
       toggleBtn.className = 'btn btn-secondary btn-sm';
-      toggleBtn.textContent = ext.enabled ? 'Pausar' : 'Ativar';
+      toggleBtn.textContent = ext.enabled ? tr.extBtnPause : tr.extBtnEnable;
       toggleBtn.addEventListener('click', () => {
         this.runAction(this.api.toggleExtension(ext.slug, !ext.enabled));
       });
@@ -2278,9 +2438,9 @@ class IdleViewerController {
       const removeBtn = document.createElement('button');
       removeBtn.type = 'button';
       removeBtn.className = 'btn btn-danger btn-sm';
-      removeBtn.textContent = 'Remover';
+      removeBtn.textContent = tr.extBtnRemove;
       removeBtn.addEventListener('click', () => {
-        if (window.confirm(`Remover a extensão "${ext.name}" de todos os perfis?`)) {
+        if (window.confirm(tr.extRemoveConfirm(ext.name))) {
           this.runAction(this.api.removeExtension(ext.slug));
         }
       });
@@ -2295,7 +2455,7 @@ class IdleViewerController {
 
         const label = document.createElement('span');
         label.className = 'extension-popups-label';
-        label.textContent = 'Abrir popup em:';
+        label.textContent = tr.extOpenPopupIn;
         popupsRow.appendChild(label);
 
         for (const prof of this.state.config.profiles) {
@@ -2304,11 +2464,11 @@ class IdleViewerController {
           openBtn.type = 'button';
           openBtn.className = 'btn btn-secondary btn-sm';
           openBtn.textContent = `↗ ${shortTag}`;
-          openBtn.title = `Abrir "${ext.name}" na sessão de ${prof.label}`;
+          openBtn.title = tr.extOpenPopupTitle(ext.name, prof.label);
           openBtn.addEventListener('click', () => {
             this.runAction(
               this.api.openExtensionPopup(ext.slug, prof.id),
-              `Não foi possível abrir o popup de ${ext.name}.`,
+              tr.extOpenPopupError(ext.name),
             );
           });
           popupsRow.appendChild(openBtn);
@@ -2321,6 +2481,7 @@ class IdleViewerController {
   }
 
   private renderProfilesEditor(): void {
+    const tr = this.tr();
     this.profilesListEl.textContent = '';
 
     for (const profile of this.profileDrafts) {
@@ -2347,7 +2508,7 @@ class IdleViewerController {
 
       const labelSpan = document.createElement('span');
       labelSpan.className = 'field-label';
-      labelSpan.textContent = `Nome do ${profile.id}`;
+      labelSpan.textContent = tr.profileNameLabel(profile.id);
 
       const input = document.createElement('input');
       input.type = 'text';
@@ -2365,12 +2526,12 @@ class IdleViewerController {
 
       const browserLabel = document.createElement('span');
       browserLabel.className = 'field-label';
-      browserLabel.textContent = 'Perfil no Chrome/Edge (Modo Externo)';
+      browserLabel.textContent = tr.profileBrowserLabel;
 
       const browserSelect = document.createElement('select');
       const isolatedOpt = document.createElement('option');
       isolatedOpt.value = '';
-      isolatedOpt.textContent = 'Perfil isolado do hub (padrão)';
+      isolatedOpt.textContent = tr.profileBrowserIsolated;
       browserSelect.appendChild(isolatedOpt);
 
       const currentHint = (profile.chromeProfileHint ?? '').trim();
@@ -2393,7 +2554,7 @@ class IdleViewerController {
       if (!matchedCurrent && currentHint) {
         const customOpt = document.createElement('option');
         customOpt.value = currentHint;
-        customOpt.textContent = `Perfil configurado: ${currentHint}`;
+        customOpt.textContent = tr.profileBrowserCustom(currentHint);
         customOpt.selected = true;
         browserSelect.appendChild(customOpt);
       }
@@ -2415,8 +2576,8 @@ class IdleViewerController {
       const accountsButton = document.createElement('button');
       accountsButton.type = 'button';
       accountsButton.className = 'btn btn-sm btn-secondary';
-      accountsButton.textContent = 'Abrir no Chrome/Edge';
-      accountsButton.title = 'Abrir o jogo ativo usando este perfil no Chrome/Edge oficial';
+      accountsButton.textContent = tr.profileOpenBrowser;
+      accountsButton.title = tr.profileOpenBrowserTitle;
       accountsButton.addEventListener('click', () => {
         this.runAction(
           this.api.openProfileAccounts(profile.id).then((res) => {
@@ -2428,10 +2589,10 @@ class IdleViewerController {
       const clearButton = document.createElement('button');
       clearButton.type = 'button';
       clearButton.className = 'btn btn-sm btn-danger';
-      clearButton.textContent = 'Limpar sessão';
+      clearButton.textContent = tr.profileClearSession;
       clearButton.addEventListener('click', () => {
         const label = profile.label.trim() || profile.id;
-        if (window.confirm(`Limpar a sessão de "${label}"? Isso encerra os logins e apaga os dados locais dos sites deste perfil.`)) {
+        if (window.confirm(tr.profileClearConfirm(label))) {
           this.runAction(this.api.clearProfileSession(profile.id));
         }
       });
@@ -2444,24 +2605,22 @@ class IdleViewerController {
 
   private async handleSaveGame(): Promise<void> {
     if (!this.state || !this.gameDraft) return;
+    const tr = this.tr();
     this.hideError(this.gameFormErrorEl);
 
     const name = this.gameDraft.name.trim();
     const url = this.gameDraft.url.trim();
 
     if (!name) {
-      this.showError(this.gameFormErrorEl, 'Informe um nome para o jogo.');
+      this.showError(this.gameFormErrorEl, tr.errGameNameRequired);
       return;
     }
     if (!isValidHttpUrl(url)) {
-      this.showError(
-        this.gameFormErrorEl,
-        'Informe uma URL válida começando com http:// ou https://.',
-      );
+      this.showError(this.gameFormErrorEl, tr.errInvalidUrl);
       return;
     }
     if (this.gameDraft.profileIds.length === 0) {
-      this.showError(this.gameFormErrorEl, 'Selecione pelo menos 1 perfil.');
+      this.showError(this.gameFormErrorEl, tr.errSelectOneProfile);
       return;
     }
 
@@ -2497,7 +2656,7 @@ class IdleViewerController {
     } catch (error) {
       this.showError(
         this.gameFormErrorEl,
-        error instanceof Error ? error.message : 'Não foi possível salvar o jogo.',
+        error instanceof Error ? error.message : this.tr().errSaveGame,
       );
     }
   }
@@ -2520,12 +2679,13 @@ class IdleViewerController {
     } catch (error) {
       this.showError(
         this.gameFormErrorEl,
-        error instanceof Error ? error.message : 'Não foi possível excluir o jogo.',
+        error instanceof Error ? error.message : this.tr().errDeleteGame,
       );
     }
   }
 
   private async handleSaveProfiles(): Promise<void> {
+    const tr = this.tr();
     this.hideError(this.profilesFormErrorEl);
 
     const sanitized: ProfileConfig[] = [];
@@ -2534,7 +2694,7 @@ class IdleViewerController {
       if (!label) {
         this.showError(
           this.profilesFormErrorEl,
-          `O rótulo de ${profile.id} não pode ficar vazio.`,
+          tr.errEmptyProfileLabel(profile.id),
         );
         return;
       }
@@ -2555,7 +2715,7 @@ class IdleViewerController {
     } catch (error) {
       this.showError(
         this.profilesFormErrorEl,
-        error instanceof Error ? error.message : 'Não foi possível salvar os perfis.',
+        error instanceof Error ? error.message : tr.errSaveProfiles,
       );
     }
   }

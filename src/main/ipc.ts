@@ -204,6 +204,14 @@ export function registerIpc(
     requireValid(theme === 'dark' || theme === 'light', 'Tema inválido');
     save({ ...config(), theme });
   });
+  state(IPC_CHANNELS.setLanguage, (language) => {
+    requireValid(
+      language === 'pt-BR' || language === 'en' || language === 'es',
+      'Idioma inválido',
+    );
+    save({ ...config(), language });
+    tray.refreshMenu();
+  });
   handle(IPC_CHANNELS.openPanelDevTools, panelAction((id, pid) => panels.openPanelDevTools(id, pid)));
   handle(IPC_CHANNELS.focusPanelPopup, panelAction((id, pid) => panels.focusPanelPopup(id, pid)));
   handle(IPC_CHANNELS.recoverPanel, panelAction((id, pid) => panels.recoverPanel(id, pid)));
@@ -223,6 +231,7 @@ export function registerIpc(
         ...value,
         minimizeToTray: value.minimizeToTray ?? config().minimizeToTray,
         theme: value.theme ?? config().theme,
+        language: value.language ?? config().language,
         lives: value.lives ?? config().lives,
       }),
     );
