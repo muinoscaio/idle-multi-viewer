@@ -256,6 +256,21 @@ export interface RendererTranslations {
     hubDisk: string;
     diskFree: string | null;
   }) => string;
+  tabMetricsActiveLabel: (tabName: string, cpu: string, ram: string) => string;
+  tabMetricsTooltip: (tabName: string, cpu: string, ram: string, active: boolean) => string;
+  panelMetricsTooltip: (label: string, cpu: string, ram: string) => string;
+  tabMetricsIdleSuffix: string;
+  metricsModalTitle: string;
+  metricsModalSubtitle: string;
+  metricsModalSummaryHub: string;
+  metricsModalSummarySystem: string;
+  metricsModalSummaryDisk: string;
+  metricsModalByTabHeading: string;
+  metricsModalUnloaded: string;
+  metricsModalExternal: string;
+  metricsModalProcesses: (n: number) => string;
+  metricsModalRefresh: string;
+  metricsModalClose: string;
 }
 
 export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
@@ -506,12 +521,30 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
         `RAM do PC: ${sysUsed} / ${sysTotal} (${sysPct}%)`,
         `Dados do Hub em disco: ${hubDisk}`,
         diskFree ? `Espaço livre no disco: ${diskFree}` : null,
-        'Clique para atualizar leitura',
+        'Clique para ver o consumo separado por aba e perfil',
       ]
         .filter(Boolean)
         .join('\n'),
     metricsToast: ({ appCpu, sysCpu, appRam, sysPct, hubDisk, diskFree }) =>
       `CPU: ${appCpu}${sysCpu !== null ? ` (PC ${sysCpu}%)` : ''} · RAM: ${appRam} (PC ${sysPct}%) · Disco: ${hubDisk}${diskFree ? ` (${diskFree} livres)` : ''}`,
+    tabMetricsActiveLabel: (tabName, cpu, ram) => `${tabName}: ${ram} · ${cpu}`,
+    tabMetricsTooltip: (tabName, cpu, ram, active) =>
+      active
+        ? `Consumo desta aba (${tabName}): CPU ${cpu} · RAM ${ram}\nClique para abrir o detalhamento por aba e perfil`
+        : `${tabName}: sem processos ativos (0 MB)\nClique para abrir o detalhamento por aba`,
+    panelMetricsTooltip: (label, cpu, ram) => `${label} — CPU ${cpu} · RAM ${ram}`,
+    tabMetricsIdleSuffix: '0 MB (não aberta)',
+    metricsModalTitle: 'Consumo por Aba e Perfil',
+    metricsModalSubtitle: 'Acompanhe em tempo real quanto de CPU e RAM cada jogo, perfil (P1–P4) e live está consumindo.',
+    metricsModalSummaryHub: 'Hub (total)',
+    metricsModalSummarySystem: 'Computador',
+    metricsModalSummaryDisk: 'Disco',
+    metricsModalByTabHeading: 'Consumo separado por aba',
+    metricsModalUnloaded: 'Não aberta',
+    metricsModalExternal: 'Navegador externo',
+    metricsModalProcesses: (n) => (n === 1 ? '1 processo' : `${n} processos`),
+    metricsModalRefresh: '↻ Atualizar',
+    metricsModalClose: 'Fechar',
   },
 
   en: {
@@ -761,12 +794,30 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
         `System RAM: ${sysUsed} / ${sysTotal} (${sysPct}%)`,
         `Hub disk usage: ${hubDisk}`,
         diskFree ? `Free disk space: ${diskFree}` : null,
-        'Click to refresh stats',
+        'Click to view per-tab and per-profile usage',
       ]
         .filter(Boolean)
         .join('\n'),
     metricsToast: ({ appCpu, sysCpu, appRam, sysPct, hubDisk, diskFree }) =>
       `CPU: ${appCpu}${sysCpu !== null ? ` (PC ${sysCpu}%)` : ''} · RAM: ${appRam} (PC ${sysPct}%) · Disk: ${hubDisk}${diskFree ? ` (${diskFree} free)` : ''}`,
+    tabMetricsActiveLabel: (tabName, cpu, ram) => `${tabName}: ${ram} · ${cpu}`,
+    tabMetricsTooltip: (tabName, cpu, ram, active) =>
+      active
+        ? `This tab (${tabName}): CPU ${cpu} · RAM ${ram}\nClick to view full per-tab breakdown`
+        : `${tabName}: no active processes (0 MB)\nClick to view full per-tab breakdown`,
+    panelMetricsTooltip: (label, cpu, ram) => `${label} — CPU ${cpu} · RAM ${ram}`,
+    tabMetricsIdleSuffix: '0 MB (not opened)',
+    metricsModalTitle: 'Usage by Tab & Profile',
+    metricsModalSubtitle: 'Real-time CPU and RAM usage for every game tab, profile (P1–P4), and open live stream.',
+    metricsModalSummaryHub: 'Hub (total)',
+    metricsModalSummarySystem: 'System',
+    metricsModalSummaryDisk: 'Disk',
+    metricsModalByTabHeading: 'Per-tab breakdown',
+    metricsModalUnloaded: 'Not opened',
+    metricsModalExternal: 'External browser',
+    metricsModalProcesses: (n) => (n === 1 ? '1 process' : `${n} processes`),
+    metricsModalRefresh: '↻ Refresh',
+    metricsModalClose: 'Close',
   },
 
   es: {
@@ -1016,12 +1067,30 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
         `RAM del PC: ${sysUsed} / ${sysTotal} (${sysPct}%)`,
         `Datos del Hub en disco: ${hubDisk}`,
         diskFree ? `Espacio libre en disco: ${diskFree}` : null,
-        'Haz clic para actualizar lectura',
+        'Haz clic para ver el consumo por pestaña y perfil',
       ]
         .filter(Boolean)
         .join('\n'),
     metricsToast: ({ appCpu, sysCpu, appRam, sysPct, hubDisk, diskFree }) =>
       `CPU: ${appCpu}${sysCpu !== null ? ` (PC ${sysCpu}%)` : ''} · RAM: ${appRam} (PC ${sysPct}%) · Disco: ${hubDisk}${diskFree ? ` (${diskFree} libres)` : ''}`,
+    tabMetricsActiveLabel: (tabName, cpu, ram) => `${tabName}: ${ram} · ${cpu}`,
+    tabMetricsTooltip: (tabName, cpu, ram, active) =>
+      active
+        ? `Consumo de esta pestaña (${tabName}): CPU ${cpu} · RAM ${ram}\nHaz clic para ver el desglose por pestaña y perfil`
+        : `${tabName}: sin procesos activos (0 MB)\nHaz clic para ver el desglose por pestaña`,
+    panelMetricsTooltip: (label, cpu, ram) => `${label} — CPU ${cpu} · RAM ${ram}`,
+    tabMetricsIdleSuffix: '0 MB (no abierta)',
+    metricsModalTitle: 'Consumo por Pestaña y Perfil',
+    metricsModalSubtitle: 'Supervisa en tiempo real cuánta CPU y RAM usa cada juego, perfil (P1–P4) y directo.',
+    metricsModalSummaryHub: 'Hub (total)',
+    metricsModalSummarySystem: 'Equipo',
+    metricsModalSummaryDisk: 'Disco',
+    metricsModalByTabHeading: 'Consumo separado por pestaña',
+    metricsModalUnloaded: 'No abierta',
+    metricsModalExternal: 'Navegador externo',
+    metricsModalProcesses: (n) => (n === 1 ? '1 proceso' : `${n} procesos`),
+    metricsModalRefresh: '↻ Actualizar',
+    metricsModalClose: 'Cerrar',
   },
 };
 

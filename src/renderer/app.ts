@@ -6,7 +6,7 @@ import type {
   LivePlatform,
   LivesSnapshot,
 } from '../shared/lives.js';
-import type { SystemMetricsSnapshot } from '../shared/metrics.js';
+import type { EntityMetrics, SystemMetricsSnapshot } from '../shared/metrics.js';
 import type {
   AppLanguage,
   GameConfig,
@@ -126,6 +126,12 @@ function formatBytesCompact(bytes: number): string {
   return gb >= 100 ? `${Math.round(gb)} GB` : `${gb.toFixed(1)} GB`;
 }
 
+function formatCpuCompact(cpuPercent: number): string {
+  if (!Number.isFinite(cpuPercent) || cpuPercent <= 0) return '0%';
+  if (cpuPercent < 10) return `${cpuPercent.toFixed(1)}%`;
+  return `${Math.round(cpuPercent)}%`;
+}
+
 function isValidHttpUrl(raw: string): boolean {
   try {
     const parsed = new URL(raw.trim());
@@ -242,11 +248,26 @@ class IdleViewerController {
   private readonly btnLayout = getRequiredElement<HTMLButtonElement>('btn-layout');
   private readonly layoutLabelEl = getRequiredElement<HTMLElement>('layout-label');
   private readonly btnReloadAll = getRequiredElement<HTMLButtonElement>('btn-reload-all');
+  private readonly btnTabMetrics = getRequiredElement<HTMLButtonElement>('btn-tab-metrics');
+  private readonly tabMetricsDotEl = getRequiredElement<HTMLElement>('tab-metrics-dot');
+  private readonly tabMetricsTextEl = getRequiredElement<HTMLElement>('tab-metrics-text');
   private readonly btnResourceMonitor = getRequiredElement<HTMLButtonElement>('btn-resource-monitor');
   private readonly metricsRamDotEl = getRequiredElement<HTMLElement>('metrics-ram-dot');
   private readonly metricsCpuTextEl = getRequiredElement<HTMLElement>('metrics-cpu-text');
   private readonly metricsRamTextEl = getRequiredElement<HTMLElement>('metrics-ram-text');
   private readonly metricsDiskTextEl = getRequiredElement<HTMLElement>('metrics-disk-text');
+  private readonly metricsModalEl = getRequiredElement<HTMLElement>('metrics-modal');
+  private readonly metricsModalBackdropEl = getRequiredElement<HTMLElement>('metrics-modal-backdrop');
+  private readonly metricsModalTitleEl = getRequiredElement<HTMLElement>('metrics-modal-title');
+  private readonly metricsModalSubtitleEl = getRequiredElement<HTMLElement>('metrics-modal-subtitle');
+  private readonly metricsModalSummaryEl = getRequiredElement<HTMLElement>('metrics-modal-summary');
+  private readonly metricsModalByTabHeadingEl = getRequiredElement<HTMLElement>('metrics-modal-bytab-heading');
+  private readonly metricsModalTabsListEl = getRequiredElement<HTMLElement>('metrics-modal-tabs-list');
+  private readonly btnMetricsModalClose = getRequiredElement<HTMLButtonElement>('btn-metrics-modal-close');
+  private readonly btnMetricsModalRefresh = getRequiredElement<HTMLButtonElement>('btn-metrics-modal-refresh');
+  private readonly btnMetricsModalClearCache = getRequiredElement<HTMLButtonElement>('btn-metrics-modal-clear-cache');
+  private readonly btnMetricsModalDone = getRequiredElement<HTMLButtonElement>('btn-metrics-modal-done');
+  private metricsModalOpen = false;
   private lastMetrics: SystemMetricsSnapshot | null = null;
   private readonly btnHibernateInactive = getRequiredElement<HTMLButtonElement>('btn-hibernate-inactive');
   private readonly btnHideTray = getRequiredElement<HTMLButtonElement>('btn-hide-tray');
@@ -426,6 +447,391 @@ class IdleViewerController {
       hubDisk: metrics.hubDiskBytes > 0 ? hubDisk : '…',
       diskFree,
     });
+
+    this.updatePerTabMetricsUI(metrics);
+    if (this.metricsModalOpen) {
+      this.renderMetricsModal(metrics);
+    }
+  }
+
+  private applyEntityMetricsToPill(
+    pill: HTMLElement,
+    label: string,
+    entity: EntityMetrics | undefined,
+  ): void {
+    const tr = this.tr();
+    const dot = pill.querySelector<HTMLElement>('.panel-metrics-dot');
+    const text = pill.querySelector<HTMLElement>('.panel-metrics-text');
+    const ramBytes = entity?.ramBytes ?? 0;
+    const cpuPercent = entity?.cpuPercent ?? 0;
+    const active = Boolean(entity && (entity.processCount > 0 || ramBytes > 0));
+    const ramStr = formatBytesCompact(ramBytes);
+    const cpuStr = formatCpuCompact(cpuPercent);
+
+    pill.classList.toggle('is-idle', !active);
+    if (text) {
+      text.textContent = active ? `${ramStr} · ${cpuStr}` : '—';
+    }
+    if (dot) {
+      const mb = ramBytes / (1024 * 1024);
+      const high = mb >= 800 || cpuPercent >= 35;
+      const warn = !high && (mb >= 400 || cpuPercent >= 15);
+      dot.classList.toggle('is-high', high);
+      dot.classList.toggle('is-warn', warn);
+    }
+    pill.title = active
+      ? tr.panelMetricsTooltip(label, cpuStr, ramStr)
+      : `${label} — ${tr.tabMetricsIdleSuffix}`;
+  }
+
+  private createPanelMetricsPill(
+    label: string,
+    entity: EntityMetrics | undefined,
+    attrName: 'data-panel-metrics' | 'data-live-metrics',
+    attrKey: string,
+  ): HTMLSpanElement {
+    const pill = document.createElement('span');
+    pill.className = 'panel-metrics-pill';
+    pill.setAttribute(attrName, attrKey);
+    pill.dataset.metricsLabel = label;
+
+    const dot = document.createElement('span');
+    dot.className = 'panel-metrics-dot';
+    dot.setAttribute('aria-hidden', 'true');
+
+    const text = document.createElement('span');
+    text.className = 'panel-metrics-text';
+
+    pill.append(dot, text);
+    this.applyEntityMetricsToPill(pill, label, entity);
+    return pill;
+  }
+
+  private updatePerTabMetricsUI(metrics: SystemMetricsSnapshot): void {
+    const state = this.state;
+    if (!state) return;
+    const tr = this.tr();
+
+    // 1. Active tab counter in bottom bar
+    const isLives = state.activeSection === 'lives';
+    const activeGame = findActiveGame(state);
+    const activeTabName = isLives
+      ? tr.livesTabName
+      : (activeGame?.name ?? '');
+    const activeEntity: EntityMetrics | undefined = isLives
+      ? metrics.lives
+      : activeGame
+        ? metrics.byGame[activeGame.id]
+        : undefined;
+    const activeHasProc = Boolean(
+      activeEntity && (activeEntity.processCount > 0 || activeEntity.ramBytes > 0),
+    );
+    const activeRam = formatBytesCompact(activeEntity?.ramBytes ?? 0);
+    const activeCpu = formatCpuCompact(activeEntity?.cpuPercent ?? 0);
+    const activeAccent = isLives
+      ? 'var(--live-color, #ef4444)'
+      : (activeGame?.accentColor ?? 'var(--accent)');
+
+    this.tabMetricsDotEl.style.backgroundColor = activeAccent;
+    this.btnTabMetrics.classList.toggle('is-idle', !activeHasProc);
+    this.tabMetricsTextEl.textContent = activeHasProc
+      ? tr.tabMetricsActiveLabel(activeTabName, activeCpu, activeRam)
+      : `${activeTabName}: 0 MB`;
+    this.btnTabMetrics.title = tr.tabMetricsTooltip(
+      activeTabName,
+      activeCpu,
+      activeRam,
+      activeHasProc,
+    );
+
+    // 2. Top-bar tab tooltips (Lives + every game tab)
+    const openLivesCount = state.lives.openChannelIds.length;
+    const livesBaseTip =
+      openLivesCount > 0
+        ? tr.livesTabTooltipOpen(openLivesCount)
+        : tr.livesTabTooltipIdle;
+    const livesHasProc = metrics.lives.processCount > 0 || metrics.lives.ramBytes > 0;
+    this.btnLivesTab.title = livesHasProc
+      ? `${livesBaseTip}\nCPU ${formatCpuCompact(metrics.lives.cpuPercent)} · RAM ${formatBytesCompact(metrics.lives.ramBytes)}`
+      : livesBaseTip;
+
+    const tabEls = this.gameTabsEl.querySelectorAll<HTMLElement>('[data-game-tab]');
+    tabEls.forEach((tabEl) => {
+      const gid = tabEl.dataset.gameTab;
+      if (!gid) return;
+      const baseTip = tabEl.dataset.baseTitle ?? '';
+      const gm = metrics.byGame[gid];
+      const hasProc = Boolean(gm && (gm.processCount > 0 || gm.ramBytes > 0));
+      tabEl.title = hasProc && gm
+        ? `${baseTip}\nCPU ${formatCpuCompact(gm.cpuPercent)} · RAM ${formatBytesCompact(gm.ramBytes)}`
+        : `${baseTip}\n${tr.tabMetricsIdleSuffix}`;
+    });
+
+    // 3. In-place update of per-panel and per-live pills
+    const panelPills = this.panelLayerEl.querySelectorAll<HTMLElement>('[data-panel-metrics]');
+    panelPills.forEach((pill) => {
+      const key = pill.dataset.panelMetrics;
+      if (!key) return;
+      this.applyEntityMetricsToPill(
+        pill,
+        pill.dataset.metricsLabel ?? key,
+        metrics.byPanel[key],
+      );
+    });
+
+    const livePills = document.querySelectorAll<HTMLElement>('[data-live-metrics]');
+    livePills.forEach((pill) => {
+      const cid = pill.dataset.liveMetrics;
+      if (!cid) return;
+      this.applyEntityMetricsToPill(
+        pill,
+        pill.dataset.metricsLabel ?? cid,
+        metrics.byLive[cid],
+      );
+    });
+  }
+
+  private async openMetricsModal(): Promise<void> {
+    if (!this.state) return;
+    this.metricsModalOpen = true;
+    this.metricsModalEl.classList.remove('hidden');
+    if (this.lastMetrics) {
+      this.renderMetricsModal(this.lastMetrics);
+    }
+    await this.api.setModalOpen(true);
+    try {
+      const fresh = await this.api.getMetrics(true);
+      this.renderMetrics(fresh);
+    } catch {
+      // keep last cached snapshot if refresh fails
+    }
+  }
+
+  private async closeMetricsModal(): Promise<void> {
+    this.metricsModalOpen = false;
+    this.metricsModalEl.classList.add('hidden');
+    if (this.state?.modalOpen) {
+      await this.api.setModalOpen(false);
+    }
+  }
+
+  private renderMetricsModal(metrics: SystemMetricsSnapshot): void {
+    const state = this.state;
+    if (!state) return;
+    const tr = this.tr();
+
+    this.metricsModalTitleEl.textContent = tr.metricsModalTitle;
+    this.metricsModalSubtitleEl.textContent = tr.metricsModalSubtitle;
+    this.metricsModalByTabHeadingEl.textContent = tr.metricsModalByTabHeading;
+    this.btnMetricsModalRefresh.textContent = tr.metricsModalRefresh;
+    this.btnMetricsModalClearCache.textContent = tr.ramLabel;
+    this.btnMetricsModalDone.textContent = tr.metricsModalClose;
+
+    const appCpu = formatCpuCompact(metrics.appCpuPercent);
+    const appRam = formatBytesCompact(metrics.appRamBytes);
+    const hubDisk = metrics.hubDiskBytes > 0 ? formatBytesCompact(metrics.hubDiskBytes) : '…';
+    const sysUsed = formatBytesCompact(metrics.systemRamUsedBytes);
+    const sysTotal = formatBytesCompact(metrics.systemRamTotalBytes);
+    const sysPct =
+      metrics.systemRamTotalBytes > 0
+        ? Math.round((metrics.systemRamUsedBytes / metrics.systemRamTotalBytes) * 100)
+        : 0;
+    const diskFree =
+      metrics.diskFreeBytes !== null ? formatBytesCompact(metrics.diskFreeBytes) : null;
+
+    this.metricsModalSummaryEl.textContent = '';
+    const summaryCards = [
+      {
+        label: tr.metricsModalSummaryHub,
+        value: `${appRam} · CPU ${appCpu}`,
+        sub: tr.metricsModalProcesses(metrics.appProcessCount),
+      },
+      {
+        label: tr.metricsModalSummarySystem,
+        value: `${sysUsed} / ${sysTotal} (${sysPct}%)`,
+        sub: metrics.systemCpuPercent !== null ? `CPU ${metrics.systemCpuPercent}%` : '—',
+      },
+      {
+        label: tr.metricsModalSummaryDisk,
+        value: tr.metricsDiskShort(hubDisk),
+        sub: diskFree ? `${diskFree} livres` : '—',
+      },
+    ];
+    for (const card of summaryCards) {
+      const el = document.createElement('div');
+      el.className = 'metrics-summary-card';
+      const lbl = document.createElement('span');
+      lbl.className = 'metrics-summary-label';
+      lbl.textContent = card.label;
+      const val = document.createElement('strong');
+      val.className = 'metrics-summary-value';
+      val.textContent = card.value;
+      const sub = document.createElement('span');
+      sub.className = 'metrics-summary-sub';
+      sub.textContent = card.sub;
+      el.append(lbl, val, sub);
+      this.metricsModalSummaryEl.appendChild(el);
+    }
+
+    const profileMap = new Map(state.config.profiles.map((p) => [p.id, p]));
+
+    interface TabRowItem {
+      id: string;
+      name: string;
+      color: string;
+      isCurrent: boolean;
+      ramBytes: number;
+      cpuPercent: number;
+      processCount: number;
+      statusTag: string | null;
+      children: Array<{ label: string; ramBytes: number; cpuPercent: number }>;
+    }
+
+    const rows: TabRowItem[] = [];
+
+    // Lives tab row
+    const liveChildren = state.lives.openChannelIds.map((cid) => {
+      const panel = state.lives.panels[cid];
+      const lm = metrics.byLive[cid];
+      return {
+        label: panel?.name ?? cid,
+        ramBytes: lm?.ramBytes ?? 0,
+        cpuPercent: lm?.cpuPercent ?? 0,
+      };
+    });
+    rows.push({
+      id: '__lives__',
+      name: tr.livesTabName,
+      color: '#ef4444',
+      isCurrent: state.activeSection === 'lives',
+      ramBytes: metrics.lives.ramBytes,
+      cpuPercent: metrics.lives.cpuPercent,
+      processCount: metrics.lives.processCount,
+      statusTag:
+        state.lives.openChannelIds.length === 0 ? tr.metricsModalUnloaded : null,
+      children: liveChildren,
+    });
+
+    // Game tabs rows
+    for (const game of state.config.games) {
+      const gm = metrics.byGame[game.id];
+      const children: Array<{ label: string; ramBytes: number; cpuPercent: number }> = [];
+      for (const pid of game.profileIds) {
+        const key = `${game.id}:${pid}`;
+        const pm = metrics.byPanel[key];
+        if (!pm || (pm.processCount === 0 && pm.ramBytes === 0)) continue;
+        const prof = profileMap.get(pid);
+        const shortLabel = prof?.label
+          ? prof.label.replace(/\s*\([^)]*\)$/, '')
+          : pid.replace('profile-', 'P');
+        children.push({
+          label: shortLabel,
+          ramBytes: pm.ramBytes,
+          cpuPercent: pm.cpuPercent,
+        });
+      }
+      const isExternal = game.launchMode === 'external';
+      const hasProc = Boolean(gm && (gm.processCount > 0 || gm.ramBytes > 0));
+      rows.push({
+        id: game.id,
+        name: game.name,
+        color: game.accentColor ?? 'var(--accent)',
+        isCurrent: state.activeSection === 'games' && state.activeGameId === game.id,
+        ramBytes: gm?.ramBytes ?? 0,
+        cpuPercent: gm?.cpuPercent ?? 0,
+        processCount: gm?.processCount ?? 0,
+        statusTag: isExternal
+          ? tr.metricsModalExternal
+          : !hasProc
+            ? tr.metricsModalUnloaded
+            : null,
+        children,
+      });
+    }
+
+    rows.sort((a, b) => {
+      if (b.ramBytes !== a.ramBytes) return b.ramBytes - a.ramBytes;
+      if (b.cpuPercent !== a.cpuPercent) return b.cpuPercent - a.cpuPercent;
+      return a.name.localeCompare(b.name);
+    });
+
+    const maxRam = Math.max(
+      1,
+      metrics.appRamBytes,
+      ...rows.map((r) => r.ramBytes),
+    );
+
+    this.metricsModalTabsListEl.textContent = '';
+    for (const row of rows) {
+      const item = document.createElement('div');
+      item.className = 'metrics-tab-row';
+      if (row.isCurrent) item.classList.add('is-current');
+      if (row.ramBytes === 0 && row.processCount === 0) item.classList.add('is-idle');
+
+      const top = document.createElement('div');
+      top.className = 'metrics-tab-row-top';
+
+      const left = document.createElement('div');
+      left.className = 'metrics-tab-row-left';
+
+      const dot = document.createElement('span');
+      dot.className = 'metrics-tab-dot';
+      dot.style.backgroundColor = row.color;
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'metrics-tab-name';
+      nameEl.textContent = row.name;
+
+      left.append(dot, nameEl);
+
+      if (row.statusTag) {
+        const tag = document.createElement('span');
+        tag.className = 'metrics-tab-status';
+        tag.textContent = row.statusTag;
+        left.appendChild(tag);
+      } else if (row.processCount > 0) {
+        const procs = document.createElement('span');
+        procs.className = 'metrics-tab-status';
+        procs.textContent = tr.metricsModalProcesses(row.processCount);
+        left.appendChild(procs);
+      }
+
+      const right = document.createElement('div');
+      right.className = 'metrics-tab-row-stats';
+      right.textContent =
+        row.ramBytes > 0 || row.processCount > 0
+          ? `${formatBytesCompact(row.ramBytes)} · CPU ${formatCpuCompact(row.cpuPercent)}`
+          : '0 MB · 0%';
+
+      top.append(left, right);
+      item.appendChild(top);
+
+      if (row.ramBytes > 0) {
+        const barWrap = document.createElement('div');
+        barWrap.className = 'metrics-tab-bar-track';
+        const barFill = document.createElement('div');
+        barFill.className = 'metrics-tab-bar-fill';
+        const pct = Math.min(100, Math.max(2, Math.round((row.ramBytes / maxRam) * 100)));
+        barFill.style.width = `${pct}%`;
+        barFill.style.backgroundColor = row.color;
+        barWrap.appendChild(barFill);
+        item.appendChild(barWrap);
+      }
+
+      if (row.children.length > 0) {
+        const chips = document.createElement('div');
+        chips.className = 'metrics-tab-children';
+        for (const child of row.children) {
+          const chip = document.createElement('span');
+          chip.className = 'metrics-child-chip';
+          chip.textContent = `${child.label}: ${formatBytesCompact(child.ramBytes)} · ${formatCpuCompact(child.cpuPercent)}`;
+          chips.appendChild(chip);
+        }
+        item.appendChild(chips);
+      }
+
+      this.metricsModalTabsListEl.appendChild(item);
+    }
   }
 
   private runAction(promise: Promise<unknown>, fallbackMessage = 'Erro ao executar ação.'): void {
@@ -531,27 +937,38 @@ class IdleViewerController {
       this.runAction(this.api.toggleGlobalMute());
     });
 
+    this.btnTabMetrics.addEventListener('click', () => {
+      this.runAction(this.openMetricsModal());
+    });
+
     this.btnResourceMonitor.addEventListener('click', () => {
+      this.runAction(this.openMetricsModal());
+    });
+
+    this.metricsModalBackdropEl.addEventListener('click', () => {
+      this.runAction(this.closeMetricsModal());
+    });
+    this.btnMetricsModalClose.addEventListener('click', () => {
+      this.runAction(this.closeMetricsModal());
+    });
+    this.btnMetricsModalDone.addEventListener('click', () => {
+      this.runAction(this.closeMetricsModal());
+    });
+    this.btnMetricsModalRefresh.addEventListener('click', () => {
       this.runAction(
         this.api.getMetrics(true).then((metrics) => {
           this.renderMetrics(metrics);
+        }),
+      );
+    });
+    this.btnMetricsModalClearCache.addEventListener('click', () => {
+      this.runAction(
+        this.api.hibernateInactiveGames().then(async (count) => {
+          const metrics = await this.api.getMetrics(true);
+          this.renderMetrics(metrics);
           const tr = this.tr();
-          const sysPct =
-            metrics.systemRamTotalBytes > 0
-              ? Math.round((metrics.systemRamUsedBytes / metrics.systemRamTotalBytes) * 100)
-              : 0;
           this.showToast(
-            tr.metricsToast({
-              appCpu: `${Math.round(metrics.appCpuPercent)}%`,
-              sysCpu: metrics.systemCpuPercent,
-              appRam: formatBytesCompact(metrics.appRamBytes),
-              sysPct,
-              hubDisk: formatBytesCompact(metrics.hubDiskBytes),
-              diskFree:
-                metrics.diskFreeBytes !== null
-                  ? formatBytesCompact(metrics.diskFreeBytes)
-                  : null,
-            }),
+            count > 0 ? tr.toastRamHibernated(count) : tr.toastRamNone,
             'info',
           );
         }),
@@ -984,6 +1401,9 @@ class IdleViewerController {
       if (this.pendingDeleteGame) {
         event.preventDefault();
         this.runAction(this.closeDeleteGameConfirm());
+      } else if (this.metricsModalOpen) {
+        event.preventDefault();
+        this.runAction(this.closeMetricsModal());
       } else if (this.state.modalOpen) {
         event.preventDefault();
         this.runAction(this.closeModal());
@@ -1072,6 +1492,8 @@ class IdleViewerController {
       this.showToast(this.tr().deleteGameKeepOne);
       return;
     }
+    this.metricsModalOpen = false;
+    this.metricsModalEl.classList.add('hidden');
     this.pendingDeleteGame = game;
     this.confirmDeleteClearCheckbox.checked = false;
     this.populateDeleteConfirmModal(game);
@@ -1112,6 +1534,8 @@ class IdleViewerController {
 
   private async openModal(initialTab: 'games' | 'profiles' | 'extensions' = 'games'): Promise<void> {
     if (!this.state) return;
+    this.metricsModalOpen = false;
+    this.metricsModalEl.classList.add('hidden');
     this.activeModalTab = initialTab;
     this.initModalDrafts(this.state);
     this.detectedBrowserProfiles = await this.api.listBrowserProfiles().catch(() => []);
@@ -1246,7 +1670,8 @@ class IdleViewerController {
     }
 
     this.toggleMinimizeTray.checked = nextState.config.minimizeToTray !== false;
-    const showSettingsModal = nextState.modalOpen && !this.pendingDeleteGame;
+    const showSettingsModal =
+      nextState.modalOpen && !this.pendingDeleteGame && !this.metricsModalOpen;
     if (showSettingsModal && !wasModalOpen) {
       if (!this.gameDraft || this.profileDrafts.length === 0) {
         this.initModalDrafts(nextState);
@@ -1255,7 +1680,7 @@ class IdleViewerController {
       this.modalEl.classList.remove('hidden');
     } else if (!showSettingsModal && wasModalOpen) {
       this.modalEl.classList.add('hidden');
-      if (!this.pendingDeleteGame) {
+      if (!this.pendingDeleteGame && !this.metricsModalOpen) {
         this.gameDraft = null;
         this.profileDrafts = [];
       }
@@ -1266,6 +1691,13 @@ class IdleViewerController {
       this.modalEl.classList.add('hidden');
     }
     this.confirmDeleteModalEl.classList.toggle('hidden', !this.pendingDeleteGame);
+    this.metricsModalEl.classList.toggle('hidden', !this.metricsModalOpen);
+    if (this.lastMetrics) {
+      this.updatePerTabMetricsUI(this.lastMetrics);
+      if (this.metricsModalOpen) {
+        this.renderMetricsModal(this.lastMetrics);
+      }
+    }
   }
 
   private updateTabsOverflowState(): void {
@@ -1306,6 +1738,7 @@ class IdleViewerController {
       tab.className = 'game-tab';
       tab.setAttribute('role', 'tab');
       tab.tabIndex = 0;
+      tab.dataset.gameTab = game.id;
       const isActive = state.activeSection === 'games' && game.id === activeGame?.id;
       tab.setAttribute('aria-selected', String(isActive));
       if (isActive) {
@@ -1316,7 +1749,9 @@ class IdleViewerController {
         tab.style.setProperty('--tab-accent', game.accentColor);
       }
       const shortcutHint = index < 9 ? ` (Ctrl+${index + 1})` : '';
-      tab.title = tr.gameTabTitle(game.name, game.profileIds.length, shortcutHint);
+      const baseTitle = tr.gameTabTitle(game.name, game.profileIds.length, shortcutHint);
+      tab.dataset.baseTitle = baseTitle;
+      tab.title = baseTitle;
 
       const dot = document.createElement('span');
       dot.className = 'game-tab-dot';
@@ -1762,10 +2197,19 @@ class IdleViewerController {
 
       top.appendChild(titleWrap);
 
+      const statusRow = document.createElement('div');
+      statusRow.className = 'live-running-card-status-row';
       const statusInfo = this.describePlayerStatus(panel);
       const statusBadge = document.createElement('span');
       statusBadge.className = `live-player-badge ${statusInfo.className}`;
       statusBadge.textContent = statusInfo.label;
+      const liveCardMetricsPill = this.createPanelMetricsPill(
+        panel.name,
+        this.lastMetrics?.byLive[channelId],
+        'data-live-metrics',
+        channelId,
+      );
+      statusRow.append(statusBadge, liveCardMetricsPill);
 
       const actions = document.createElement('div');
       actions.className = 'live-running-card-actions';
@@ -1805,7 +2249,7 @@ class IdleViewerController {
       );
 
       actions.append(focusBtn, muteBtn, pinBtn, reloadBtn, externalBtn, closeBtn);
-      card.append(top, statusBadge, actions);
+      card.append(top, statusRow, actions);
       this.livesRunningCardsEl.appendChild(card);
     }
   }
@@ -1991,6 +2435,7 @@ class IdleViewerController {
     cell.className = 'panel-cell';
     if (isFocused) cell.classList.add('panel-cell--focused');
     if (hasError) cell.classList.add('panel-cell--error');
+    if (rect.width < 340) cell.classList.add('panel-cell--compact-live');
     cell.style.setProperty('--panel-accent', platform === 'twitch' ? '#9146ff' : '#53fc18');
     cell.style.left = `${rect.x}px`;
     cell.style.top = `${rect.y}px`;
@@ -2037,6 +2482,15 @@ class IdleViewerController {
 
     const actions = document.createElement('div');
     actions.className = 'panel-actions';
+
+    actions.appendChild(
+      this.createPanelMetricsPill(
+        panel?.name ?? rect.channelId,
+        this.lastMetrics?.byLive[rect.channelId],
+        'data-live-metrics',
+        rect.channelId,
+      ),
+    );
 
     actions.appendChild(
       createPanelButton(
@@ -2233,6 +2687,17 @@ class IdleViewerController {
 
     const actions = document.createElement('div');
     actions.className = 'panel-actions';
+
+    const panelKey = `${activeGame.id}:${rect.profileId}`;
+    const panelMetricsLabel = `${profile?.label ?? rect.profileId} (${activeGame.name})`;
+    actions.appendChild(
+      this.createPanelMetricsPill(
+        panelMetricsLabel,
+        this.lastMetrics?.byPanel[panelKey],
+        'data-panel-metrics',
+        panelKey,
+      ),
+    );
 
     if (hasError) {
       actions.appendChild(

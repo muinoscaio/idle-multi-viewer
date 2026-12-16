@@ -413,10 +413,23 @@
 
       <div class="bar-group bar-group--right">
         <button
+          id="btn-tab-metrics"
+          type="button"
+          class="ctrl-btn ctrl-btn--flat tab-metrics-btn"
+          title="Consumo separado da aba atual — clique para ver todas as abas"
+          aria-label="Consumo de CPU e RAM da aba atual"
+        >
+          <span id="tab-metrics-dot" class="tab-metrics-dot" aria-hidden="true"></span>
+          <span id="tab-metrics-text" class="tab-metrics-text">—</span>
+        </button>
+
+        <span class="bar-divider tab-metrics-divider" aria-hidden="true"></span>
+
+        <button
           id="btn-resource-monitor"
           type="button"
           class="ctrl-btn ctrl-btn--flat resource-monitor"
-          title="Monitor de CPU, RAM e disco — clique para atualizar"
+          title="Monitor de CPU, RAM e disco — clique para ver por aba e perfil"
           aria-label="Monitor de consumo de CPU, RAM e espaço em disco"
         >
           <span id="metrics-ram-dot" class="metrics-dot" aria-hidden="true"></span>
@@ -782,6 +795,53 @@
             </button>
             <button id="btn-confirm-delete-ok" type="button" class="btn btn-danger">
               Sim, remover aba
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div
+      id="metrics-modal"
+      class="modal hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="metrics-modal-title"
+    >
+      <div class="modal-backdrop" id="metrics-modal-backdrop"></div>
+      <div class="modal-dialog metrics-dialog">
+        <div class="modal-header">
+          <div class="metrics-modal-heading">
+            <h2 id="metrics-modal-title">Consumo por Aba e Perfil</h2>
+            <p id="metrics-modal-subtitle" class="metrics-modal-subtitle"></p>
+          </div>
+          <button
+            id="btn-metrics-modal-close"
+            type="button"
+            class="modal-close-btn"
+            title="Fechar (Esc)"
+            aria-label="Fechar monitor de recursos"
+          >
+            ✕
+          </button>
+        </div>
+        <div class="modal-body metrics-modal-body">
+          <div id="metrics-modal-summary" class="metrics-summary-grid"></div>
+          <div class="metrics-section-header">
+            <h3 id="metrics-modal-bytab-heading">Consumo separado por aba</h3>
+          </div>
+          <div id="metrics-modal-tabs-list" class="metrics-tabs-list"></div>
+          <div class="form-footer form-footer--between metrics-modal-footer">
+            <div class="metrics-modal-footer-left">
+              <button id="btn-metrics-modal-refresh" type="button" class="btn btn-secondary btn-sm">
+                ↻ Atualizar
+              </button>
+              <button id="btn-metrics-modal-clear-cache" type="button" class="btn btn-ghost btn-sm">
+                Limpar Cache
+              </button>
+            </div>
+            <button id="btn-metrics-modal-done" type="button" class="btn btn-primary btn-sm">
+              Fechar
             </button>
           </div>
         </div>

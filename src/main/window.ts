@@ -176,11 +176,19 @@ export function createMainWindow(): BaseWindow {
     onQuit: requestFullQuit,
   });
 
-  metrics = new ResourceMonitor(window, app.getPath('userData'), (snapshot) => {
-    if (!closing && !controls.isDestroyed()) {
-      controls.send(IPC_CHANNELS.onMetricsChanged, snapshot);
-    }
-  });
+  metrics = new ResourceMonitor(
+    window,
+    app.getPath('userData'),
+    (snapshot) => {
+      if (!closing && !controls.isDestroyed()) {
+        controls.send(IPC_CHANNELS.onMetricsChanged, snapshot);
+      }
+    },
+    {
+      getPanelProcessIds: () => panels.getPanelProcessIds(),
+      getLiveProcessIds: () => lives.getLiveProcessIds(),
+    },
+  );
   metrics.start();
 
   const unregisterIpc = registerIpc(

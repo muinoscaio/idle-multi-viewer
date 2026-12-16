@@ -120,6 +120,22 @@ export class LiveManager {
     return this.getAppConfig().lives ?? getDefaultLivesConfig();
   }
 
+  getLiveProcessIds(): Array<{ channelId: string; pid: number }> {
+    const list: Array<{ channelId: string; pid: number }> = [];
+    for (const [channelId, panel] of this.panels) {
+      if (panel.view.webContents.isDestroyed()) continue;
+      try {
+        const pid = panel.view.webContents.getOSProcessId();
+        if (Number.isInteger(pid) && pid > 0) {
+          list.push({ channelId, pid });
+        }
+      } catch {
+        // ignore if process not ready or destroyed
+      }
+    }
+    return list;
+  }
+
   private resolveSessionProfileId(): string | null {
     const raw = this.livesConfig.sessionProfileId;
     if (raw === null) return null;

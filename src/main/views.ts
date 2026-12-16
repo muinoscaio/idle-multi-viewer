@@ -123,6 +123,27 @@ export class PanelManager {
     return list;
   }
 
+  getPanelProcessIds(): Array<{ key: string; gameId: string; profileId: string; pid: number }> {
+    const list: Array<{ key: string; gameId: string; profileId: string; pid: number }> = [];
+    for (const [key, panel] of this.panels) {
+      if (panel.view.webContents.isDestroyed()) continue;
+      try {
+        const pid = panel.view.webContents.getOSProcessId();
+        if (Number.isInteger(pid) && pid > 0) {
+          list.push({
+            key,
+            gameId: panel.state.gameId,
+            profileId: panel.state.profileId,
+            pid,
+          });
+        }
+      } catch {
+        // ignore if process not ready or destroyed
+      }
+    }
+    return list;
+  }
+
   setSectionActive(active: boolean): void {
     if (this.sectionActive === active) return;
     this.sectionActive = active;

@@ -3,7 +3,18 @@ import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { app, type BaseWindow } from 'electron';
-import type { SystemMetricsSnapshot } from '../shared/metrics';
+import {
+  aggregateEntityMetrics,
+  type LiveProcessRef,
+  type PanelProcessRef,
+  type ProcessMetricSample,
+  type SystemMetricsSnapshot,
+} from '../shared/metrics';
+
+export interface ResourceMetricsProviders {
+  getPanelProcessIds: () => PanelProcessRef[];
+  getLiveProcessIds: () => LiveProcessRef[];
+}
 
 const RAM_POLL_MS = 5_000;
 const DISK_POLL_MS = 60_000;
@@ -58,6 +69,7 @@ export class ResourceMonitor {
     private readonly window: BaseWindow,
     private readonly userDataDir: string,
     private readonly onUpdate: (metrics: SystemMetricsSnapshot) => void,
+    private readonly providers?: ResourceMetricsProviders,
   ) {
     this.latest = this.collectRamOnly();
   }
@@ -148,6 +160,7 @@ export class ResourceMonitor {
     let rawCpuPercent = 0;
     let processCount = 0;
     const logicalCores = Math.max(1, os.cpus()?.length || 1);
+    const byPid = new Map<number, ProcessMetricSample>();
     try {
       const metrics = app.getAppMetrics();
       processCount = metrics.length;
@@ -156,18 +169,38 @@ export class ResourceMonitor {
         // - Linux: PSS from /proc/<pid>/smaps_rollup (avoids counting shared Chromium libs N times)
         // - Windows/macOS: privateBytes when reported > 0, else workingSetSize
         const pssKb = this.readLinuxProcessPssKb(proc.pid);
+        let procRamKb: number;
         if (pssKb !== null) {
-          appRamKb += pssKb;
+          procRamKb = pssKb;
         } else if (proc.memory?.privateBytes && proc.memory.privateBytes > 0) {
-          appRamKb += proc.memory.privateBytes;
+          procRamKb = proc.memory.privateBytes;
         } else {
-          appRamKb += proc.memory?.workingSetSize ?? 0;
+          procRamKb = proc.memory?.workingSetSize ?? 0;
         }
-        rawCpuPercent += proc.cpu?.percentCPUUsage ?? 0;
+        const procRawCpu = proc.cpu?.percentCPUUsage ?? 0;
+        appRamKb += procRamKb;
+        rawCpuPercent += procRawCpu;
+        if (proc.pid > 0) {
+          byPid.set(proc.pid, {
+            ramBytes: Math.max(0, Math.round(procRamKb * 1024)),
+            cpuPercent: Math.min(100, Math.max(0, procRawCpu / logicalCores)),
+          });
+        }
       }
     } catch {
       // ignore if app metrics unavailable
     }
+
+    let panelRefs: PanelProcessRef[] = [];
+    let liveRefs: LiveProcessRef[] = [];
+    try {
+      panelRefs = this.providers?.getPanelProcessIds() ?? [];
+      liveRefs = this.providers?.getLiveProcessIds() ?? [];
+    } catch {
+      // ignore provider lookup errors during teardown
+    }
+
+    const entities = aggregateEntityMetrics(byPid, panelRefs, liveRefs);
 
     const appCpuPercent = Math.min(
       100,
@@ -187,6 +220,10 @@ export class ResourceMonitor {
       hubDiskBytes: this.cachedHubDiskBytes,
       diskFreeBytes: this.cachedDiskFreeBytes,
       diskTotalBytes: this.cachedDiskTotalBytes,
+      byGame: entities.byGame,
+      byPanel: entities.byPanel,
+      lives: entities.lives,
+      byLive: entities.byLive,
       updatedAt: Date.now(),
     };
   }
