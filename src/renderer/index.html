@@ -575,6 +575,16 @@
               </button>
               <button
                 type="button"
+                id="modal-tab-catalog"
+                class="modal-tab"
+                role="tab"
+                aria-selected="false"
+                data-tab="catalog"
+              >
+                📚 Catálogo
+              </button>
+              <button
+                type="button"
                 id="modal-tab-profiles"
                 class="modal-tab"
                 role="tab"
@@ -727,6 +737,31 @@
                   </div>
                 </div>
               </form>
+            </div>
+          </section>
+
+          <section
+            id="tab-catalog"
+            class="tab-panel hidden"
+            role="tabpanel"
+            aria-labelledby="modal-tab-catalog"
+          >
+            <div class="catalog-panel">
+              <div class="catalog-toolbar">
+                <div id="catalog-filter-pills" class="catalog-filter-pills" role="group" aria-label="Filtrar catálogo">
+                  <button type="button" class="btn btn-sm btn-primary" data-cat-filter="all">Todos</button>
+                  <button type="button" class="btn btn-sm btn-ghost" data-cat-filter="br-idle">Idle BR</button>
+                  <button type="button" class="btn btn-sm btn-ghost" data-cat-filter="global-mmo">MMO Global</button>
+                  <button type="button" class="btn btn-sm btn-ghost" data-cat-filter="web3">Web3 / Wallet</button>
+                </div>
+                <input
+                  id="catalog-search-input"
+                  type="search"
+                  class="catalog-search-input"
+                  placeholder="Buscar jogo no catálogo..."
+                />
+              </div>
+              <div id="catalog-grid" class="catalog-grid"></div>
             </div>
           </section>
 

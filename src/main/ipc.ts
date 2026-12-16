@@ -1,5 +1,6 @@
 import { ipcMain, type IpcMainInvokeEvent, type WebContents } from 'electron';
 import { isValidHttpUrl, validateAndNormalizeConfig } from '../config/store';
+import { GAME_CATALOG } from '../shared/catalog';
 import { isHunteraGame } from '../shared/huntera';
 import { IPC_CHANNELS, type IpcChannel } from '../shared/ipc';
 import {
@@ -485,6 +486,7 @@ export function registerIpc(
     return hunteraEco.testDiscordWebhook(webhookUrl as string | undefined);
   });
 
+  handle(IPC_CHANNELS.getGameCatalog, () => [...GAME_CATALOG]);
   handle(IPC_CHANNELS.getMetrics, (includeDisk) => metrics.refresh(includeDisk === true));
 
   return () => {

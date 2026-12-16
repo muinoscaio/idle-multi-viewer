@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import type { GameCatalogEntry } from '../shared/catalog';
 import type { InstalledExtensionInfo } from '../shared/extensions';
 import type { DetectedBrowserProfile } from '../shared/external-browser';
 import type { HunteraEcoAlertsConfig } from '../shared/huntera';
@@ -91,6 +92,7 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   hunteraSetAlerts: 'idle-viewer:huntera-set-alerts',
   hunteraUpdateAlertsConfig: 'idle-viewer:huntera-update-alerts-config',
   hunteraTestDiscordWebhook: 'idle-viewer:huntera-test-discord-webhook',
+  getGameCatalog: 'idle-viewer:get-game-catalog',
   getMetrics: 'idle-viewer:get-metrics',
   onMetricsChanged: 'idle-viewer:metrics-changed',
 };
@@ -372,6 +374,10 @@ const api: IdleViewerApi = {
     webhookUrl?: string,
   ): Promise<{ ok: boolean; error?: string }> {
     return ipcRenderer.invoke(IPC_CHANNELS.hunteraTestDiscordWebhook, webhookUrl);
+  },
+
+  getGameCatalog(): Promise<GameCatalogEntry[]> {
+    return ipcRenderer.invoke(IPC_CHANNELS.getGameCatalog);
   },
 
   getMetrics(includeDisk = false): Promise<SystemMetricsSnapshot> {

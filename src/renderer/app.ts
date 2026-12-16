@@ -1,3 +1,4 @@
+import type { GameCatalogEntry } from '../shared/catalog.js';
 import type { DetectedBrowserProfile } from '../shared/external-browser.js';
 import type { HunteraEcoProfileSnapshot } from '../shared/huntera.js';
 import type { IdleViewerApi } from '../shared/ipc.js';
@@ -259,7 +260,10 @@ function createPanelButton(
 class IdleViewerController {
   private readonly api: IdleViewerApi;
   private state: ViewerStateSnapshot | null = null;
-  private activeModalTab: 'games' | 'profiles' | 'extensions' = 'games';
+  private activeModalTab: 'games' | 'catalog' | 'profiles' | 'extensions' = 'games';
+  private catalogEntries: GameCatalogEntry[] = [];
+  private catalogFilter: 'all' | 'br-idle' | 'global-mmo' | 'web3' = 'all';
+  private catalogQuery = '';
   private gameDraft: GameDraft | null = null;
   private profileDrafts: ProfileConfig[] = [];
   private detectedBrowserProfiles: DetectedBrowserProfile[] = [];
@@ -412,9 +416,14 @@ class IdleViewerController {
   private readonly btnCheckUpdates = getRequiredElement<HTMLButtonElement>('btn-check-updates');
   private readonly btnModalClose = getRequiredElement<HTMLButtonElement>('btn-modal-close');
   private readonly modalTabGames = getRequiredElement<HTMLButtonElement>('modal-tab-games');
+  private readonly modalTabCatalog = getRequiredElement<HTMLButtonElement>('modal-tab-catalog');
   private readonly modalTabProfiles = getRequiredElement<HTMLButtonElement>('modal-tab-profiles');
   private readonly modalTabExtensions = getRequiredElement<HTMLButtonElement>('modal-tab-extensions');
   private readonly tabGamesEl = getRequiredElement<HTMLElement>('tab-games');
+  private readonly tabCatalogEl = getRequiredElement<HTMLElement>('tab-catalog');
+  private readonly catalogFilterPillsEl = getRequiredElement<HTMLElement>('catalog-filter-pills');
+  private readonly catalogSearchInput = getRequiredElement<HTMLInputElement>('catalog-search-input');
+  private readonly catalogGridEl = getRequiredElement<HTMLElement>('catalog-grid');
   private readonly tabProfilesEl = getRequiredElement<HTMLElement>('tab-profiles');
   private readonly tabExtensionsEl = getRequiredElement<HTMLElement>('tab-extensions');
   private readonly toggleMinimizeTray = getRequiredElement<HTMLInputElement>('toggle-minimize-tray');
@@ -1508,6 +1517,26 @@ class IdleViewerController {
     this.modalTabGames.addEventListener('click', () => {
       this.switchModalTab('games');
     });
+    this.modalTabCatalog.addEventListener('click', () => {
+      this.switchModalTab('catalog');
+      this.ensureCatalogLoaded();
+    });
+    this.catalogFilterPillsEl.addEventListener('click', (event) => {
+      const btn = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>('button[data-cat-filter]');
+      if (!btn) return;
+      const val = btn.dataset.catFilter as 'all' | 'br-idle' | 'global-mmo' | 'web3' | undefined;
+      if (!val) return;
+      this.catalogFilter = val;
+      for (const pill of this.catalogFilterPillsEl.querySelectorAll<HTMLButtonElement>('button[data-cat-filter]')) {
+        const active = pill.dataset.catFilter === val;
+        pill.className = `btn btn-sm ${active ? 'btn-primary' : 'btn-ghost'}`;
+      }
+      this.renderGameCatalog();
+    });
+    this.catalogSearchInput.addEventListener('input', () => {
+      this.catalogQuery = this.catalogSearchInput.value.trim().toLowerCase();
+      this.renderGameCatalog();
+    });
 
     this.modalTabProfiles.addEventListener('click', () => {
       this.switchModalTab('profiles');
@@ -1778,20 +1807,146 @@ class IdleViewerController {
     this.gameNameInput.focus();
   }
 
-  private switchModalTab(tab: 'games' | 'profiles' | 'extensions'): void {
+  private switchModalTab(tab: 'games' | 'catalog' | 'profiles' | 'extensions'): void {
     this.activeModalTab = tab;
     const isGames = tab === 'games';
+    const isCatalog = tab === 'catalog';
     const isProfiles = tab === 'profiles';
     const isExtensions = tab === 'extensions';
     this.modalTabGames.classList.toggle('active', isGames);
     this.modalTabGames.setAttribute('aria-selected', String(isGames));
+    this.modalTabCatalog.classList.toggle('active', isCatalog);
+    this.modalTabCatalog.setAttribute('aria-selected', String(isCatalog));
     this.modalTabProfiles.classList.toggle('active', isProfiles);
     this.modalTabProfiles.setAttribute('aria-selected', String(isProfiles));
     this.modalTabExtensions.classList.toggle('active', isExtensions);
     this.modalTabExtensions.setAttribute('aria-selected', String(isExtensions));
     this.tabGamesEl.classList.toggle('hidden', !isGames);
+    this.tabCatalogEl.classList.toggle('hidden', !isCatalog);
     this.tabProfilesEl.classList.toggle('hidden', !isProfiles);
     this.tabExtensionsEl.classList.toggle('hidden', !isExtensions);
+    if (isCatalog) {
+      this.ensureCatalogLoaded();
+    }
+  }
+
+  private ensureCatalogLoaded(): void {
+    if (this.catalogEntries.length > 0) {
+      this.renderGameCatalog();
+      return;
+    }
+    void this.api
+      .getGameCatalog()
+      .then((items) => {
+        this.catalogEntries = items;
+        this.renderGameCatalog();
+      })
+      .catch(() => {});
+  }
+
+  private renderGameCatalog(): void {
+    const state = this.state;
+    this.catalogGridEl.textContent = '';
+    if (!state) return;
+    const existingIds = new Set(state.config.games.map((g) => g.id));
+    const existingHosts = new Set(
+      state.config.games
+        .map((g) => {
+          try {
+            return new URL(g.url).hostname.replace(/^www\./, '').toLowerCase();
+          } catch {
+            return '';
+          }
+        })
+        .filter(Boolean),
+    );
+    const filtered = this.catalogEntries.filter((entry) => {
+      if (this.catalogFilter !== 'all' && entry.category !== this.catalogFilter) return false;
+      if (this.catalogQuery) {
+        const hay = `${entry.name} ${entry.description} ${entry.tags.join(' ')}`.toLowerCase();
+        if (!hay.includes(this.catalogQuery)) return false;
+      }
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'huntera-empty';
+      empty.textContent = 'Nenhum jogo encontrado com esse filtro.';
+      this.catalogGridEl.appendChild(empty);
+      return;
+    }
+
+    for (const entry of filtered) {
+      const entryHost = (() => {
+        try {
+          return new URL(entry.url).hostname.replace(/^www\./, '').toLowerCase();
+        } catch {
+          return '';
+        }
+      })();
+      const installed = existingIds.has(entry.id) || (entryHost !== '' && existingHosts.has(entryHost));
+
+      const card = document.createElement('div');
+      card.className = 'catalog-card';
+
+      const head = document.createElement('div');
+      head.className = 'catalog-card-head';
+      const titleWrap = document.createElement('div');
+      titleWrap.className = 'catalog-card-title';
+      const dot = document.createElement('span');
+      dot.className = 'game-tab-dot';
+      dot.style.backgroundColor = entry.accentColor;
+      const name = document.createElement('strong');
+      name.textContent = entry.name;
+      titleWrap.append(dot, name);
+
+      const actionBtn = document.createElement('button');
+      actionBtn.type = 'button';
+      actionBtn.className = `btn btn-sm ${installed ? 'btn-ghost' : 'btn-primary'}`;
+      actionBtn.disabled = installed;
+      actionBtn.textContent = installed ? '✓ Adicionado' : '+ Adicionar';
+      if (!installed) {
+        actionBtn.addEventListener('click', () => {
+          const firstProfileId = state.config.profiles[0]?.id;
+          if (!firstProfileId) return;
+          const nextGame: GameConfig = {
+            id: entry.id,
+            name: entry.name,
+            url: entry.url,
+            profileIds: [firstProfileId],
+            layoutMode: 'single-full',
+            accentColor: entry.accentColor,
+            launchMode: entry.launchMode,
+            keepBackgroundFps: entry.keepBackgroundFps,
+          };
+          this.runAction(
+            this.api.addGame(nextGame).then((next) => {
+              this.render(next);
+              this.renderGameCatalog();
+              this.showToast(`${entry.name} adicionado ao hub!`, 'info');
+            }),
+          );
+        });
+      }
+      head.append(titleWrap, actionBtn);
+
+      const desc = document.createElement('p');
+      desc.className = 'catalog-card-desc';
+      desc.textContent = entry.description;
+
+      const tagsRow = document.createElement('div');
+      tagsRow.className = 'catalog-card-tags';
+      for (const tag of entry.tags) {
+        const pill = document.createElement('span');
+        pill.className = 'huntera-meta-chip';
+        pill.textContent = tag;
+        tagsRow.appendChild(pill);
+      }
+
+      card.append(head, desc, tagsRow);
+      this.catalogGridEl.appendChild(card);
+    }
   }
 
   private render(nextState: ViewerStateSnapshot): void {

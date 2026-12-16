@@ -1,3 +1,4 @@
+import type { GameCatalogEntry } from './catalog';
 import type { InstalledExtensionInfo } from './extensions';
 import type { DetectedBrowserProfile } from './external-browser';
 import type { HunteraEcoAlertsConfig } from './huntera';
@@ -87,6 +88,7 @@ export const IPC_CHANNELS = {
   hunteraSetAlerts: 'idle-viewer:huntera-set-alerts',
   hunteraUpdateAlertsConfig: 'idle-viewer:huntera-update-alerts-config',
   hunteraTestDiscordWebhook: 'idle-viewer:huntera-test-discord-webhook',
+  getGameCatalog: 'idle-viewer:get-game-catalog',
   getMetrics: 'idle-viewer:get-metrics',
   onMetricsChanged: 'idle-viewer:metrics-changed',
 } as const;
@@ -174,6 +176,7 @@ export interface IdleViewerApi {
   hunteraTestDiscordWebhook(
     webhookUrl?: string,
   ): Promise<{ ok: boolean; error?: string }>;
+  getGameCatalog(): Promise<GameCatalogEntry[]>;
   getMetrics(includeDisk?: boolean): Promise<SystemMetricsSnapshot>;
   onMetricsChanged(listener: (metrics: SystemMetricsSnapshot) => void): () => void;
 }
