@@ -102,6 +102,7 @@ describe('config store', () => {
         version: 1,
         activeGameId: 'custom-idle',
         globalMuted: true,
+        minimizeToTray: true,
         theme: 'dark',
         profiles: [
           {

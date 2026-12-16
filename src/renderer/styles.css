@@ -554,6 +554,147 @@ select:focus-visible {
   padding: 3px 8px;
 }
 
+.tray-setting-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background-color: var(--surface-elevated);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.tray-setting-row input {
+  margin-top: 2px;
+  accent-color: var(--accent);
+}
+
+.extensions-tab-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.extensions-actions-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.extensions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.extensions-empty {
+  padding: 24px 18px;
+  text-align: center;
+  border: 1px dashed var(--border-strong);
+  border-radius: 10px;
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.extension-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px 15px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background-color: var(--surface-elevated);
+}
+
+.extension-card--disabled {
+  opacity: 0.72;
+}
+
+.extension-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.extension-card-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.extension-card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.extension-status {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+}
+
+.extension-status--on {
+  color: var(--success);
+  background-color: var(--success-bg);
+  border-color: var(--success-border);
+}
+
+.extension-status--err {
+  color: var(--danger);
+  background-color: var(--danger-bg);
+  border-color: var(--danger-border);
+}
+
+.extension-card-desc {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.extension-card-error {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--danger);
+}
+
+.extension-card-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.extension-popups-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.extension-popups-label {
+  font-size: 11.5px;
+  color: var(--text-dim);
+  margin-right: 4px;
+}
+
 /* ==========================================================================
    Global Controls (Right side of Top Bar)
    ========================================================================== */

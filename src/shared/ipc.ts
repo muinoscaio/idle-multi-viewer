@@ -1,3 +1,4 @@
+import type { InstalledExtensionInfo } from './extensions';
 import type { DetectedBrowserProfile } from './external-browser';
 import type {
   ActiveSection,
@@ -38,6 +39,8 @@ export const IPC_CHANNELS = {
   setGameZoom: 'idle-viewer:set-game-zoom',
   togglePanelMute: 'idle-viewer:toggle-panel-mute',
   toggleGlobalMute: 'idle-viewer:toggle-global-mute',
+  setMinimizeToTray: 'idle-viewer:set-minimize-to-tray',
+  hideToTray: 'idle-viewer:hide-to-tray',
   setTheme: 'idle-viewer:set-theme',
   openPanelDevTools: 'idle-viewer:open-panel-devtools',
   focusPanelPopup: 'idle-viewer:focus-panel-popup',
@@ -68,6 +71,11 @@ export const IPC_CHANNELS = {
   updateCheck: 'idle-viewer:update-check',
   updateInstall: 'idle-viewer:update-install',
   updateOpenRelease: 'idle-viewer:update-open-release',
+  extInstallArchive: 'idle-viewer:ext-install-archive',
+  extInstallFolder: 'idle-viewer:ext-install-folder',
+  extToggle: 'idle-viewer:ext-toggle',
+  extRemove: 'idle-viewer:ext-remove',
+  extOpenPopup: 'idle-viewer:ext-open-popup',
 } as const;
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS];
@@ -100,6 +108,8 @@ export interface IdleViewerApi {
   setGameZoom(gameId: string, zoomFactor: number): Promise<ViewerStateSnapshot>;
   togglePanelMute(gameId: string, profileId: ProfileId): Promise<ViewerStateSnapshot>;
   toggleGlobalMute(): Promise<ViewerStateSnapshot>;
+  setMinimizeToTray(enabled: boolean): Promise<ViewerStateSnapshot>;
+  hideToTray(): Promise<void>;
   setTheme(theme: AppTheme): Promise<ViewerStateSnapshot>;
   openPanelDevTools(gameId: string, profileId: ProfileId): Promise<void>;
   focusPanelPopup(gameId: string, profileId: ProfileId): Promise<void>;
@@ -134,6 +144,11 @@ export interface IdleViewerApi {
   checkForUpdates(manual?: boolean): Promise<UpdateSnapshot>;
   installUpdate(): Promise<UpdateSnapshot>;
   openUpdateReleasePage(): Promise<void>;
+  installExtensionArchive(): Promise<InstalledExtensionInfo | null>;
+  installExtensionFolder(): Promise<InstalledExtensionInfo | null>;
+  toggleExtension(slug: string, enabled: boolean): Promise<ViewerStateSnapshot>;
+  removeExtension(slug: string): Promise<ViewerStateSnapshot>;
+  openExtensionPopup(slug: string, profileId: ProfileId): Promise<void>;
 }
 
 declare global {

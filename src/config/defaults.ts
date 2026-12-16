@@ -96,6 +96,7 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
     profileIds: [...game.profileIds],
   })),
   globalMuted: false,
+  minimizeToTray: true,
   theme: 'dark',
   lives: {
     ...DEFAULT_LIVES_CONFIG,

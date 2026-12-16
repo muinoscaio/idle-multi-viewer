@@ -16,8 +16,10 @@ import {
   type ProfileConfig,
   type ViewerStateSnapshot,
 } from '../shared/types';
+import type { ExtensionManager } from './extensions';
 import { listInstalledBrowserProfiles } from './external-browser';
 import type { LiveManager } from './lives';
+import type { AppTray } from './tray';
 import type { AppUpdater } from './updater';
 import type { PanelManager } from './views';
 
@@ -90,6 +92,8 @@ export function registerIpc(
   panels: PanelManager,
   lives: LiveManager,
   updater: AppUpdater,
+  extensions: ExtensionManager,
+  tray: AppTray,
   getSnapshot: () => ViewerStateSnapshot,
   setActiveSection: (section: ActiveSection) => void,
   persist: (config: AppConfig) => AppConfig,
@@ -185,7 +189,17 @@ export function registerIpc(
   });
   state(IPC_CHANNELS.setGameZoom, (id, value) => panels.setGameZoom(game(id).id, zoom(value)));
   state(IPC_CHANNELS.togglePanelMute, panelAction((id, pid) => panels.togglePanelMute(id, pid)));
-  state(IPC_CHANNELS.toggleGlobalMute, () => panels.toggleGlobalMute(persist));
+  state(IPC_CHANNELS.toggleGlobalMute, () => {
+    panels.toggleGlobalMute(persist);
+    tray.refreshMenu();
+  });
+  state(IPC_CHANNELS.setMinimizeToTray, (enabled) => {
+    requireValid(typeof enabled === 'boolean', 'Valor inválido para bandeja');
+    save({ ...config(), minimizeToTray: enabled });
+  });
+  handle(IPC_CHANNELS.hideToTray, () => {
+    tray.hideToTray(true);
+  });
   state(IPC_CHANNELS.setTheme, (theme) => {
     requireValid(theme === 'dark' || theme === 'light', 'Tema inválido');
     save({ ...config(), theme });
@@ -207,6 +221,7 @@ export function registerIpc(
     save(
       validateAndNormalizeConfig({
         ...value,
+        minimizeToTray: value.minimizeToTray ?? config().minimizeToTray,
         theme: value.theme ?? config().theme,
         lives: value.lives ?? config().lives,
       }),
@@ -232,9 +247,10 @@ export function registerIpc(
     requireValid(current.games.length > 1, 'Mantenha pelo menos um jogo cadastrado');
     save({ ...current, games: current.games.filter((entry) => entry !== target) });
   });
-  state(IPC_CHANNELS.updateProfiles, (value) => {
+  state(IPC_CHANNELS.updateProfiles, async (value) => {
     validateProfiles(value);
     save({ ...config(), profiles: value });
+    await extensions.syncAllProfiles();
   });
 
   // Lives IPC handlers
@@ -322,6 +338,26 @@ export function registerIpc(
   handle(IPC_CHANNELS.updateCheck, (manual) => updater.checkForUpdates(manual !== false));
   handle(IPC_CHANNELS.updateInstall, () => updater.installUpdate());
   handle(IPC_CHANNELS.updateOpenRelease, () => updater.openReleasePage());
+
+  handle(IPC_CHANNELS.extInstallArchive, () => extensions.installFromArchive());
+  handle(IPC_CHANNELS.extInstallFolder, () => extensions.installFromFolder());
+  state(IPC_CHANNELS.extToggle, async (slug, enabled) => {
+    requireValid(isText(slug), 'Extensão inválida');
+    requireValid(typeof enabled === 'boolean', 'Estado de extensão inválido');
+    await extensions.toggleExtension(slug, enabled);
+  });
+  state(IPC_CHANNELS.extRemove, (slug) => {
+    requireValid(isText(slug), 'Extensão inválida');
+    extensions.removeExtension(slug);
+  });
+  handle(IPC_CHANNELS.extOpenPopup, (slug, profileId) => {
+    requireValid(isText(slug), 'Extensão inválida');
+    requireValid(
+      isText(profileId) && config().profiles.some((p) => p.id === profileId),
+      'Perfil inválido',
+    );
+    return extensions.openExtensionPopup(slug, profileId);
+  });
 
   return () => {
     for (const channel of channels) ipcMain.removeHandler(channel);

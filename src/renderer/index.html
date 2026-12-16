@@ -192,6 +192,16 @@
         </button>
 
         <button
+          id="btn-hide-tray"
+          type="button"
+          class="ctrl-btn ctrl-btn--ghost ctrl-btn--icon-only"
+          title="Minimizar para a bandeja (mantém jogos e lives rodando em segundo plano)"
+          aria-label="Minimizar para a bandeja"
+        >
+          <span class="btn-icon" aria-hidden="true">⏼</span>
+        </button>
+
+        <button
           id="btn-update-app"
           type="button"
           class="ctrl-btn ctrl-btn--version"
@@ -449,6 +459,16 @@
               >
                 Perfis
               </button>
+              <button
+                type="button"
+                id="modal-tab-extensions"
+                class="modal-tab"
+                role="tab"
+                aria-selected="false"
+                data-tab="extensions"
+              >
+                Extensões
+              </button>
             </div>
           </div>
           <div class="modal-header-right">
@@ -594,6 +614,13 @@
                 <strong>Modo Chrome/Edge (Login Google / Ronin):</strong> escolha abaixo se cada perfil abre numa <strong>pasta isolada do hub</strong> ou se usa um <strong>perfil já existente do seu Chrome/Edge</strong> (via <code>--profile-directory</code> oficial, sem copiar cookies).
               </div>
 
+              <label class="tray-setting-row">
+                <input id="toggle-minimize-tray" type="checkbox" checked />
+                <span>
+                  <strong>Minimizar para a bandeja ao fechar (X)</strong> — mantém seus jogos idle e lives rodando em segundo plano (clique direito no ícone da bandeja → <em>Sair completamente</em> para encerrar).
+                </span>
+              </label>
+
               <div id="profiles-list" class="profiles-editor-list"></div>
 
               <div id="profiles-form-error" class="form-error hidden" role="alert"></div>
@@ -615,6 +642,31 @@
                 </button>
               </div>
             </form>
+          </section>
+
+          <section
+            id="tab-extensions"
+            class="tab-panel hidden"
+            role="tabpanel"
+            aria-labelledby="modal-tab-extensions"
+          >
+            <div class="extensions-tab-layout">
+              <div class="info-banner">
+                Carregue extensões do Chrome diretamente nos perfis isolados do hub (<code>P1–P4</code>), como carteiras (ex.: <strong>Ronin Wallet</strong>) ou utilitários, usando um pacote <code>.crx</code> / <code>.zip</code> ou pasta descompactada (com <code>manifest.json</code>).<br />
+                <em>Nota:</em> o Electron suporta a maioria das APIs padrão de extensões; se alguma extensão exigir APIs exclusivas do Chrome, use o botão <strong>🌐 Janela normal (extensões)</strong> no Modo Chrome/Edge.
+              </div>
+
+              <div class="extensions-actions-bar">
+                <button id="btn-ext-install-archive" type="button" class="btn btn-primary btn-sm">
+                  + Instalar .crx / .zip
+                </button>
+                <button id="btn-ext-install-folder" type="button" class="btn btn-secondary btn-sm">
+                  + Instalar pasta (manifest.json)
+                </button>
+              </div>
+
+              <div id="extensions-list" class="extensions-list"></div>
+            </div>
           </section>
         </div>
       </div>

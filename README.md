@@ -6,7 +6,11 @@ Hub desktop multi-perfil em **Electron + TypeScript** para rodar, organizar e al
 
 ## Principais recursos
 
-- **⬇ Atualização automática em 1 clique pelo GitHub (`v1.2.1`):**
+- **⏼ Bandeja do Sistema (System Tray) (`v1.3.0`):**
+  - Feche ou clique em **`⏼`** no topo para ocultar a janela para a bandeja mantendo seus jogos idle e lives rodando em segundo plano. Menu rápido na bandeja para mostrar/ocultar, mutar áudio global, economizar RAM, verificar atualizações ou encerrar completamente (configurável em **⚙ Configurar → Perfis**).
+- **🧩 Gerenciador de Extensões do Chrome por Perfil (`v1.3.0`):**
+  - Em **⚙ Configurar → Extensões**, instale extensões `.crx`, `.zip` ou pastas descompactadas (`manifest.json`) — como carteiras (**Ronin Wallet**) e utilitários — carregadas automaticamente em cada perfil isolado (`P1–P4`), com botões para abrir o popup da extensão diretamente na sessão de cada perfil.
+- **⬇ Atualização automática em 1 clique pelo GitHub (`v1.2.4`):**
   - Verifica novas versões automaticamente ao abrir o app (e também em **⚙ Configurar → ↻ Verificar atualizações**). Quando sair atualização, aparece o botão **`⬇ vX.Y.Z`** na barra superior: 1 clique baixa e inicia o instalador no Windows (`Setup.exe` / `Portable.exe`) ou atualiza o `AppImage` no Linux preservando todos os seus perfis e logins.
 - **🌐 Modo Híbrido — Chrome/Edge Oficial em Grade (`v1.2.3`):**
   - Jogos que aceitam login tradicional rodam direto dentro do app Electron; já jogos que exigem **Login Google ou Ronin Wallet** (como o **Farm Ricochet**, já configurado assim por padrão — e ativável em qualquer jogo em **⚙ Configurar → Modo de abertura**) abrem em **janelas limpas (`--app`) do Chrome ou Edge oficial instalado no seu PC**, posicionadas automaticamente em grade (`1×1`, `2×2`, `2+1`).

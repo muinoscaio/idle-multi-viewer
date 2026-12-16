@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import type { InstalledExtensionInfo } from '../shared/extensions';
 import type { DetectedBrowserProfile } from '../shared/external-browser';
 import type { IPC_CHANNELS as SharedIpcChannels, IdleViewerApi } from '../shared/ipc';
 import type {
@@ -42,6 +43,8 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   setGameZoom: 'idle-viewer:set-game-zoom',
   togglePanelMute: 'idle-viewer:toggle-panel-mute',
   toggleGlobalMute: 'idle-viewer:toggle-global-mute',
+  setMinimizeToTray: 'idle-viewer:set-minimize-to-tray',
+  hideToTray: 'idle-viewer:hide-to-tray',
   setTheme: 'idle-viewer:set-theme',
   openPanelDevTools: 'idle-viewer:open-panel-devtools',
   focusPanelPopup: 'idle-viewer:focus-panel-popup',
@@ -72,6 +75,11 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   updateCheck: 'idle-viewer:update-check',
   updateInstall: 'idle-viewer:update-install',
   updateOpenRelease: 'idle-viewer:update-open-release',
+  extInstallArchive: 'idle-viewer:ext-install-archive',
+  extInstallFolder: 'idle-viewer:ext-install-folder',
+  extToggle: 'idle-viewer:ext-toggle',
+  extRemove: 'idle-viewer:ext-remove',
+  extOpenPopup: 'idle-viewer:ext-open-popup',
 };
 
 const api: IdleViewerApi = {
@@ -163,6 +171,14 @@ const api: IdleViewerApi = {
 
   toggleGlobalMute(): Promise<ViewerStateSnapshot> {
     return ipcRenderer.invoke(IPC_CHANNELS.toggleGlobalMute);
+  },
+
+  setMinimizeToTray(enabled: boolean): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.setMinimizeToTray, enabled);
+  },
+
+  hideToTray(): Promise<void> {
+    return ipcRenderer.invoke(IPC_CHANNELS.hideToTray);
   },
 
   setTheme(theme: AppTheme): Promise<ViewerStateSnapshot> {
@@ -287,6 +303,26 @@ const api: IdleViewerApi = {
 
   openUpdateReleasePage(): Promise<void> {
     return ipcRenderer.invoke(IPC_CHANNELS.updateOpenRelease);
+  },
+
+  installExtensionArchive(): Promise<InstalledExtensionInfo | null> {
+    return ipcRenderer.invoke(IPC_CHANNELS.extInstallArchive);
+  },
+
+  installExtensionFolder(): Promise<InstalledExtensionInfo | null> {
+    return ipcRenderer.invoke(IPC_CHANNELS.extInstallFolder);
+  },
+
+  toggleExtension(slug: string, enabled: boolean): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.extToggle, slug, enabled);
+  },
+
+  removeExtension(slug: string): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.extRemove, slug);
+  },
+
+  openExtensionPopup(slug: string, profileId: ProfileId): Promise<void> {
+    return ipcRenderer.invoke(IPC_CHANNELS.extOpenPopup, slug, profileId);
   },
 };
 

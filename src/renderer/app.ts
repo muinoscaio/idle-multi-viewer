@@ -179,7 +179,7 @@ function createPanelButton(
 class IdleViewerController {
   private readonly api: IdleViewerApi;
   private state: ViewerStateSnapshot | null = null;
-  private activeModalTab: 'games' | 'profiles' = 'games';
+  private activeModalTab: 'games' | 'profiles' | 'extensions' = 'games';
   private gameDraft: GameDraft | null = null;
   private profileDrafts: ProfileConfig[] = [];
   private detectedBrowserProfiles: DetectedBrowserProfile[] = [];
@@ -202,6 +202,7 @@ class IdleViewerController {
   private readonly layoutLabelEl = getRequiredElement<HTMLElement>('layout-label');
   private readonly btnReloadAll = getRequiredElement<HTMLButtonElement>('btn-reload-all');
   private readonly btnHibernateInactive = getRequiredElement<HTMLButtonElement>('btn-hibernate-inactive');
+  private readonly btnHideTray = getRequiredElement<HTMLButtonElement>('btn-hide-tray');
   private readonly btnZoomOut = getRequiredElement<HTMLButtonElement>('btn-zoom-out');
   private readonly zoomLabelEl = getRequiredElement<HTMLButtonElement>('zoom-label');
   private readonly btnZoomIn = getRequiredElement<HTMLButtonElement>('btn-zoom-in');
@@ -271,8 +272,14 @@ class IdleViewerController {
   private readonly btnModalClose = getRequiredElement<HTMLButtonElement>('btn-modal-close');
   private readonly modalTabGames = getRequiredElement<HTMLButtonElement>('modal-tab-games');
   private readonly modalTabProfiles = getRequiredElement<HTMLButtonElement>('modal-tab-profiles');
+  private readonly modalTabExtensions = getRequiredElement<HTMLButtonElement>('modal-tab-extensions');
   private readonly tabGamesEl = getRequiredElement<HTMLElement>('tab-games');
   private readonly tabProfilesEl = getRequiredElement<HTMLElement>('tab-profiles');
+  private readonly tabExtensionsEl = getRequiredElement<HTMLElement>('tab-extensions');
+  private readonly toggleMinimizeTray = getRequiredElement<HTMLInputElement>('toggle-minimize-tray');
+  private readonly btnExtInstallArchive = getRequiredElement<HTMLButtonElement>('btn-ext-install-archive');
+  private readonly btnExtInstallFolder = getRequiredElement<HTMLButtonElement>('btn-ext-install-folder');
+  private readonly extensionsListEl = getRequiredElement<HTMLElement>('extensions-list');
 
   private readonly gamesListEl = getRequiredElement<HTMLElement>('games-list');
   private readonly btnAddGame = getRequiredElement<HTMLButtonElement>('btn-add-game');
@@ -414,6 +421,45 @@ class IdleViewerController {
 
     this.btnGlobalMute.addEventListener('click', () => {
       this.runAction(this.api.toggleGlobalMute());
+    });
+
+    this.btnHideTray.addEventListener('click', () => {
+      this.runAction(this.api.hideToTray(), 'Erro ao minimizar para a bandeja.');
+    });
+
+    this.toggleMinimizeTray.addEventListener('change', () => {
+      this.runAction(
+        this.api.setMinimizeToTray(this.toggleMinimizeTray.checked).then(() => {
+          this.showToast(
+            this.toggleMinimizeTray.checked
+              ? 'Fechar janela (X) agora minimiza para a bandeja.'
+              : 'Fechar janela (X) agora encerra o aplicativo.',
+            'info',
+          );
+        }),
+      );
+    });
+
+    this.btnExtInstallArchive.addEventListener('click', () => {
+      this.runAction(
+        this.api.installExtensionArchive().then((installed) => {
+          if (installed) {
+            this.showToast(`Extensão "${installed.name}" instalada nos perfis!`, 'info');
+          }
+        }),
+        'Erro ao instalar extensão (.crx / .zip).',
+      );
+    });
+
+    this.btnExtInstallFolder.addEventListener('click', () => {
+      this.runAction(
+        this.api.installExtensionFolder().then((installed) => {
+          if (installed) {
+            this.showToast(`Extensão "${installed.name}" instalada nos perfis!`, 'info');
+          }
+        }),
+        'Erro ao instalar pasta de extensão.',
+      );
     });
 
     this.btnUpdateApp.addEventListener('click', () => {
@@ -698,6 +744,10 @@ class IdleViewerController {
       this.switchModalTab('profiles');
     });
 
+    this.modalTabExtensions.addEventListener('click', () => {
+      this.switchModalTab('extensions');
+    });
+
     this.btnAddGame.addEventListener('click', () => {
       this.startNewGameDraft();
     });
@@ -805,13 +855,14 @@ class IdleViewerController {
     }
   }
 
-  private async openModal(initialTab: 'games' | 'profiles' = 'games'): Promise<void> {
+  private async openModal(initialTab: 'games' | 'profiles' | 'extensions' = 'games'): Promise<void> {
     if (!this.state) return;
     this.activeModalTab = initialTab;
     this.initModalDrafts(this.state);
     this.detectedBrowserProfiles = await this.api.listBrowserProfiles().catch(() => []);
     this.switchModalTab(initialTab);
     this.renderProfilesEditor();
+    this.renderExtensionsEditor();
     await this.api.setModalOpen(true);
   }
 
@@ -865,15 +916,20 @@ class IdleViewerController {
     this.gameNameInput.focus();
   }
 
-  private switchModalTab(tab: 'games' | 'profiles'): void {
+  private switchModalTab(tab: 'games' | 'profiles' | 'extensions'): void {
     this.activeModalTab = tab;
     const isGames = tab === 'games';
+    const isProfiles = tab === 'profiles';
+    const isExtensions = tab === 'extensions';
     this.modalTabGames.classList.toggle('active', isGames);
     this.modalTabGames.setAttribute('aria-selected', String(isGames));
-    this.modalTabProfiles.classList.toggle('active', !isGames);
-    this.modalTabProfiles.setAttribute('aria-selected', String(!isGames));
+    this.modalTabProfiles.classList.toggle('active', isProfiles);
+    this.modalTabProfiles.setAttribute('aria-selected', String(isProfiles));
+    this.modalTabExtensions.classList.toggle('active', isExtensions);
+    this.modalTabExtensions.setAttribute('aria-selected', String(isExtensions));
     this.tabGamesEl.classList.toggle('hidden', !isGames);
-    this.tabProfilesEl.classList.toggle('hidden', isGames);
+    this.tabProfilesEl.classList.toggle('hidden', !isProfiles);
+    this.tabExtensionsEl.classList.toggle('hidden', !isExtensions);
   }
 
   private render(nextState: ViewerStateSnapshot): void {
@@ -918,16 +974,19 @@ class IdleViewerController {
       this.renderPanelHeaders(nextState, activeGame);
     }
 
+    this.toggleMinimizeTray.checked = nextState.config.minimizeToTray !== false;
     if (nextState.modalOpen && !wasModalOpen) {
       if (!this.gameDraft || this.profileDrafts.length === 0) {
         this.initModalDrafts(nextState);
       }
+      this.renderExtensionsEditor();
       this.modalEl.classList.remove('hidden');
     } else if (!nextState.modalOpen && wasModalOpen) {
       this.modalEl.classList.add('hidden');
       this.gameDraft = null;
       this.profileDrafts = [];
     } else if (nextState.modalOpen) {
+      this.renderExtensionsEditor();
       this.modalEl.classList.remove('hidden');
     } else {
       this.modalEl.classList.add('hidden');
@@ -2140,6 +2199,118 @@ class IdleViewerController {
       meta.append(title, sub);
       label.append(checkbox, meta);
       this.gameProfilesCheckboxesEl.appendChild(label);
+    }
+  }
+
+  private renderExtensionsEditor(): void {
+    if (!this.state) return;
+    this.extensionsListEl.textContent = '';
+
+    const extensions = this.state.extensions ?? [];
+    if (extensions.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'extensions-empty';
+      empty.textContent =
+        'Nenhuma extensão instalada ainda. Clique em "+ Instalar .crx / .zip" ou "+ Instalar pasta" acima para adicionar extensões como carteiras ou utilitários nos seus perfis.';
+      this.extensionsListEl.appendChild(empty);
+      return;
+    }
+
+    for (const ext of extensions) {
+      const card = document.createElement('div');
+      card.className = 'extension-card';
+      if (!ext.enabled) card.classList.add('extension-card--disabled');
+
+      const head = document.createElement('div');
+      head.className = 'extension-card-head';
+
+      const info = document.createElement('div');
+      info.className = 'extension-card-info';
+
+      const titleRow = document.createElement('div');
+      titleRow.className = 'extension-card-title-row';
+
+      const nameEl = document.createElement('strong');
+      nameEl.textContent = ext.name;
+
+      const verEl = document.createElement('span');
+      verEl.className = 'profile-badge';
+      verEl.textContent = `v${ext.version}`;
+
+      const statusEl = document.createElement('span');
+      statusEl.className = `extension-status ${ext.error ? 'extension-status--err' : ext.enabled ? 'extension-status--on' : ''}`;
+      statusEl.textContent = ext.error ? 'Erro ao carregar' : ext.enabled ? 'Ativa' : 'Pausada';
+
+      titleRow.append(nameEl, verEl, statusEl);
+      info.appendChild(titleRow);
+
+      if (ext.description) {
+        const desc = document.createElement('p');
+        desc.className = 'extension-card-desc';
+        desc.textContent = ext.description;
+        info.appendChild(desc);
+      }
+
+      if (ext.error) {
+        const err = document.createElement('p');
+        err.className = 'extension-card-error';
+        err.textContent = ext.error;
+        info.appendChild(err);
+      }
+
+      const controls = document.createElement('div');
+      controls.className = 'extension-card-controls';
+
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = 'btn btn-secondary btn-sm';
+      toggleBtn.textContent = ext.enabled ? 'Pausar' : 'Ativar';
+      toggleBtn.addEventListener('click', () => {
+        this.runAction(this.api.toggleExtension(ext.slug, !ext.enabled));
+      });
+
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'btn btn-danger btn-sm';
+      removeBtn.textContent = 'Remover';
+      removeBtn.addEventListener('click', () => {
+        if (window.confirm(`Remover a extensão "${ext.name}" de todos os perfis?`)) {
+          this.runAction(this.api.removeExtension(ext.slug));
+        }
+      });
+
+      controls.append(toggleBtn, removeBtn);
+      head.append(info, controls);
+      card.appendChild(head);
+
+      if (ext.enabled && ext.popupPath) {
+        const popupsRow = document.createElement('div');
+        popupsRow.className = 'extension-popups-row';
+
+        const label = document.createElement('span');
+        label.className = 'extension-popups-label';
+        label.textContent = 'Abrir popup em:';
+        popupsRow.appendChild(label);
+
+        for (const prof of this.state.config.profiles) {
+          const shortTag = prof.id.replace('profile-', 'P');
+          const openBtn = document.createElement('button');
+          openBtn.type = 'button';
+          openBtn.className = 'btn btn-secondary btn-sm';
+          openBtn.textContent = `↗ ${shortTag}`;
+          openBtn.title = `Abrir "${ext.name}" na sessão de ${prof.label}`;
+          openBtn.addEventListener('click', () => {
+            this.runAction(
+              this.api.openExtensionPopup(ext.slug, prof.id),
+              `Não foi possível abrir o popup de ${ext.name}.`,
+            );
+          });
+          popupsRow.appendChild(openBtn);
+        }
+        card.appendChild(popupsRow);
+      }
+
+      this.extensionsListEl.appendChild(card);
     }
   }
 

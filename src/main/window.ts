@@ -5,9 +5,11 @@ import { IPC_CHANNELS } from '../shared/ipc';
 import type { ActiveSection, LivesConfig } from '../shared/lives';
 import type { AppConfig, ViewerStateSnapshot } from '../shared/types';
 import { startControlBridge } from './control-bridge';
+import { ExtensionManager } from './extensions';
 import { registerIpc } from './ipc';
 import { LiveDiscoveryService } from './live-discovery';
 import { getDefaultLivesConfig, LiveManager } from './lives';
+import { AppTray } from './tray';
 import { AppUpdater } from './updater';
 import { PanelManager } from './views';
 
@@ -40,6 +42,7 @@ export function createMainWindow(): BaseWindow {
   sizeControls();
 
   let closing = false;
+  let forceQuitting = false;
   let statePending = false;
   let activeSection: ActiveSection = 'games';
 
@@ -55,16 +58,19 @@ export function createMainWindow(): BaseWindow {
   let panels!: PanelManager;
   let lives!: LiveManager;
   let updater!: AppUpdater;
+  let extensions!: ExtensionManager;
+  let tray!: AppTray;
 
   const getSnapshot = (): ViewerStateSnapshot => ({
     ...panels.baseSnapshot,
     activeSection,
     lives: lives.snapshot,
     update: updater.snapshot,
+    extensions: extensions.snapshot,
   });
 
   const emitState = () => {
-    if (closing || statePending || !panels || !lives || !updater) return;
+    if (closing || statePending || !panels || !lives || !updater || !extensions) return;
     statePending = true;
     queueMicrotask(() => {
       statePending = false;
@@ -125,11 +131,45 @@ export function createMainWindow(): BaseWindow {
   updater = new AppUpdater(window, emitState);
   updater.startAutoCheck();
 
+  extensions = new ExtensionManager(
+    window,
+    () => panels.currentConfig.profiles,
+    emitState,
+  );
+  void extensions.syncAllProfiles().catch(() => {});
+
+  const requestFullQuit = () => {
+    forceQuitting = true;
+    if (!window.isDestroyed()) {
+      window.close();
+    } else {
+      app.quit();
+    }
+  };
+  app.on('before-quit', () => {
+    forceQuitting = true;
+  });
+
+  tray = new AppTray(window, {
+    isGlobalMuted: () => panels.currentConfig.globalMuted,
+    onToggleGlobalMute: () => {
+      panels.toggleGlobalMute(persistConfig);
+      tray.refreshMenu();
+    },
+    onHibernateInactive: () => panels.hibernateInactiveGames(),
+    onCheckUpdates: () => {
+      void updater.checkForUpdates(true);
+    },
+    onQuit: requestFullQuit,
+  });
+
   const unregisterIpc = registerIpc(
     controls,
     panels,
     lives,
     updater,
+    extensions,
+    tray,
     getSnapshot,
     setActiveSection,
     persistConfig,
@@ -147,7 +187,20 @@ export function createMainWindow(): BaseWindow {
   };
   controls.on('did-finish-load', relayout);
   window.on('resize', relayout);
-  window.on('show', relayout);
+  window.on('show', () => {
+    relayout();
+    tray.refreshMenu();
+  });
+  window.on('hide', () => {
+    tray.refreshMenu();
+  });
+  window.on('close', (event) => {
+    const minimizeToTray = panels.currentConfig.minimizeToTray !== false;
+    if (!forceQuitting && minimizeToTray && tray.available) {
+      event.preventDefault();
+      tray.hideToTray(true);
+    }
+  });
   window.on('maximize', relayout);
   window.on('unmaximize', relayout);
   window.on('enter-full-screen', relayout);
@@ -157,6 +210,8 @@ export function createMainWindow(): BaseWindow {
     stopControlBridge();
     app.removeListener('before-quit', stopControlBridge);
     unregisterIpc();
+    tray.dispose();
+    extensions.dispose();
     updater.dispose();
     lives.dispose();
     panels.dispose();

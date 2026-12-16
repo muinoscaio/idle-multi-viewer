@@ -423,6 +423,8 @@ export function validateAndNormalizeConfig(raw: unknown): AppConfig {
 
   const globalMuted =
     typeof raw.globalMuted === 'boolean' ? raw.globalMuted : false;
+  const minimizeToTray =
+    typeof raw.minimizeToTray === 'boolean' ? raw.minimizeToTray : true;
   const theme: AppTheme = raw.theme === 'light' ? 'light' : 'dark';
 
   const result: AppConfig = {
@@ -431,6 +433,7 @@ export function validateAndNormalizeConfig(raw: unknown): AppConfig {
     profiles,
     games,
     globalMuted,
+    minimizeToTray,
     theme,
   };
   if (raw.lives !== undefined) {

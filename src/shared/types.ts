@@ -1,3 +1,4 @@
+import type { InstalledExtensionInfo } from './extensions';
 import type { ActiveSection, LivesConfig, LivesSnapshot } from './lives';
 import type { UpdateSnapshot } from './updater';
 
@@ -62,6 +63,7 @@ export interface AppConfig {
   profiles: ProfileConfig[];
   games: GameConfig[];
   globalMuted: boolean;
+  minimizeToTray?: boolean;
   theme?: AppTheme;
   lives?: LivesConfig;
 }
@@ -100,4 +102,5 @@ export interface ViewerStateSnapshot {
   panels: Record<string, PanelRuntimeState>;
   lives: LivesSnapshot;
   update: UpdateSnapshot;
+  extensions: InstalledExtensionInfo[];
 }

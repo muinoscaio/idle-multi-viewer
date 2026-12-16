@@ -8,10 +8,12 @@ const rootDir = path.resolve(__dirname, '..');
 
 const rendererSrcDir = path.join(rootDir, 'src', 'renderer');
 const rendererDistDir = path.join(rootDir, 'dist', 'renderer');
+const assetsDistDir = path.join(rootDir, 'dist', 'assets');
 
 const STATIC_ASSETS = ['index.html', 'styles.css'];
 
 fs.mkdirSync(rendererDistDir, { recursive: true });
+fs.mkdirSync(assetsDistDir, { recursive: true });
 
 for (const filename of STATIC_ASSETS) {
   const srcPath = path.join(rendererSrcDir, filename);
@@ -20,4 +22,9 @@ for (const filename of STATIC_ASSETS) {
   if (fs.existsSync(srcPath)) {
     fs.copyFileSync(srcPath, destPath);
   }
+}
+
+const iconSrc = path.join(rootDir, 'build', 'icon.png');
+if (fs.existsSync(iconSrc)) {
+  fs.copyFileSync(iconSrc, path.join(assetsDistDir, 'icon.png'));
 }

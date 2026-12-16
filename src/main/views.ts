@@ -91,7 +91,7 @@ export class PanelManager {
     this.setConfig(config);
   }
 
-  get baseSnapshot(): Omit<ViewerStateSnapshot, 'activeSection' | 'lives' | 'update'> {
+  get baseSnapshot(): Omit<ViewerStateSnapshot, 'activeSection' | 'lives' | 'update' | 'extensions'> {
     return {
       config: this.config,
       activeGameId: this.config.activeGameId,
