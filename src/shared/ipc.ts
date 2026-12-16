@@ -47,6 +47,7 @@ export const IPC_CHANNELS = {
   setMinimizeToTray: 'idle-viewer:set-minimize-to-tray',
   setBackgroundFps: 'idle-viewer:set-background-fps',
   setAutoRecoverCrashedTabs: 'idle-viewer:set-auto-recover-crashed-tabs',
+  setLaunchAtLogin: 'idle-viewer:set-launch-at-login',
   hideToTray: 'idle-viewer:hide-to-tray',
   setTheme: 'idle-viewer:set-theme',
   setLanguage: 'idle-viewer:set-language',
@@ -129,6 +130,7 @@ export interface IdleViewerApi {
   setMinimizeToTray(enabled: boolean): Promise<ViewerStateSnapshot>;
   setBackgroundFps(fps: BackgroundFpsLimit): Promise<ViewerStateSnapshot>;
   setAutoRecoverCrashedTabs(enabled: boolean): Promise<ViewerStateSnapshot>;
+  setLaunchAtLogin(enabled: boolean, minimized: boolean): Promise<ViewerStateSnapshot>;
   hideToTray(): Promise<void>;
   setTheme(theme: AppTheme): Promise<ViewerStateSnapshot>;
   setLanguage(language: AppLanguage): Promise<ViewerStateSnapshot>;

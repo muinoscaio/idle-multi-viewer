@@ -287,6 +287,9 @@ function normalizeGame(
   if (launchMode !== undefined) {
     game.launchMode = launchMode;
   }
+  if (typeof rawGame.autoOpenOnStart === 'boolean') {
+    game.autoOpenOnStart = rawGame.autoOpenOnStart;
+  }
 
   return game;
 }
@@ -452,6 +455,13 @@ export function validateAndNormalizeConfig(raw: unknown): AppConfig {
   if (raw.autoRecoverCrashedTabs !== undefined) {
     result.autoRecoverCrashedTabs =
       typeof raw.autoRecoverCrashedTabs === 'boolean' ? raw.autoRecoverCrashedTabs : true;
+  }
+  if (raw.launchAtLogin !== undefined) {
+    result.launchAtLogin = typeof raw.launchAtLogin === 'boolean' ? raw.launchAtLogin : false;
+  }
+  if (raw.launchAtLoginMinimized !== undefined) {
+    result.launchAtLoginMinimized =
+      typeof raw.launchAtLoginMinimized === 'boolean' ? raw.launchAtLoginMinimized : true;
   }
   if (language !== undefined) {
     result.language = language;

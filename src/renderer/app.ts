@@ -115,6 +115,7 @@ interface GameDraft {
   launchMode: GameLaunchMode;
   profileIds: ProfileId[];
   maxProfiles?: number;
+  autoOpenOnStart: boolean;
 }
 
 function getRequiredElement<T extends HTMLElement>(id: string): T {
@@ -427,6 +428,7 @@ class IdleViewerController {
   private readonly tabProfilesEl = getRequiredElement<HTMLElement>('tab-profiles');
   private readonly tabExtensionsEl = getRequiredElement<HTMLElement>('tab-extensions');
   private readonly toggleMinimizeTray = getRequiredElement<HTMLInputElement>('toggle-minimize-tray');
+  private readonly toggleLaunchLogin = getRequiredElement<HTMLInputElement>('toggle-launch-login');
   private readonly toggleAutoRecover = getRequiredElement<HTMLInputElement>('toggle-auto-recover');
   private readonly selectBgFps = getRequiredElement<HTMLSelectElement>('select-bg-fps');
   private readonly btnExtInstallArchive = getRequiredElement<HTMLButtonElement>('btn-ext-install-archive');
@@ -442,6 +444,7 @@ class IdleViewerController {
   private readonly gameUrlInput = getRequiredElement<HTMLInputElement>('game-url-input');
   private readonly gameLayoutSelect = getRequiredElement<HTMLSelectElement>('game-layout-select');
   private readonly gameLaunchModeSelect = getRequiredElement<HTMLSelectElement>('game-launch-mode-select');
+  private readonly gameAutoOpenInput = getRequiredElement<HTMLInputElement>('game-auto-open-input');
   private readonly gameProfilesSummaryEl = getRequiredElement<HTMLElement>('game-profiles-summary');
   private readonly gameMaxProfilesWarningEl = getRequiredElement<HTMLElement>(
     'game-max-profiles-warning',
@@ -1178,6 +1181,18 @@ class IdleViewerController {
         }),
       );
     });
+    this.toggleLaunchLogin.addEventListener('change', () => {
+      this.runAction(
+        this.api.setLaunchAtLogin(this.toggleLaunchLogin.checked, true).then(() => {
+          this.showToast(
+            this.toggleLaunchLogin.checked
+              ? 'Hub configurado para iniciar com o sistema (minimizado na bandeja).'
+              : 'Inicialização automática com o sistema desativada.',
+            'info',
+          );
+        }),
+      );
+    });
     this.toggleAutoRecover.addEventListener('change', () => {
       this.runAction(
         this.api.setAutoRecoverCrashedTabs(this.toggleAutoRecover.checked).then(() => {
@@ -1379,6 +1394,10 @@ class IdleViewerController {
       if (!this.gameDraft) return;
       this.gameDraft.launchMode =
         this.gameLaunchModeSelect.value === 'external' ? 'external' : 'embedded';
+    });
+    this.gameAutoOpenInput.addEventListener('change', () => {
+      if (!this.gameDraft) return;
+      this.gameDraft.autoOpenOnStart = this.gameAutoOpenInput.checked;
     });
 
     const triggerLoadOnlineLives = () => {
@@ -1814,6 +1833,7 @@ class IdleViewerController {
       launchMode: game.launchMode === 'external' ? 'external' : 'embedded',
       profileIds: [...game.profileIds],
       maxProfiles: game.maxProfiles,
+      autoOpenOnStart: game.autoOpenOnStart === true,
     };
     this.hideError(this.gameFormErrorEl);
   }
@@ -1828,6 +1848,7 @@ class IdleViewerController {
       layoutMode: 'single-full',
       launchMode: 'embedded',
       profileIds: [defaultProfile],
+      autoOpenOnStart: false,
     };
     this.hideError(this.gameFormErrorEl);
     this.renderGamesEditor();
@@ -2035,6 +2056,7 @@ class IdleViewerController {
     }
 
     this.toggleMinimizeTray.checked = nextState.config.minimizeToTray !== false;
+    this.toggleLaunchLogin.checked = nextState.config.launchAtLogin === true;
     this.toggleAutoRecover.checked = nextState.config.autoRecoverCrashedTabs !== false;
     this.selectBgFps.value = String(nextState.config.backgroundFps ?? 0);
     const showSettingsModal =
@@ -4062,6 +4084,7 @@ class IdleViewerController {
     this.gameColorInput.value = draft.accentColor;
     this.gameColorHexEl.textContent = draft.accentColor;
     this.gameLaunchModeSelect.value = draft.launchMode;
+    this.gameAutoOpenInput.checked = draft.autoOpenOnStart;
 
     this.renderLayoutOptions(draft);
     this.renderProfileCheckboxes(draft);
@@ -4481,6 +4504,9 @@ class IdleViewerController {
     };
     if (this.gameDraft.maxProfiles !== undefined) {
       payload.maxProfiles = this.gameDraft.maxProfiles;
+    }
+    if (this.gameDraft.autoOpenOnStart) {
+      payload.autoOpenOnStart = true;
     }
 
     try {

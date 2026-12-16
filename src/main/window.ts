@@ -9,6 +9,7 @@ import type { AppConfig, ViewerStateSnapshot } from '../shared/types';
 import { startControlBridge } from './control-bridge';
 import { ExtensionManager } from './extensions';
 import { HunteraEcoManager } from './huntera-eco';
+import { shouldStartMinimized } from './startup';
 import { registerIpc } from './ipc';
 import { LiveDiscoveryService } from './live-discovery';
 import { getDefaultLivesConfig, LiveManager } from './lives';
@@ -326,9 +327,16 @@ export function createMainWindow(): BaseWindow {
   window.on('unmaximize', () => scheduleRelayout(true));
   window.on('enter-full-screen', () => scheduleRelayout(true));
   window.on('leave-full-screen', () => scheduleRelayout(true));
+  const autoOpenTimers = new Set<NodeJS.Timeout>();
+  const clearAutoOpenTimers = () => {
+    for (const t of autoOpenTimers) clearTimeout(t);
+    autoOpenTimers.clear();
+  };
+
   window.on('closed', () => {
     closing = true;
     clearRelayoutTimers();
+    clearAutoOpenTimers();
     stopControlBridge();
     app.removeListener('before-quit', stopControlBridge);
     unregisterIpc();
@@ -345,8 +353,33 @@ export function createMainWindow(): BaseWindow {
 
   void controls.loadFile(path.join(__dirname, '../renderer/index.html')).then(() => {
     if (!window.isDestroyed()) {
-      window.show();
+      const startHidden =
+        shouldStartMinimized() &&
+        panels.currentConfig.minimizeToTray !== false &&
+        tray.available;
+      if (startHidden) {
+        tray.hideToTray(false);
+      } else {
+        window.show();
+      }
       scheduleRelayout(true);
+
+      // Stagger auto-open favorite games so startup CPU/RAM stays smooth
+      const autoOpenGames = panels.currentConfig.games.filter(
+        (g) =>
+          g.autoOpenOnStart === true &&
+          g.id !== panels.currentConfig.activeGameId &&
+          g.launchMode !== 'external',
+      );
+      autoOpenGames.forEach((g, idx) => {
+        const timer = setTimeout(() => {
+          autoOpenTimers.delete(timer);
+          if (closing || window.isDestroyed()) return;
+          panels.ensureGame(g.id);
+          emitState();
+        }, 900 * (idx + 1));
+        autoOpenTimers.add(timer);
+      });
     }
   }).catch((error: unknown) => {
     if (closing) return;

@@ -2,6 +2,7 @@ import { ipcMain, type IpcMainInvokeEvent, type WebContents } from 'electron';
 import { isValidHttpUrl, validateAndNormalizeConfig } from '../config/store';
 import { GAME_CATALOG } from '../shared/catalog';
 import { isHunteraGame } from '../shared/huntera';
+import { applyLaunchAtLogin } from './startup';
 import { IPC_CHANNELS, type IpcChannel } from '../shared/ipc';
 import {
   LIVES_PARTITION,
@@ -219,6 +220,12 @@ export function registerIpc(
     requireValid(typeof enabled === 'boolean', 'Valor inválido para auto-recuperação');
     save({ ...config(), autoRecoverCrashedTabs: enabled });
   });
+  state(IPC_CHANNELS.setLaunchAtLogin, (enabled, minimized) => {
+    requireValid(typeof enabled === 'boolean', 'Preferência de inicialização inválida');
+    const startMinimized = minimized !== false;
+    applyLaunchAtLogin(enabled, startMinimized);
+    save({ ...config(), launchAtLogin: enabled, launchAtLoginMinimized: startMinimized });
+  });
   handle(IPC_CHANNELS.hideToTray, () => {
     tray.hideToTray(true);
   });
@@ -258,6 +265,8 @@ export function registerIpc(
         hunteraAlerts: value.hunteraAlerts ?? config().hunteraAlerts,
         backgroundFps: value.backgroundFps ?? config().backgroundFps,
         autoRecoverCrashedTabs: value.autoRecoverCrashedTabs ?? config().autoRecoverCrashedTabs,
+        launchAtLogin: value.launchAtLogin ?? config().launchAtLogin,
+        launchAtLoginMinimized: value.launchAtLoginMinimized ?? config().launchAtLoginMinimized,
       }),
     );
     syncHunteraEcoProfiles();

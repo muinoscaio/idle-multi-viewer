@@ -709,6 +709,11 @@
                   <div id="game-profiles-checkboxes" class="profile-checkbox-grid"></div>
                 </div>
 
+                <label class="confirm-clear-row">
+                  <input id="game-auto-open-input" type="checkbox" />
+                  <span>Abrir automaticamente em segundo plano ao iniciar o hub</span>
+                </label>
+
                 <div id="game-form-error" class="form-error hidden" role="alert"></div>
 
                 <div class="form-footer">
@@ -782,6 +787,13 @@
                 <input id="toggle-minimize-tray" type="checkbox" checked />
                 <span id="tray-setting-label">
                   <strong>Minimizar para a bandeja ao fechar (X)</strong> — mantém seus jogos idle e lives rodando em segundo plano (clique direito no ícone da bandeja → <em>Sair completamente</em> para encerrar).
+                </span>
+              </label>
+
+              <label class="tray-setting-row">
+                <input id="toggle-launch-login" type="checkbox" />
+                <span>
+                  <strong>Iniciar com o sistema (minimizado na bandeja)</strong> — liga o PC já carregando seus jogos marcados com auto-abertura.
                 </span>
               </label>
 

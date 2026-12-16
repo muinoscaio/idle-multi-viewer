@@ -58,6 +58,8 @@ export interface GameConfig {
   keepBackgroundFps?: boolean;
   /** 'embedded' runs inside Electron panels; 'external' launches isolated official Chrome/Edge windows. */
   launchMode?: GameLaunchMode;
+  /** Automatically load this game in the background when the hub starts. */
+  autoOpenOnStart?: boolean;
 }
 
 export type BackgroundFpsLimit = 0 | 5 | 15 | 30;
@@ -75,6 +77,8 @@ export interface AppConfig {
   hunteraAlerts?: HunteraEcoAlertsConfig;
   backgroundFps?: BackgroundFpsLimit;
   autoRecoverCrashedTabs?: boolean;
+  launchAtLogin?: boolean;
+  launchAtLoginMinimized?: boolean;
 }
 
 export interface PanelRect {
