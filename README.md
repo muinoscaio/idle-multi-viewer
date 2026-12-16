@@ -72,14 +72,17 @@ npm run dist:mac    # macOS (.dmg)
 
 ## Jogos pré-configurados e aviso de transparência (links de indicação)
 
-O hub já vem pronto com 6 jogos idle populares pré-cadastrados para você testar na hora (você pode **editar qualquer URL, adicionar novos jogos ou remover os que não joga** no botão **⚙ Configurar**):
+O hub já vem pronto com 9 jogos idle populares pré-cadastrados para você testar na hora (você pode **editar qualquer URL, adicionar novos jogos ou remover os que não joga** no botão **⚙ Configurar** ou no `×` da aba):
 
 - **PokeIdle** (`https://pokeidle.io/?ref=NYXRQ2F`)
 - **UOIdle** (`https://uoidle.com/?r=maerm`)
-- **Farm Ricochet** (`https://farmricochet.com/?ref=3mpxqi34`)
+- **Farm Ricochet** (`https://farmricochet.com/play?ref=muinos`)
 - **PokeAFK** (`https://pokeafk.io/r/fdd542672b`)
 - **PokeHunt** (`https://pokehunt.com.br/?r=Muinos`)
 - **Poke Away** (`https://pokeaway.online/game?ref=3MXdloCto08nR5ND`)
+- **MisterFC** (`https://misterfc.io/?ref=MFC2K`)
+- **MineIdle** (`https://mineidle.com.br/?ref=muinos`)
+- **ValorIdle** (`https://valoridle.com.br/?ref=YX7FNM9`)
 
 > **Transparência:** os links pré-configurados acima utilizam o código de indicação (referral) do autor do projeto. Se você criar uma conta nova através deles, ajuda a apoiar o desenvolvimento gratuito e open source do hub sem nenhum custo extra — e, se preferir, basta editar a URL em **Configurar → Jogos** a qualquer momento.
 

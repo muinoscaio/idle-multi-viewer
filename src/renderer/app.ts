@@ -34,6 +34,7 @@ const GAME_BADGE_LABELS: Record<string, string> = {
   pokeaway: 'Poke Away',
   misterfc: 'MisterFC',
   mineidle: 'MineIdle',
+  valoridle: 'ValorIdle',
   manual: 'Manual',
 };
 
@@ -46,6 +47,7 @@ const GAME_BADGE_COLORS: Record<string, string> = {
   pokeaway: '#06b6d4',
   misterfc: '#22c55e',
   mineidle: '#f97316',
+  valoridle: '#f43f5e',
 };
 
 function createGameBadgePill(gid: string): HTMLSpanElement {

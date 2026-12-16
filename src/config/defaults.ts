@@ -101,6 +101,14 @@ export const DEFAULT_GAMES: readonly GameConfig[] = [
     layoutMode: 'single-full',
     accentColor: '#f97316',
   },
+  {
+    id: 'valoridle',
+    name: 'ValorIdle',
+    url: 'https://valoridle.com.br/?ref=YX7FNM9',
+    profileIds: ['profile-1'],
+    layoutMode: 'single-full',
+    accentColor: '#f43f5e',
+  },
 ];
 
 export const DEFAULT_APP_CONFIG: AppConfig = {

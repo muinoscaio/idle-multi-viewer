@@ -233,7 +233,7 @@ describe('config store', () => {
     assert.deepEqual(customLimited.profileIds, ['profile-1', 'profile-2']);
   });
 
-  it('includes Poke Away, MisterFC and MineIdle natively in default games', () => {
+  it('includes Poke Away, MisterFC, MineIdle and ValorIdle natively in default games', () => {
     const base = createDefaultConfig();
     const pokeaway = base.games.find((g) => g.id === 'pokeaway');
     assert.ok(pokeaway, 'pokeaway should be present in default games');
@@ -255,6 +255,13 @@ describe('config store', () => {
     assert.equal(mineidle.url, 'https://mineidle.com.br/?ref=muinos');
     assert.equal(mineidle.layoutMode, 'single-full');
     assert.deepEqual(mineidle.profileIds, ['profile-1']);
+
+    const valoridle = base.games.find((g) => g.id === 'valoridle');
+    assert.ok(valoridle, 'valoridle should be present in default games');
+    assert.equal(valoridle.name, 'ValorIdle');
+    assert.equal(valoridle.url, 'https://valoridle.com.br/?ref=YX7FNM9');
+    assert.equal(valoridle.layoutMode, 'single-full');
+    assert.deepEqual(valoridle.profileIds, ['profile-1']);
   });
 
   it('defaults theme to dark, preserves light, and handles legacy configs without theme', () => {
