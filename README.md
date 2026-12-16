@@ -13,7 +13,6 @@ Hub desktop multi-perfil em **Electron + TypeScript** para rodar, organizar e al
 > - **Windows:** Instalador (`Setup-Win64.exe`) ou Portátil (`Portable-Win64.exe`, só baixar e abrir)
 > - **Linux:** `Linux-x86_64.AppImage` (`chmod +x` e executar)
 > - **Já usa o app?** Atualize em **1 clique** pelo botão verde no canto inferior direito.
-> - Curtiu o projeto? Deixa uma **⭐ Star** aqui no topo do repositório!
 
 <p align="center">
   <img src="./docs/preview-lives.png" alt="Idle Multi-Viewer v1.4.0 — novo visual em 2 barras, 9 jogos e Central de Lives" width="49%" />
