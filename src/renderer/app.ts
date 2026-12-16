@@ -721,6 +721,12 @@ class IdleViewerController {
 
     this.btnLivesCatalog.addEventListener('click', () => {
       if (!this.state) return;
+      const hasOpenLives = this.state.lives.openChannelIds.length > 0;
+      if (!hasOpenLives) {
+        this.livesEmptyPanelEl.scrollTo({ top: 0, behavior: 'smooth' });
+        this.runAction(this.api.livesDiscover(true));
+        return;
+      }
       const nextOpen = !this.state.lives.catalogOpen;
       this.runAction(
         this.api.livesSetCatalogOpen(nextOpen).then(() => {
@@ -1510,9 +1516,10 @@ class IdleViewerController {
 
     const liveNowCount = lives.discoveredChannels.filter((c) => c.live === true).length;
     const hasOpenLives = lives.openChannelIds.length > 0;
+    const showingCatalog = !hasOpenLives || lives.catalogOpen;
     const showingBackToLives = lives.catalogOpen && hasOpenLives;
-    this.btnLivesCatalog.classList.toggle('ctrl-btn--accent', showingBackToLives);
-    this.btnLivesCatalog.disabled = !hasOpenLives && lives.catalogOpen;
+    this.btnLivesCatalog.classList.toggle('ctrl-btn--accent', showingCatalog);
+    this.btnLivesCatalog.disabled = false;
     this.livesCatalogLabelEl.textContent = showingBackToLives
       ? tr.livesBackToLives
       : liveNowCount > 0
