@@ -177,6 +177,7 @@ export interface HunteraEcoAlertsConfig {
   notifyLevelUp: boolean;
   discordWebhookEnabled: boolean;
   discordWebhookUrl: string;
+  discordDigestIntervalMin: number;
 }
 
 export interface HunteraEcoProfileSnapshot {
@@ -359,6 +360,7 @@ export function createDefaultHunteraAlertsConfig(): HunteraEcoAlertsConfig {
     notifyLevelUp: true,
     discordWebhookEnabled: false,
     discordWebhookUrl: '',
+    discordDigestIntervalMin: 0,
   };
 }
 
@@ -372,6 +374,11 @@ export function normalizeHunteraAlertsConfig(raw: unknown): HunteraEcoAlertsConf
   };
   const rawUrl = typeof rec.discordWebhookUrl === 'string' ? rec.discordWebhookUrl.trim() : '';
   const validUrl = isValidDiscordWebhookUrl(rawUrl) ? rawUrl : '';
+  const allowedDigest = new Set([0, 30, 60, 120, 240]);
+  const digestMin =
+    typeof rec.discordDigestIntervalMin === 'number' && allowedDigest.has(rec.discordDigestIntervalMin)
+      ? rec.discordDigestIntervalMin
+      : defaults.discordDigestIntervalMin;
   return {
     enabled: typeof rec.enabled === 'boolean' ? rec.enabled : defaults.enabled,
     staminaThresholdMin: clampInt(rec.staminaThresholdMin, 5, 600, defaults.staminaThresholdMin),
@@ -391,6 +398,61 @@ export function normalizeHunteraAlertsConfig(raw: unknown): HunteraEcoAlertsConf
         ? rec.discordWebhookEnabled
         : defaults.discordWebhookEnabled),
     discordWebhookUrl: validUrl,
+    discordDigestIntervalMin: validUrl ? digestMin : 0,
+  };
+}
+
+export interface HunteraDiscordDigestEmbed {
+  title: string;
+  description: string;
+  color: number;
+  fields: Array<{ name: string; value: string; inline: boolean }>;
+  timestamp: string;
+  footer: { text: string };
+}
+
+/**
+ * Pure builder for the periodic Huntera Eco Mode Discord digest embed.
+ */
+export function buildHunteraDigestEmbed(
+  profiles: readonly HunteraEcoProfileSnapshot[],
+  now = Date.now(),
+): HunteraDiscordDigestEmbed | null {
+  const connected = profiles.filter((p) => p.enabled && p.status === 'connected');
+  if (connected.length === 0) return null;
+
+  let totalXpH = 0;
+  let totalProfitH = 0;
+  const fields: Array<{ name: string; value: string; inline: boolean }> = [];
+
+  for (const p of connected.slice(0, 8)) {
+    totalXpH += p.analyzer.xpPerHour;
+    totalProfitH += p.analyzer.profitPerHour;
+    const sign = p.analyzer.profitPerHour >= 0 ? '+' : '';
+    const charTitle = `${p.characterName ?? p.profileId}${p.level !== null ? ` (Lv ${p.level})` : ''}`;
+    const loc = p.isHunting ? `⚔ ${p.huntName ?? 'Hunt'}` : '🏠 Cidade';
+    const stam = p.staminaMs !== null ? formatHunteraDurationMs(p.staminaMs) : '—';
+    const ttl = p.timeToLevelMs !== null ? ` · Próx. Lv ~${formatHunteraDurationMs(p.timeToLevelMs)}` : '';
+    fields.push({
+      name: charTitle,
+      value: `${loc}\nXP/h: **${formatHunteraCompactNumber(p.analyzer.xpPerHour)}** · Profit/h: **${sign}${formatHunteraCompactNumber(p.analyzer.profitPerHour)} gp**\nStamina: ${stam}${ttl}`,
+      inline: false,
+    });
+  }
+
+  const totalSign = totalProfitH >= 0 ? '+' : '';
+  const description =
+    connected.length >= 2
+      ? `**Total (${connected.length} contas):** ${formatHunteraCompactNumber(totalXpH)} XP/h · ${totalSign}${formatHunteraCompactNumber(totalProfitH)} gp/h`
+      : 'Resumo periódico do Modo Economia do Huntera.';
+
+  return {
+    title: '📊 Huntera Eco · Resumo Periódico',
+    description,
+    color: 0xeab308,
+    fields,
+    timestamp: new Date(now).toISOString(),
+    footer: { text: 'Idle Multi-Viewer · Huntera Eco' },
   };
 }
 

@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import * as zlib from 'node:zlib';
 import {
   applyHunteraServerMessage,
+  buildHunteraDigestEmbed,
   computeTimeToLevelMs,
   createDefaultHunteraAlertsConfig,
   createEmptyHunteraProfileSnapshot,
@@ -506,9 +507,33 @@ describe('huntera helpers and formatters', () => {
     const normalizedGood = normalizeHunteraAlertsConfig({
       discordWebhookEnabled: true,
       discordWebhookUrl: valid,
+      discordDigestIntervalMin: 60,
     });
     assert.equal(normalizedGood.discordWebhookEnabled, true);
     assert.equal(normalizedGood.discordWebhookUrl, valid);
+    assert.equal(normalizedGood.discordDigestIntervalMin, 60);
+
+    // Periodic digest embed combines connected profiles cleanly
+    const p1 = createEmptyHunteraProfileSnapshot('profile-1', true);
+    p1.status = 'connected';
+    p1.characterName = 'Muinos';
+    p1.level = 120;
+    p1.isHunting = true;
+    p1.huntName = 'Asura Palace';
+    p1.analyzer.xpPerHour = 3_500_000;
+    p1.analyzer.profitPerHour = 420_000;
+    p1.staminaMs = 10 * 3_600_000;
+    const p2 = createEmptyHunteraProfileSnapshot('profile-2', true);
+    p2.status = 'connected';
+    p2.characterName = 'MuinosED';
+    p2.level = 95;
+    p2.analyzer.xpPerHour = 2_000_000;
+    p2.analyzer.profitPerHour = 180_000;
+    const digest = buildHunteraDigestEmbed([p1, p2], 1_760_000_000_000);
+    assert.ok(digest);
+    assert.equal(digest.fields.length, 2);
+    assert.ok(digest.description.includes('5.50M XP/h'));
+    assert.ok(digest.description.includes('+600.0k gp/h'));
   });
 
   it('tracks coins, skills, backpack/satchel supplies, hunt routes, level-up and rare-loot alerts', () => {

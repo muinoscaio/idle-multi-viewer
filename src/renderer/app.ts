@@ -356,6 +356,7 @@ class IdleViewerController {
   private readonly haRareInput = getRequiredElement<HTMLInputElement>('ha-rare');
   private readonly haDiscordEnabledInput = getRequiredElement<HTMLInputElement>('ha-discord-enabled');
   private readonly haDiscordUrlInput = getRequiredElement<HTMLInputElement>('ha-discord-url');
+  private readonly haDiscordDigestSelect = getRequiredElement<HTMLSelectElement>('ha-discord-digest');
   private readonly btnHaDiscordToggleVis = getRequiredElement<HTMLButtonElement>('btn-ha-discord-toggle-vis');
   private readonly btnHaDiscordTest = getRequiredElement<HTMLButtonElement>('btn-ha-discord-test');
   private readonly haFormErrorEl = getRequiredElement<HTMLElement>('ha-form-error');
@@ -706,6 +707,7 @@ class IdleViewerController {
       this.haRareInput.value = String(cfg.rareLootMinValue);
       this.haDiscordEnabledInput.checked = cfg.discordWebhookEnabled;
       this.haDiscordUrlInput.value = cfg.discordWebhookUrl;
+      this.haDiscordDigestSelect.value = String(cfg.discordDigestIntervalMin ?? 0);
     }
     this.haDiscordUrlInput.type = 'password';
     this.haFormErrorEl.classList.add('hidden');
@@ -1155,6 +1157,7 @@ class IdleViewerController {
             rareLootMinValue: Number(this.haRareInput.value) || 0,
             discordWebhookEnabled: discordEnabled,
             discordWebhookUrl: discordUrl,
+            discordDigestIntervalMin: Number(this.haDiscordDigestSelect.value) || 0,
           })
           .then(async (next) => {
             this.render(next);

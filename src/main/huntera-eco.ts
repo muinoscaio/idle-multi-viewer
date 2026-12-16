@@ -2,6 +2,7 @@ import * as zlib from 'node:zlib';
 import { BaseWindow, Notification } from 'electron';
 import {
   applyHunteraServerMessage,
+  buildHunteraDigestEmbed,
   createDefaultHunteraAlertsConfig,
   createEmptyHunteraProfileSnapshot,
   createHunteraReducerContext,
@@ -108,6 +109,7 @@ export class HunteraEcoManager {
   private readonly sessions = new Map<string, EcoSession>();
   private alertsConfig: HunteraEcoAlertsConfig;
   private emitTimer: NodeJS.Timeout | null = null;
+  private digestTimer: NodeJS.Timeout | null = null;
   private discordSentTimestamps: number[] = [];
 
   constructor(
@@ -121,6 +123,7 @@ export class HunteraEcoManager {
     this.alertsConfig = normalizeHunteraAlertsConfig(
       initialAlertsConfig ?? createDefaultHunteraAlertsConfig(),
     );
+    this.syncDigestTimer();
   }
 
   get snapshot(): HunteraEcoSnapshot {
@@ -186,8 +189,91 @@ export class HunteraEcoManager {
       }
     }
     this.alertsConfig = normalizeHunteraAlertsConfig(merged);
+    this.syncDigestTimer();
     this.onSaveAlertsConfig?.({ ...this.alertsConfig });
     this.emitNow();
+  }
+
+  async sendExternalDiscordNotice(
+    title: string,
+    description: string,
+    color = 0x6366f1,
+  ): Promise<void> {
+    if (
+      !this.alertsConfig.discordWebhookEnabled ||
+      !isValidDiscordWebhookUrl(this.alertsConfig.discordWebhookUrl)
+    ) {
+      return;
+    }
+    const now = Date.now();
+    this.discordSentTimestamps = this.discordSentTimestamps.filter((ts) => now - ts < 30_000);
+    if (this.discordSentTimestamps.length >= 8) return;
+    this.discordSentTimestamps.push(now);
+    try {
+      await fetch(this.alertsConfig.discordWebhookUrl, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        signal: AbortSignal.timeout(6_000),
+        body: JSON.stringify({
+          username: 'Idle Multi-Viewer',
+          embeds: [
+            {
+              title,
+              description,
+              color,
+              timestamp: new Date(now).toISOString(),
+              footer: { text: 'Idle Multi-Viewer · Lembretes' },
+            },
+          ],
+        }),
+      });
+    } catch {
+      // Never block or log webhook URL
+    }
+  }
+
+  private syncDigestTimer(): void {
+    if (this.digestTimer) {
+      clearInterval(this.digestTimer);
+      this.digestTimer = null;
+    }
+    const mins = this.alertsConfig.discordDigestIntervalMin;
+    if (
+      !this.alertsConfig.discordWebhookEnabled ||
+      !isValidDiscordWebhookUrl(this.alertsConfig.discordWebhookUrl) ||
+      mins <= 0
+    ) {
+      return;
+    }
+    this.digestTimer = setInterval(() => {
+      void this.sendPeriodicDigest();
+    }, mins * 60_000);
+  }
+
+  private async sendPeriodicDigest(): Promise<void> {
+    if (
+      !this.alertsConfig.discordWebhookEnabled ||
+      !isValidDiscordWebhookUrl(this.alertsConfig.discordWebhookUrl)
+    ) {
+      return;
+    }
+    const embed = buildHunteraDigestEmbed(
+      [...this.sessions.values()].map((s) => s.state),
+    );
+    if (!embed) return;
+    try {
+      await fetch(this.alertsConfig.discordWebhookUrl, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        signal: AbortSignal.timeout(6_000),
+        body: JSON.stringify({
+          username: 'Idle Multi-Viewer · Huntera Eco',
+          embeds: [embed],
+        }),
+      });
+    } catch {
+      // Ignore transient Discord errors
+    }
   }
 
   async testDiscordWebhook(candidateUrl?: string): Promise<{ ok: boolean; error?: string }> {
@@ -314,6 +400,10 @@ export class HunteraEcoManager {
     if (this.emitTimer) {
       clearTimeout(this.emitTimer);
       this.emitTimer = null;
+    }
+    if (this.digestTimer) {
+      clearInterval(this.digestTimer);
+      this.digestTimer = null;
     }
     for (const session of this.sessions.values()) {
       session.generation += 1;

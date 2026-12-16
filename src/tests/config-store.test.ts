@@ -249,6 +249,7 @@ describe('config store', () => {
         discordWebhookEnabled: true,
         discordWebhookUrl:
           'https://discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-',
+        discordDigestIntervalMin: 60,
       },
     });
     assert.equal(exported.hunteraAlerts?.discordWebhookUrl, '');
