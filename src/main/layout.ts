@@ -1,12 +1,14 @@
 import type { LayoutMode, PanelRect } from '../shared/types';
 
-export const TOP_BAR_HEIGHT = 48;
+export const TOP_BAR_HEIGHT = 44;
+export const BOTTOM_BAR_HEIGHT = 36;
 export const PANEL_HEADER_HEIGHT = 32;
 
 interface LayoutParams {
   width: number;
   height: number;
   topBarHeight: number;
+  bottomBarHeight?: number;
   panelHeaderHeight: number;
   profileIds: string[];
   layoutMode: LayoutMode;
@@ -17,7 +19,8 @@ export function computePanelRects(params: LayoutParams): PanelRect[] {
   const { profileIds, layoutMode, focusedProfileId } = params;
   const width = Math.max(0, Math.floor(params.width));
   const top = Math.floor(params.topBarHeight);
-  const height = Math.max(0, Math.floor(params.height - params.topBarHeight));
+  const bottom = Math.max(0, Math.floor(params.bottomBarHeight ?? 0));
+  const height = Math.max(0, Math.floor(params.height - top - bottom));
   const headerHeight = Math.max(0, Math.floor(params.panelHeaderHeight));
   const panel = (profileId: string, x: number, y: number, w: number, h: number): PanelRect =>
     ({ profileId, x, y: top + y, width: w, height: h, headerHeight });

@@ -199,6 +199,8 @@ class IdleViewerController {
   private readonly gameLoadLivesLabelEl = getRequiredElement<HTMLElement>('game-load-lives-label');
   private readonly btnExitFocus = getRequiredElement<HTMLButtonElement>('btn-exit-focus');
   private readonly dividerGamesActionsEl = getRequiredElement<HTMLElement>('divider-games-actions');
+  private readonly dividerGameLivesEl = getRequiredElement<HTMLElement>('divider-game-lives');
+  private readonly bottomToastSlotEl = getRequiredElement<HTMLElement>('bottom-toast-slot');
   private readonly btnLayout = getRequiredElement<HTMLButtonElement>('btn-layout');
   private readonly layoutLabelEl = getRequiredElement<HTMLElement>('layout-label');
   private readonly btnReloadAll = getRequiredElement<HTMLButtonElement>('btn-reload-all');
@@ -352,7 +354,7 @@ class IdleViewerController {
       toast.addEventListener('click', () => {
         this.hideToast();
       });
-      this.topBarEl.appendChild(toast);
+      this.bottomToastSlotEl.appendChild(toast);
       this.toastEl = toast;
     }
 
@@ -507,7 +509,10 @@ class IdleViewerController {
       this.runAction(
         this.api.checkForUpdates(true).then((info) => {
           if (info.status === 'available' && info.latestVersion) {
-            this.showToast(`Nova versão v${info.latestVersion} disponível! Clique em ⬇ v${info.latestVersion} no topo.`, 'info');
+            this.showToast(
+              `Nova versão v${info.latestVersion} disponível! Clique em ⬇ Atualizar na barra inferior.`,
+              'info',
+            );
           } else if (info.status === 'up-to-date') {
             this.showToast(`Você já está na última versão (v${info.currentVersion}).`, 'info');
           } else if (info.status === 'error' && info.error) {
@@ -1192,11 +1197,13 @@ class IdleViewerController {
       name.className = 'game-tab-name';
       name.textContent = game.name;
 
+      const endSlot = document.createElement('span');
+      endSlot.className = 'game-tab-end';
+
       const badge = document.createElement('span');
       badge.className = 'game-tab-badge';
       badge.textContent = String(game.profileIds.length);
-
-      tab.append(dot, name, badge);
+      endSlot.appendChild(badge);
 
       if (canRemoveTab) {
         const closeBtn = document.createElement('button');
@@ -1209,8 +1216,10 @@ class IdleViewerController {
           event.stopPropagation();
           this.runAction(this.openDeleteGameConfirm(game));
         });
-        tab.appendChild(closeBtn);
+        endSlot.appendChild(closeBtn);
       }
+
+      tab.append(dot, name, endSlot);
 
       tab.addEventListener('click', () => {
         this.runAction(this.api.switchGame(game.id));
@@ -1312,21 +1321,21 @@ class IdleViewerController {
         activeGame.id === 'uoidle');
     this.profileTogglesEl.classList.toggle('hidden', isLives);
     this.btnGameLoadLives.classList.toggle('hidden', !supportsGameLives);
+    this.dividerGameLivesEl.classList.toggle('hidden', !supportsGameLives);
     if (supportsGameLives && activeGame) {
       this.btnGameLoadLives.title = tr.gameLivesBtnTitle(activeGame.name);
     }
+    const hasFocus = isLives
+      ? state.lives.focusedChannelId !== null
+      : state.focusedProfileId !== null;
+    this.btnExitFocus.classList.toggle('hidden', !hasFocus);
     this.dividerGamesActionsEl.classList.toggle('hidden', isLives);
-    this.btnLayout.classList.toggle('hidden', isLives);
+    this.btnLayout.classList.toggle('hidden', isLives || hasFocus);
     const isExternalGame = !isLives && activeGame?.launchMode === 'external';
     this.btnReloadAll.classList.toggle('hidden', isLives || isExternalGame);
     this.zoomGroupEl.classList.toggle('hidden', isLives || isExternalGame);
     this.btnGlobalMute.classList.toggle('hidden', isLives);
     this.livesTopControlsEl.classList.toggle('hidden', !isLives);
-
-    const hasFocus = isLives
-      ? state.lives.focusedChannelId !== null
-      : state.focusedProfileId !== null;
-    this.btnExitFocus.classList.toggle('hidden', !hasFocus);
 
     if (isLives) return;
 

@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  BOTTOM_BAR_HEIGHT,
   computePanelRects,
   PANEL_HEADER_HEIGHT,
   TOP_BAR_HEIGHT,
@@ -206,5 +207,34 @@ describe('computePanelRects', () => {
       height: windowHeight - TOP_BAR_HEIGHT,
       headerHeight: PANEL_HEADER_HEIGHT,
     });
+  });
+
+  it('respects bottomBarHeight across all layouts without overlapping the bottom bar', () => {
+    const modes = ['grid-2x2', 'three-wide', 'three-centered', 'single-full', 'single-quadrant'] as const;
+    for (const layoutMode of modes) {
+      const profileIds =
+        layoutMode === 'single-full' || layoutMode === 'single-quadrant'
+          ? ['profile-1']
+          : layoutMode === 'grid-2x2'
+            ? ['profile-1', 'profile-2', 'profile-3', 'profile-4']
+            : ['profile-1', 'profile-2', 'profile-3'];
+      const rects = computePanelRects({
+        width: windowWidth,
+        height: windowHeight,
+        topBarHeight: TOP_BAR_HEIGHT,
+        bottomBarHeight: BOTTOM_BAR_HEIGHT,
+        panelHeaderHeight: PANEL_HEADER_HEIGHT,
+        profileIds,
+        layoutMode,
+        focusedProfileId: null,
+      });
+      for (const rect of rects) {
+        assert.ok(rect.y >= TOP_BAR_HEIGHT);
+        assert.ok(
+          rect.y + rect.height <= windowHeight - BOTTOM_BAR_HEIGHT,
+          `mode ${layoutMode}: bottom edge ${rect.y + rect.height} exceeded ${windowHeight - BOTTOM_BAR_HEIGHT}`,
+        );
+      }
+    }
   });
 });

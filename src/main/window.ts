@@ -1,6 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { app, BaseWindow, screen, WebContentsView } from 'electron';
+import { app, BaseWindow, Menu, screen, WebContentsView } from 'electron';
 import { loadConfig, saveConfig } from '../config/store';
 import { detectSystemLanguage } from '../shared/i18n';
 import { IPC_CHANNELS } from '../shared/ipc';
@@ -16,6 +16,9 @@ import { AppUpdater } from './updater';
 import { PanelManager } from './views';
 
 export function createMainWindow(): BaseWindow {
+  if (process.platform !== 'darwin') {
+    Menu.setApplicationMenu(null);
+  }
   const configPath = path.join(app.getPath('userData'), 'config.json');
   const hasExistingConfig = fs.existsSync(configPath);
   const initialConfig = loadConfig(configPath);
@@ -189,6 +192,22 @@ export function createMainWindow(): BaseWindow {
   controls.setWindowOpenHandler(() => ({ action: 'deny' }));
   controls.on('will-frame-navigate', (event) => event.preventDefault());
   controls.on('will-redirect', (event) => event.preventDefault());
+  controls.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return;
+    if (input.key === 'F11') {
+      event.preventDefault();
+      if (!window.isDestroyed()) {
+        window.setFullScreen(!window.isFullScreen());
+      }
+    } else if (
+      (input.control || input.meta) &&
+      input.shift &&
+      input.key.toLowerCase() === 'i'
+    ) {
+      event.preventDefault();
+      controls.toggleDevTools();
+    }
+  });
   const relayoutTimers = new Set<ReturnType<typeof setTimeout>>();
   const clearRelayoutTimers = () => {
     for (const timer of relayoutTimers) clearTimeout(timer);

@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateAndNormalizeConfig } from '../config/store';
 import { computeLivePanelRects, LIVES_TOOLBAR_HEIGHT } from '../main/live-layout';
-import { PANEL_HEADER_HEIGHT, TOP_BAR_HEIGHT } from '../main/layout';
+import { BOTTOM_BAR_HEIGHT, PANEL_HEADER_HEIGHT, TOP_BAR_HEIGHT } from '../main/layout';
 import {
   buildLiveChannelId,
   isAllowedLiveExternalUrl,
@@ -115,6 +115,20 @@ describe('computeLivePanelRects', () => {
       assert.ok(rect.y > 600, `expected bottom-right corner y (${rect.y}) > 600`);
       assert.ok(rect.x + rect.width <= 1600);
       assert.ok(rect.y + rect.height <= 960);
+    }
+
+    const withBottom = computeLivePanelRects({
+      width: 1600,
+      height: 960,
+      topOffset,
+      bottomOffset: BOTTOM_BAR_HEIGHT,
+      panelHeaderHeight: PANEL_HEADER_HEIGHT,
+      channelIds: ['twitch:kennzy', 'kick:muke'],
+      layoutMode: 'mini',
+      focusedChannelId: null,
+    });
+    for (const rect of withBottom) {
+      assert.ok(rect.y + rect.height <= 960 - BOTTOM_BAR_HEIGHT);
     }
   });
 

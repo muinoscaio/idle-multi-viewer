@@ -21,7 +21,7 @@ import {
   type LoadOnlineLivesResult,
 } from '../shared/lives';
 import type { AppConfig } from '../shared/types';
-import { PANEL_HEADER_HEIGHT, TOP_BAR_HEIGHT } from './layout';
+import { BOTTOM_BAR_HEIGHT, PANEL_HEADER_HEIGHT, TOP_BAR_HEIGHT } from './layout';
 import { checkAllLiveAuth, getLivesSession, LiveAuthManager } from './live-auth';
 import { LiveDiscoveryService, type LiveDiscoveryContext } from './live-discovery';
 import { computeLivePanelRects, LIVES_TOOLBAR_HEIGHT } from './live-layout';
@@ -664,6 +664,7 @@ export class LiveManager {
           width,
           height,
           topOffset,
+          bottomOffset: BOTTOM_BAR_HEIGHT,
           panelHeaderHeight: PANEL_HEADER_HEIGHT,
           channelIds: this.openOrder,
           layoutMode: this.livesConfig.layoutMode,

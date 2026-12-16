@@ -6,6 +6,7 @@ interface LiveLayoutParams {
   width: number;
   height: number;
   topOffset: number;
+  bottomOffset?: number;
   panelHeaderHeight: number;
   channelIds: string[];
   layoutMode: LiveLayoutMode;
@@ -16,7 +17,8 @@ export function computeLivePanelRects(params: LiveLayoutParams): LivePanelRect[]
   const { channelIds, layoutMode, focusedChannelId } = params;
   const width = Math.max(0, Math.floor(params.width));
   const top = Math.max(0, Math.floor(params.topOffset));
-  const height = Math.max(0, Math.floor(params.height - top));
+  const bottom = Math.max(0, Math.floor(params.bottomOffset ?? 0));
+  const height = Math.max(0, Math.floor(params.height - top - bottom));
   const headerHeight = Math.max(0, Math.floor(params.panelHeaderHeight));
 
   if (channelIds.length === 0 || width === 0 || height === 0) return [];

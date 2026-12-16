@@ -10,7 +10,12 @@ import type {
   ViewerStateSnapshot,
 } from '../shared/types';
 import { openProfileInExternalBrowser } from './external-browser';
-import { computePanelRects, PANEL_HEADER_HEIGHT, TOP_BAR_HEIGHT } from './layout';
+import {
+  BOTTOM_BAR_HEIGHT,
+  computePanelRects,
+  PANEL_HEADER_HEIGHT,
+  TOP_BAR_HEIGHT,
+} from './layout';
 import { PopupManager, restrictWebNavigation } from './popups';
 import {
   attachGoogle400Recovery,
@@ -250,6 +255,7 @@ export class PanelManager {
             width,
             height,
             topBarHeight: TOP_BAR_HEIGHT,
+            bottomBarHeight: BOTTOM_BAR_HEIGHT,
             panelHeaderHeight: PANEL_HEADER_HEIGHT,
             profileIds: game.profileIds,
             layoutMode: game.layoutMode,
