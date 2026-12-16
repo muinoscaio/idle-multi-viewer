@@ -969,20 +969,31 @@ export class LiveManager {
       void this.syncCompactCss(panel);
       if (
         channel.platform === 'twitch' &&
-        (this.livesConfig.lowQualityTwitch ?? true) &&
         !appliedTwitchLowQuality &&
         !webContents.isDestroyed()
       ) {
         appliedTwitchLowQuality = true;
+        const enforceLowQuality = this.livesConfig.lowQualityTwitch ?? true;
         void webContents
           .executeJavaScript(
             `(() => {
-              const cur = localStorage.getItem('video-quality');
-              if (cur !== '{"default":"160p30"}') {
-                localStorage.setItem('video-quality', '{"default":"160p30"}');
-                return true;
+              let changed = false;
+              if (${enforceLowQuality ? 'true' : 'false'}) {
+                if (localStorage.getItem('video-quality') !== '{"default":"160p30"}') {
+                  localStorage.setItem('video-quality', '{"default":"160p30"}');
+                  changed = true;
+                }
               }
-              return false;
+              if (localStorage.getItem('video-muted') !== '{"default":false}') {
+                localStorage.setItem('video-muted', '{"default":false}');
+                changed = true;
+              }
+              const vol = Number(localStorage.getItem('volume'));
+              if (!Number.isFinite(vol) || vol <= 0) {
+                localStorage.setItem('volume', '0.5');
+                changed = true;
+              }
+              return changed;
             })()`,
           )
           .then((needsReload) => {

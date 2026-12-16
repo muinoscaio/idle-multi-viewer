@@ -1,3 +1,4 @@
+import * as fsSync from 'node:fs';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -131,6 +132,17 @@ export class ResourceMonitor {
     }
   }
 
+  private readLinuxProcessPssKb(pid: number): number | null {
+    if (process.platform !== 'linux' || !Number.isInteger(pid) || pid <= 0) return null;
+    try {
+      const content = fsSync.readFileSync(`/proc/${pid}/smaps_rollup`, 'utf8');
+      const match = content.match(/^Pss:\s+(\d+)/m);
+      return match ? Number(match[1]) : null;
+    } catch {
+      return null;
+    }
+  }
+
   private collectRamOnly(): SystemMetricsSnapshot {
     let appRamKb = 0;
     let rawCpuPercent = 0;
@@ -140,7 +152,17 @@ export class ResourceMonitor {
       const metrics = app.getAppMetrics();
       processCount = metrics.length;
       for (const proc of metrics) {
-        appRamKb += proc.memory?.workingSetSize ?? 0;
+        // Use true non-double-counted memory:
+        // - Linux: PSS from /proc/<pid>/smaps_rollup (avoids counting shared Chromium libs N times)
+        // - Windows/macOS: privateBytes when reported > 0, else workingSetSize
+        const pssKb = this.readLinuxProcessPssKb(proc.pid);
+        if (pssKb !== null) {
+          appRamKb += pssKb;
+        } else if (proc.memory?.privateBytes && proc.memory.privateBytes > 0) {
+          appRamKb += proc.memory.privateBytes;
+        } else {
+          appRamKb += proc.memory?.workingSetSize ?? 0;
+        }
         rawCpuPercent += proc.cpu?.percentCPUUsage ?? 0;
       }
     } catch {
