@@ -1078,10 +1078,13 @@ class IdleViewerController {
   ): void {
     const isLives = state.activeSection === 'lives';
     const isLight = state.config.theme === 'light';
-    this.themeToggleIconEl.textContent = isLight ? '🌙' : '☀';
+    const sunIcon = this.themeToggleIconEl.querySelector('.icon-theme-sun');
+    const moonIcon = this.themeToggleIconEl.querySelector('.icon-theme-moon');
+    sunIcon?.classList.toggle('hidden', isLight);
+    moonIcon?.classList.toggle('hidden', !isLight);
     this.btnThemeToggle.title = isLight
-      ? 'Alternar para modo escuro'
-      : 'Alternar para modo claro';
+      ? 'Alternar tema — mudar para modo escuro'
+      : 'Alternar tema — mudar para modo claro';
 
     const update = state.update;
     this.modalAppVersionEl.textContent = `v${update.currentVersion}`;
@@ -1181,11 +1184,14 @@ class IdleViewerController {
 
     const muted = state.config.globalMuted;
     this.btnGlobalMute.classList.toggle('ctrl-btn--muted', muted);
-    this.globalMuteIconEl.textContent = muted ? '🔇' : '🔊';
+    const soundOnIcon = this.globalMuteIconEl.querySelector('.icon-sound-on');
+    const soundOffIcon = this.globalMuteIconEl.querySelector('.icon-sound-off');
+    soundOnIcon?.classList.toggle('hidden', muted);
+    soundOffIcon?.classList.toggle('hidden', !muted);
     this.globalMuteLabelEl.textContent = muted ? 'Mudo' : 'Som';
     this.btnGlobalMute.title = muted
-      ? 'Áudio global silenciado — clique para ativar'
-      : 'Silenciar áudio de todas as telas';
+      ? 'Som global silenciado — clique para ativar o áudio de todas as telas'
+      : 'Som global — clique para silenciar o áudio de todas as telas';
   }
 
   private renderProfileToggles(

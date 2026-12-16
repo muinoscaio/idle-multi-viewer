@@ -1,7 +1,7 @@
 import type { LayoutMode, PanelRect } from '../shared/types';
 
-export const TOP_BAR_HEIGHT = 44;
-export const PANEL_HEADER_HEIGHT = 30;
+export const TOP_BAR_HEIGHT = 48;
+export const PANEL_HEADER_HEIGHT = 32;
 
 interface LayoutParams {
   width: number;
