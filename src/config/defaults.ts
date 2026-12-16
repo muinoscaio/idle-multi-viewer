@@ -54,7 +54,7 @@ export const DEFAULT_GAMES: readonly GameConfig[] = [
   {
     id: 'farmricochet',
     name: 'Farm Ricochet',
-    url: 'https://farmricochet.com/?ref=3mpxqi34',
+    url: 'https://farmricochet.com/play?ref=muinos',
     profileIds: ['profile-1'],
     layoutMode: 'single-full',
     accentColor: '#10b981',

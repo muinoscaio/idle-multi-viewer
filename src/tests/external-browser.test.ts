@@ -32,7 +32,7 @@ test('parseBrowserProfileSpec validates canonical and legacy profile directory h
 
 test('buildExternalBrowserArgs supports official --profile-directory for existing Chrome/Edge profiles', () => {
   const args = buildExternalBrowserArgs({
-    url: 'https://farmricochet.com/?ref=3mpxqi34',
+    url: 'https://farmricochet.com/play?ref=muinos',
     profileDirectory: 'Profile 4',
     bounds: { x: 0, y: 0, width: 960, height: 540 },
   });
@@ -40,7 +40,7 @@ test('buildExternalBrowserArgs supports official --profile-directory for existin
     '--profile-directory=Profile 4',
     '--window-position=0,0',
     '--window-size=960,540',
-    '--app=https://farmricochet.com/?ref=3mpxqi34',
+    '--app=https://farmricochet.com/play?ref=muinos',
   ]);
 });
 
@@ -55,7 +55,7 @@ test('sanitizeProfileSlug and resolveExternalProfileDir isolate directories per 
 
 test('buildExternalBrowserArgs builds grid bounds, mute and app/normal window flags cleanly', () => {
   const appArgs = buildExternalBrowserArgs({
-    url: 'https://farmricochet.com/?ref=3mpxqi34',
+    url: 'https://farmricochet.com/play?ref=muinos',
     profileDir: '/tmp/p1',
     bounds: { x: 10.4, y: 20.6, width: 800, height: 450 },
     muted: true,
@@ -68,15 +68,15 @@ test('buildExternalBrowserArgs builds grid bounds, mute and app/normal window fl
     '--window-position=10,21',
     '--window-size=800,450',
     '--mute-audio',
-    '--app=https://farmricochet.com/?ref=3mpxqi34',
+    '--app=https://farmricochet.com/play?ref=muinos',
   ]);
 
   const normalArgs = buildExternalBrowserArgs({
-    url: 'https://farmricochet.com/?ref=3mpxqi34',
+    url: 'https://farmricochet.com/play?ref=muinos',
     profileDir: '/tmp/p1',
     normalWindow: true,
   });
-  assert.equal(normalArgs[normalArgs.length - 1], 'https://farmricochet.com/?ref=3mpxqi34');
+  assert.equal(normalArgs[normalArgs.length - 1], 'https://farmricochet.com/play?ref=muinos');
 });
 
 test('config store defaults Farm Ricochet to external Chrome/Edge mode and preserves explicit user override', () => {
