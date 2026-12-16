@@ -69,7 +69,7 @@ function createParkingWindow(width: number, height: number): BaseWindow {
 
 export class PanelManager {
   private readonly panels = new Map<string, Panel>();
-  private readonly suspendedKeys = new Set<string>();
+  private readonly suspendedPanels = new Map<string, { gameId: string; profileId: string }>();
   private readonly crashHistory = new Map<string, number[]>();
   private readonly crashTimers = new Map<string, NodeJS.Timeout>();
   private readonly visitedGames = new Set<string>();
@@ -199,7 +199,7 @@ export class PanelManager {
     if (game.launchMode === 'external') return true;
     for (const profileId of game.profileIds) {
       const k = this.key(gameId, profileId);
-      if (this.suspendedKeys.has(k)) continue;
+      if (this.suspendedPanels.has(k)) continue;
       if (!this.panels.has(k)) {
         this.createPanel(game, this.requireProfile(profileId));
       }
@@ -209,7 +209,7 @@ export class PanelManager {
 
   suspendPanel(gameId: string, profileId: string): void {
     const k = this.key(gameId, profileId);
-    this.suspendedKeys.add(k);
+    this.suspendedPanels.set(k, { gameId, profileId });
     const existing = this.panels.get(k);
     if (existing) {
       this.removePanel(k, existing);
@@ -219,7 +219,7 @@ export class PanelManager {
 
   resumePanel(gameId: string, profileId: string): void {
     const k = this.key(gameId, profileId);
-    this.suspendedKeys.delete(k);
+    this.suspendedPanels.delete(k);
     const game = this.config.games.find(({ id }) => id === gameId);
     const profile = this.config.profiles.find(({ id }) => id === profileId);
     if (game && profile && game.launchMode !== 'external' && game.profileIds.includes(profileId)) {
@@ -232,7 +232,7 @@ export class PanelManager {
   }
 
   isPanelSuspended(gameId: string, profileId: string): boolean {
-    return this.suspendedKeys.has(this.key(gameId, profileId));
+    return this.suspendedPanels.has(this.key(gameId, profileId));
   }
 
   getControlView(gameId: string, profileId: string): WebContentsView | undefined {
@@ -282,12 +282,11 @@ export class PanelManager {
       this.focusedProfileId = null;
     }
 
-    for (const key of [...this.suspendedKeys]) {
-      const [gameId, profileId] = key.split('::');
+    for (const [key, { gameId, profileId }] of [...this.suspendedPanels]) {
       const game = games.get(gameId);
       const profile = profiles.get(profileId);
       if (!game?.profileIds.includes(profileId) || !profile || game.launchMode === 'external') {
-        this.suspendedKeys.delete(key);
+        this.suspendedPanels.delete(key);
       }
     }
 
@@ -892,7 +891,7 @@ export class PanelManager {
   private scheduleCrashAutoRecover(gameId: string, profileId: string): void {
     if (this.config.autoRecoverCrashedTabs === false) return;
     const key = this.key(gameId, profileId);
-    if (this.crashTimers.has(key) || this.suspendedKeys.has(key)) return;
+    if (this.crashTimers.has(key) || this.suspendedPanels.has(key)) return;
     const now = Date.now();
     const recent = (this.crashHistory.get(key) ?? []).filter((ts) => now - ts < 10 * 60_000);
     if (recent.length >= 3) {
@@ -906,7 +905,7 @@ export class PanelManager {
 
     const timer = setTimeout(() => {
       this.crashTimers.delete(key);
-      if (this.window.isDestroyed() || this.suspendedKeys.has(key)) return;
+      if (this.window.isDestroyed() || this.suspendedPanels.has(key)) return;
       const current = this.panels.get(key);
       if (!current || !current.state.isCrashed) return;
       try {
