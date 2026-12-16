@@ -3,6 +3,7 @@ import { dialog, ipcMain, type IpcMainInvokeEvent, type WebContents } from 'elec
 import { isValidHttpUrl, sanitizeConfigForExport, validateAndNormalizeConfig } from '../config/store';
 import { GAME_CATALOG } from '../shared/catalog';
 import { isHunteraGame } from '../shared/huntera';
+import { isMisterFcGame } from '../shared/misterfc';
 import { applyLaunchAtLogin } from './startup';
 import { IPC_CHANNELS, type IpcChannel } from '../shared/ipc';
 import {
@@ -25,6 +26,7 @@ import { listInstalledBrowserProfiles } from './external-browser';
 import type { HunteraEcoManager } from './huntera-eco';
 import type { LiveManager } from './lives';
 import type { ResourceMonitor } from './metrics';
+import type { MisterFcEcoManager } from './misterfc-eco';
 import type { TimerManager } from './timers';
 import type { AppTray } from './tray';
 import type { AppUpdater } from './updater';
@@ -104,6 +106,7 @@ export function registerIpc(
   updater: AppUpdater,
   extensions: ExtensionManager,
   hunteraEco: HunteraEcoManager,
+  misterfcEco: MisterFcEcoManager,
   timers: TimerManager,
   tray: AppTray,
   metrics: ResourceMonitor,
@@ -577,6 +580,50 @@ export function registerIpc(
       'URL de webhook inválida',
     );
     return hunteraEco.testDiscordWebhook(webhookUrl as string | undefined);
+  });
+
+  const findMisterFcGame = (): GameConfig | undefined =>
+    config().games.find((entry) => isMisterFcGame(entry));
+
+  state(IPC_CHANNELS.misterfcToggleEco, async (profileId, enabled) => {
+    requireValid(
+      isText(profileId) && config().profiles.some((p) => p.id === profileId),
+      'Perfil inválido',
+    );
+    requireValid(typeof enabled === 'boolean', 'Estado do Modo Economia inválido');
+    const mfcGame = findMisterFcGame();
+    if (enabled) {
+      if (mfcGame) panels.suspendPanel(mfcGame.id, profileId);
+      await misterfcEco.enableEco(profileId);
+    } else {
+      misterfcEco.disableEco(profileId);
+      if (mfcGame) panels.resumePanel(mfcGame.id, profileId);
+    }
+  });
+
+  state(IPC_CHANNELS.misterfcToggleAllEco, async (enabled) => {
+    requireValid(typeof enabled === 'boolean', 'Estado do Modo Economia inválido');
+    const mfcGame = findMisterFcGame();
+    if (!mfcGame) return;
+    if (enabled) {
+      for (const pid of mfcGame.profileIds) {
+        panels.suspendPanel(mfcGame.id, pid);
+      }
+      await Promise.allSettled(mfcGame.profileIds.map((pid) => misterfcEco.enableEco(pid)));
+    } else {
+      for (const pid of mfcGame.profileIds) {
+        misterfcEco.disableEco(pid);
+        panels.resumePanel(mfcGame.id, pid);
+      }
+    }
+  });
+
+  state(IPC_CHANNELS.misterfcReconnectEco, async (profileId) => {
+    requireValid(
+      isText(profileId) && config().profiles.some((p) => p.id === profileId),
+      'Perfil inválido',
+    );
+    await misterfcEco.reconnect(profileId);
   });
 
   handle(IPC_CHANNELS.getGameCatalog, () => [...GAME_CATALOG]);

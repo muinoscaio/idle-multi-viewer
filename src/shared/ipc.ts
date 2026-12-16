@@ -99,6 +99,9 @@ export const IPC_CHANNELS = {
   hunteraSetAlerts: 'idle-viewer:huntera-set-alerts',
   hunteraUpdateAlertsConfig: 'idle-viewer:huntera-update-alerts-config',
   hunteraTestDiscordWebhook: 'idle-viewer:huntera-test-discord-webhook',
+  misterfcToggleEco: 'idle-viewer:misterfc-toggle-eco',
+  misterfcToggleAllEco: 'idle-viewer:misterfc-toggle-all-eco',
+  misterfcReconnectEco: 'idle-viewer:misterfc-reconnect-eco',
   getGameCatalog: 'idle-viewer:get-game-catalog',
   timersAdd: 'idle-viewer:timers-add',
   timersToggle: 'idle-viewer:timers-toggle',
@@ -199,6 +202,9 @@ export interface IdleViewerApi {
   hunteraTestDiscordWebhook(
     webhookUrl?: string,
   ): Promise<{ ok: boolean; error?: string }>;
+  misterfcToggleEco(profileId: ProfileId, enabled: boolean): Promise<ViewerStateSnapshot>;
+  misterfcToggleAllEco(enabled: boolean): Promise<ViewerStateSnapshot>;
+  misterfcReconnectEco(profileId: ProfileId): Promise<ViewerStateSnapshot>;
   getGameCatalog(): Promise<GameCatalogEntry[]>;
   timersAdd(input: CreateReminderTimerInput): Promise<ViewerStateSnapshot>;
   timersToggle(id: string): Promise<ViewerStateSnapshot>;

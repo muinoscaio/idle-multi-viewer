@@ -103,6 +103,9 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   hunteraSetAlerts: 'idle-viewer:huntera-set-alerts',
   hunteraUpdateAlertsConfig: 'idle-viewer:huntera-update-alerts-config',
   hunteraTestDiscordWebhook: 'idle-viewer:huntera-test-discord-webhook',
+  misterfcToggleEco: 'idle-viewer:misterfc-toggle-eco',
+  misterfcToggleAllEco: 'idle-viewer:misterfc-toggle-all-eco',
+  misterfcReconnectEco: 'idle-viewer:misterfc-reconnect-eco',
   getGameCatalog: 'idle-viewer:get-game-catalog',
   timersAdd: 'idle-viewer:timers-add',
   timersToggle: 'idle-viewer:timers-toggle',
@@ -424,6 +427,18 @@ const api: IdleViewerApi = {
     webhookUrl?: string,
   ): Promise<{ ok: boolean; error?: string }> {
     return ipcRenderer.invoke(IPC_CHANNELS.hunteraTestDiscordWebhook, webhookUrl);
+  },
+
+  misterfcToggleEco(profileId: ProfileId, enabled: boolean): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.misterfcToggleEco, profileId, enabled);
+  },
+
+  misterfcToggleAllEco(enabled: boolean): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.misterfcToggleAllEco, enabled);
+  },
+
+  misterfcReconnectEco(profileId: ProfileId): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.misterfcReconnectEco, profileId);
   },
 
   getGameCatalog(): Promise<GameCatalogEntry[]> {

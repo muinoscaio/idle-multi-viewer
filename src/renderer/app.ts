@@ -1,6 +1,7 @@
 import type { GameCatalogEntry } from '../shared/catalog.js';
 import type { DetectedBrowserProfile } from '../shared/external-browser.js';
 import type { HunteraEcoProfileSnapshot } from '../shared/huntera.js';
+import type { MisterFcEcoProfileSnapshot } from '../shared/misterfc.js';
 import type { IdleViewerApi } from '../shared/ipc.js';
 import type {
   LiveChannel,
@@ -36,6 +37,28 @@ function isHunteraGame(game: { id: string; url: string } | undefined | null): bo
   } catch {
     return false;
   }
+}
+
+function isMisterFcGame(game: { id: string; url: string } | undefined | null): boolean {
+  if (!game) return false;
+  if (game.id === 'misterfc') return true;
+  try {
+    const host = new URL(game.url).hostname.toLowerCase();
+    return host === 'misterfc.io' || host.endsWith('.misterfc.io');
+  } catch {
+    return false;
+  }
+}
+
+function formatRemainingUntil(targetMs: number | null | undefined): string {
+  if (!targetMs || !Number.isFinite(targetMs)) return '—';
+  const diff = Math.max(0, targetMs - Date.now());
+  if (diff <= 0) return 'Pronto!';
+  const totalMin = Math.ceil(diff / 60_000);
+  if (totalMin < 60) return `${totalMin}m`;
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  return m > 0 ? `${h}h ${m}m` : `${h}h`;
 }
 
 function formatHunteraCompactNumber(value: number): string {
@@ -1271,11 +1294,18 @@ class IdleViewerController {
     this.btnHunteraEcoAll.addEventListener('click', () => {
       const state = this.state;
       const activeGame = state?.config.games.find((g) => g.id === state.activeGameId);
-      if (!state || !activeGame || !isHunteraGame(activeGame)) return;
-      const allEco = activeGame.profileIds.every(
-        (pid) => state.hunteraEco?.profiles[pid]?.enabled === true,
-      );
-      this.runAction(this.api.hunteraToggleAllEco(!allEco));
+      if (!state || !activeGame) return;
+      if (isHunteraGame(activeGame)) {
+        const allEco = activeGame.profileIds.every(
+          (pid) => state.hunteraEco?.profiles[pid]?.enabled === true,
+        );
+        this.runAction(this.api.hunteraToggleAllEco(!allEco));
+      } else if (isMisterFcGame(activeGame)) {
+        const allEco = activeGame.profileIds.every(
+          (pid) => state.misterfcEco?.profiles[pid]?.enabled === true,
+        );
+        this.runAction(this.api.misterfcToggleAllEco(!allEco));
+      }
     });
 
     this.btnHunteraAlertsCfg.addEventListener('click', () => {
@@ -2596,13 +2626,15 @@ class IdleViewerController {
         activeGame.id === 'misterfc' ||
         activeGame.id === 'mineidle');
     const isHunteraActive = !isLives && isHunteraGame(activeGame);
+    const isMisterFcActive = !isLives && isMisterFcGame(activeGame);
+    const supportsNativeEco = isHunteraActive || isMisterFcActive;
     this.profileTogglesEl.classList.toggle('hidden', isLives);
     this.btnGameLoadLives.classList.toggle('hidden', !supportsGameLives);
-    this.btnHunteraEcoAll.classList.toggle('hidden', !isHunteraActive);
+    this.btnHunteraEcoAll.classList.toggle('hidden', !supportsNativeEco);
     const globalDiscordOn = Boolean(state.hunteraEco?.alerts?.discordWebhookEnabled);
     this.btnGlobalAlerts.classList.toggle('ctrl-btn--discord-on', globalDiscordOn);
     this.btnHunteraAlertsCfg.classList.toggle('hidden', !isHunteraActive);
-    this.dividerGameLivesEl.classList.toggle('hidden', !supportsGameLives && !isHunteraActive);
+    this.dividerGameLivesEl.classList.toggle('hidden', !supportsGameLives && !supportsNativeEco);
     if (supportsGameLives && activeGame) {
       this.btnGameLoadLives.title = tr.gameLivesBtnTitle(activeGame.name);
     }
@@ -2629,6 +2661,26 @@ class IdleViewerController {
         const totalProfitH = ecoConnected.reduce((s, p) => s + p.analyzer.profitPerHour, 0);
         const sign = totalProfitH >= 0 ? '+' : '';
         this.hunteraMultiSummaryEl.textContent = `⚡ ${ecoConnected.length}× Eco · ${formatHunteraCompactNumber(totalXpH)} XP/h · ${sign}${formatHunteraCompactNumber(totalProfitH)} gp/h`;
+        this.hunteraMultiSummaryEl.classList.remove('hidden');
+      } else {
+        this.hunteraMultiSummaryEl.classList.add('hidden');
+      }
+    } else if (isMisterFcActive && activeGame) {
+      const allEco =
+        activeGame.profileIds.length > 0 &&
+        activeGame.profileIds.every((pid) => state.misterfcEco?.profiles[pid]?.enabled === true);
+      this.hunteraEcoAllLabelEl.textContent = allEco
+        ? tr.hunteraEcoAllExitBtn
+        : tr.hunteraEcoAllBtn;
+      this.btnHunteraEcoAll.classList.toggle('ctrl-btn--eco-active', allEco);
+
+      const mfcConnected = activeGame.profileIds
+        .map((pid) => state.misterfcEco?.profiles[pid])
+        .filter((p): p is MisterFcEcoProfileSnapshot => Boolean(p && p.enabled && p.status === 'connected'));
+      if (mfcConnected.length >= 2) {
+        const totalCoins = mfcConnected.reduce((s, p) => s + p.wallet.coins, 0);
+        const totalTrain = mfcConnected.reduce((s, p) => s + p.training.used, 0);
+        this.hunteraMultiSummaryEl.textContent = `⚡ ${mfcConnected.length}× Eco · ${formatHunteraCompactNumber(totalCoins)} Coins · ${totalTrain} em treino`;
         this.hunteraMultiSummaryEl.classList.remove('hidden');
       } else {
         this.hunteraMultiSummaryEl.classList.add('hidden');
@@ -3400,14 +3452,20 @@ class IdleViewerController {
     const profile = profilesById.get(rect.profileId);
     const isFocused = state.focusedProfileId === rect.profileId;
     const isHuntera = isHunteraGame(activeGame);
+    const isMisterFc = isMisterFcGame(activeGame);
     const eco = isHuntera ? state.hunteraEco?.profiles[rect.profileId] : undefined;
-    const isEcoActive = Boolean(eco?.enabled);
+    const mfcEco = isMisterFc ? state.misterfcEco?.profiles[rect.profileId] : undefined;
+    const isEcoActive = Boolean(eco?.enabled || mfcEco?.enabled);
     const ecoError =
-      isEcoActive &&
-      (eco?.status === 'error' ||
-        eco?.status === 'auth-required' ||
-        eco?.status === 'challenge-required' ||
-        eco?.status === 'superseded');
+      (Boolean(eco?.enabled) &&
+        (eco?.status === 'error' ||
+          eco?.status === 'auth-required' ||
+          eco?.status === 'challenge-required' ||
+          eco?.status === 'superseded')) ||
+      (Boolean(mfcEco?.enabled) &&
+        (mfcEco?.status === 'error' ||
+          mfcEco?.status === 'auth-required' ||
+          mfcEco?.status === 'superseded'));
     const hasError = isEcoActive ? ecoError : Boolean(panel?.isCrashed || panel?.errorText);
 
     const cell = document.createElement('div');
@@ -3442,8 +3500,12 @@ class IdleViewerController {
     if (isEcoActive) {
       if (ecoError) {
         dot.classList.add('status-dot--error');
-        dot.title = eco?.errorMessage ?? tr.hunteraEcoError;
-      } else if (eco?.status === 'connecting' || eco?.status === 'select-character') {
+        dot.title = eco?.errorMessage ?? mfcEco?.errorMessage ?? tr.hunteraEcoError;
+      } else if (
+        eco?.status === 'connecting' ||
+        eco?.status === 'select-character' ||
+        mfcEco?.status === 'connecting'
+      ) {
         dot.classList.add('status-dot--loading');
         dot.title = tr.hunteraEcoConnecting;
       } else {
@@ -3488,6 +3550,24 @@ class IdleViewerController {
       title.textContent = parts.join(' · ');
       title.title = title.textContent;
       left.append(sep, title);
+    } else if (isEcoActive && mfcEco) {
+      const sep = document.createElement('span');
+      sep.className = 'panel-separator';
+      sep.textContent = '•';
+
+      const title = document.createElement('span');
+      title.className = 'panel-title';
+      const parts: string[] = [];
+      if (mfcEco.clubName) {
+        parts.push(mfcEco.clubTag ? `${mfcEco.clubName} [${mfcEco.clubTag}]` : mfcEco.clubName);
+      } else {
+        parts.push('MisterFC Eco');
+      }
+      if (mfcEco.trial.active && mfcEco.trial.area) parts.push(`Várzea: ${mfcEco.trial.area}`);
+      if (mfcEco.latencyMs !== null) parts.push(`${mfcEco.latencyMs}ms`);
+      title.textContent = parts.join(' · ');
+      title.title = title.textContent;
+      left.append(sep, title);
     } else if (hasError) {
       const errorBadge = document.createElement('span');
       errorBadge.className = 'panel-error-badge';
@@ -3519,6 +3599,19 @@ class IdleViewerController {
           isEcoActive ? 'panel-btn--eco-on' : 'panel-btn--eco',
           () => {
             this.runAction(this.api.hunteraToggleEco(rect.profileId, !isEcoActive));
+          },
+        ),
+      );
+    } else if (isMisterFc) {
+      actions.appendChild(
+        createPanelButton(
+          isEcoActive ? tr.hunteraEcoExitBtn : tr.hunteraEcoBtn,
+          isEcoActive
+            ? 'Sair do Modo Economia e reabrir o navegador completo do MisterFC'
+            : 'Modo Economia (0 MB): fecha o Chromium e acompanha clube, CT, várzea, obras e liga via WebSocket somente leitura',
+          isEcoActive ? 'panel-btn--eco-on' : 'panel-btn--eco',
+          () => {
+            this.runAction(this.api.misterfcToggleEco(rect.profileId, !isEcoActive));
           },
         ),
       );
@@ -3673,9 +3766,295 @@ class IdleViewerController {
 
     if (isEcoActive && eco) {
       cell.appendChild(this.buildHunteraEcoBody(state, eco, rect));
+    } else if (isEcoActive && mfcEco) {
+      cell.appendChild(this.buildMisterFcEcoBody(state, mfcEco, rect));
     }
 
     return cell;
+  }
+
+  private buildMisterFcEcoBody(
+    state: ViewerStateSnapshot,
+    eco: MisterFcEcoProfileSnapshot,
+    rect: PanelRect,
+  ): HTMLElement {
+    const body = document.createElement('div');
+    body.className = 'huntera-eco-body';
+    body.dataset.misterfcEcoProfile = eco.profileId;
+    body.style.height = `${Math.max(0, rect.height - rect.headerHeight)}px`;
+
+    const toolbar = document.createElement('div');
+    toolbar.className = 'huntera-eco-toolbar';
+
+    const statusBadge = document.createElement('span');
+    statusBadge.className = 'huntera-eco-badge';
+    if (eco.status === 'connected') {
+      statusBadge.classList.add('huntera-eco-badge--ok');
+      statusBadge.textContent = eco.trial.active
+        ? `⚽ Várzea ativa: ${eco.trial.area ?? 'Em campo'}`
+        : `⚡ Conectado · Sede`;
+    } else if (eco.status === 'connecting') {
+      statusBadge.classList.add('huntera-eco-badge--warn');
+      statusBadge.textContent = '⏳ Conectando ao MisterFC...';
+    } else {
+      statusBadge.classList.add('huntera-eco-badge--err');
+      statusBadge.textContent =
+        eco.status === 'auth-required'
+          ? 'Login necessário'
+          : eco.status === 'superseded'
+            ? 'Aberto em outra aba'
+            : 'Erro de conexão';
+    }
+
+    const ramTag = document.createElement('span');
+    ramTag.className = 'huntera-eco-ram-tag';
+    const onlineTxt = eco.playersOnline !== null ? ` · ${eco.playersOnline.toLocaleString('pt-BR')} online` : '';
+    ramTag.textContent = `Navegador suspenso (~0 MB) · somente leitura${onlineTxt}`;
+
+    const toolsRight = document.createElement('div');
+    toolsRight.className = 'huntera-eco-toolbar-actions';
+
+    const refreshBtn = document.createElement('button');
+    refreshBtn.type = 'button';
+    refreshBtn.className = 'btn btn-sm btn-ghost';
+    refreshBtn.textContent = '↻ Atualizar';
+    refreshBtn.addEventListener('click', () => {
+      this.runAction(this.api.misterfcReconnectEco(eco.profileId));
+    });
+
+    const cfgAlertsBtn = document.createElement('button');
+    cfgAlertsBtn.type = 'button';
+    cfgAlertsBtn.className = `btn btn-sm ${state.hunteraEco?.alerts.discordWebhookEnabled ? 'btn-primary' : 'btn-ghost'}`;
+    cfgAlertsBtn.textContent = state.hunteraEco?.alerts.discordWebhookEnabled ? '🔔 Discord ON' : '🔔 Discord';
+    cfgAlertsBtn.addEventListener('click', () => {
+      this.runAction(this.openHunteraAlertsModal());
+    });
+
+    toolsRight.append(refreshBtn, cfgAlertsBtn);
+    toolbar.append(statusBadge, ramTag, toolsRight);
+    body.appendChild(toolbar);
+
+    if (eco.status === 'auth-required' || eco.status === 'superseded' || eco.status === 'error') {
+      const notice = document.createElement('div');
+      notice.className = 'huntera-eco-notice huntera-eco-notice--err';
+      const msg = document.createElement('p');
+      msg.textContent = eco.errorMessage ?? 'Não foi possível manter a sessão em Modo Eco.';
+      const row = document.createElement('div');
+      row.className = 'huntera-eco-notice-actions';
+      const openBtn = document.createElement('button');
+      openBtn.type = 'button';
+      openBtn.className = 'btn btn-primary btn-sm';
+      openBtn.textContent = '▶ Abrir navegador do jogo';
+      openBtn.addEventListener('click', () => {
+        this.runAction(this.api.misterfcToggleEco(eco.profileId, false));
+      });
+      const retryBtn = document.createElement('button');
+      retryBtn.type = 'button';
+      retryBtn.className = 'btn btn-secondary btn-sm';
+      retryBtn.textContent = '↻ Reconectar';
+      retryBtn.addEventListener('click', () => {
+        this.runAction(this.api.misterfcReconnectEco(eco.profileId));
+      });
+      row.append(openBtn, retryBtn);
+      notice.append(msg, row);
+      body.appendChild(notice);
+    }
+
+    const grid = document.createElement('div');
+    grid.className = 'huntera-eco-grid';
+
+    // Card 1: Clube & Carteira
+    const clubCard = document.createElement('section');
+    clubCard.className = 'huntera-eco-card';
+    const clubHead = document.createElement('div');
+    clubHead.className = 'huntera-card-head';
+    const clubTitle = document.createElement('strong');
+    clubTitle.textContent = eco.clubName
+      ? `${eco.clubName}${eco.clubTag ? ` [${eco.clubTag}]` : ''}`
+      : 'Clube MisterFC';
+    const clubBadge = document.createElement('span');
+    clubBadge.className = 'huntera-pill';
+    clubBadge.textContent = [
+      eco.presidentLevel ? `Pres. Lv ${eco.presidentLevel}` : null,
+      eco.vip ? 'VIP' : null,
+      eco.division ? `Div. ${eco.division}` : null,
+    ]
+      .filter(Boolean)
+      .join(' · ') || 'Carregando...';
+    clubHead.append(clubTitle, clubBadge);
+
+    const walletGrid = document.createElement('div');
+    walletGrid.className = 'huntera-stat-grid';
+    const addStat = (parent: HTMLElement, label: string, value: string) => {
+      const box = document.createElement('div');
+      box.className = 'huntera-stat-box';
+      const l = document.createElement('span');
+      l.className = 'huntera-stat-label';
+      l.textContent = label;
+      const v = document.createElement('strong');
+      v.className = 'huntera-stat-value';
+      v.textContent = value;
+      box.append(l, v);
+      parent.appendChild(box);
+    };
+    addStat(walletGrid, '🪙 Coins', formatHunteraCompactNumber(eco.wallet.coins));
+    addStat(walletGrid, '💎 Diamantes', formatHunteraCompactNumber(eco.wallet.diamonds));
+    addStat(walletGrid, '🔮 Gemas', formatHunteraCompactNumber(eco.wallet.gems));
+    addStat(walletGrid, '📋 Formação', eco.squad.formation ?? '—');
+    addStat(walletGrid, '⭐ Média Titulares', eco.squad.starterAvg !== null ? String(eco.squad.starterAvg) : '—');
+    addStat(
+      walletGrid,
+      '👥 Elenco / Fusões',
+      `${eco.squad.totalAthletes} atl.${eco.squad.fusionsReady > 0 ? ` · ${eco.squad.fusionsReady} fus.` : ''}`,
+    );
+    clubCard.append(clubHead, walletGrid);
+    grid.appendChild(clubCard);
+
+    // Card 2: Treinos no CT
+    const ctCard = document.createElement('section');
+    ctCard.className = 'huntera-eco-card';
+    const ctHead = document.createElement('div');
+    ctHead.className = 'huntera-card-head';
+    const ctTitle = document.createElement('strong');
+    ctTitle.textContent = '🏋️ Centro de Treinamento (CT)';
+    const ctPill = document.createElement('span');
+    ctPill.className = 'huntera-pill';
+    ctPill.textContent = `${eco.training.used}/${eco.training.slots} vagas`;
+    ctHead.append(ctTitle, ctPill);
+    ctCard.appendChild(ctHead);
+
+    if (eco.training.active.length === 0) {
+      const empty = document.createElement('p');
+      empty.className = 'huntera-eco-empty';
+      empty.textContent = 'Nenhum atleta treinando no CT agora.';
+      ctCard.appendChild(empty);
+    } else {
+      const list = document.createElement('div');
+      list.className = 'huntera-alert-list';
+      for (const a of eco.training.active) {
+        const row = document.createElement('div');
+        row.className = 'huntera-alert-row';
+        const name = document.createElement('strong');
+        name.textContent = `${a.name}${a.position ? ` (${a.position})` : ''} · Força ${a.overall}`;
+        const eta = document.createElement('span');
+        eta.textContent = `⏱ ${formatRemainingUntil(a.endsAt)}`;
+        row.append(name, eta);
+        list.appendChild(row);
+      }
+      ctCard.appendChild(list);
+    }
+    grid.appendChild(ctCard);
+
+    // Card 3: Várzea / Peneira
+    const trialCard = document.createElement('section');
+    trialCard.className = 'huntera-eco-card';
+    const trialHead = document.createElement('div');
+    trialHead.className = 'huntera-card-head';
+    const trialTitle = document.createElement('strong');
+    trialTitle.textContent = '⚽ Várzea & Peneira';
+    const trialPill = document.createElement('span');
+    trialPill.className = 'huntera-pill';
+    trialPill.textContent = eco.trial.active
+      ? `${eco.trial.area ?? 'Em campo'} · +${formatHunteraCompactNumber(eco.trial.coins)} Coins`
+      : 'Parado';
+    trialHead.append(trialTitle, trialPill);
+    trialCard.appendChild(trialHead);
+
+    if (eco.trial.prospectsCount > 0) {
+      const prosp = document.createElement('p');
+      prosp.className = 'huntera-eco-empty';
+      prosp.style.color = '#fbbf24';
+      prosp.textContent = `⭐ ${eco.trial.prospectsCount} revelado(s): ${eco.trial.prospectNames.join(', ')}`;
+      trialCard.appendChild(prosp);
+    }
+
+    if (eco.trial.recentMatches.length === 0) {
+      const empty = document.createElement('p');
+      empty.className = 'huntera-eco-empty';
+      empty.textContent = 'Sem placares recentes na várzea.';
+      trialCard.appendChild(empty);
+    } else {
+      const list = document.createElement('div');
+      list.className = 'huntera-alert-list';
+      for (const m of eco.trial.recentMatches) {
+        const row = document.createElement('div');
+        row.className = 'huntera-alert-row';
+        const tag = m.result === 'v' ? '🟢 V' : m.result === 'd' ? '🔴 D' : '🟡 E';
+        const leftTxt = document.createElement('strong');
+        leftTxt.textContent = `${tag} ${m.score} vs ${m.opponent}`;
+        row.appendChild(leftTxt);
+        list.appendChild(row);
+      }
+      trialCard.appendChild(list);
+    }
+    grid.appendChild(trialCard);
+
+    // Card 4: Sede, Obras & Liga
+    const sedeCard = document.createElement('section');
+    sedeCard.className = 'huntera-eco-card';
+    const sedeHead = document.createElement('div');
+    sedeHead.className = 'huntera-card-head';
+    const sedeTitle = document.createElement('strong');
+    sedeTitle.textContent = '🏟️ Sede, Obras & Liga';
+    const sedePill = document.createElement('span');
+    sedePill.className = 'huntera-pill';
+    sedePill.textContent = eco.sede.maintenanceSuspended
+      ? '⚠️ Manutenção suspensa'
+      : eco.sede.maintenancePaid
+        ? 'Manutenção OK'
+        : `Pendente (${formatHunteraCompactNumber(eco.sede.maintenanceCost)})`;
+    sedeHead.append(sedeTitle, sedePill);
+
+    const sedeGrid = document.createElement('div');
+    sedeGrid.className = 'huntera-stat-grid';
+    addStat(
+      sedeGrid,
+      '🏗️ Obra atual',
+      eco.sede.activeBuilding
+        ? `${eco.sede.activeBuilding.id} → Nv ${eco.sede.activeBuilding.targetLevel} (${formatRemainingUntil(eco.sede.activeBuilding.readyAt)})`
+        : 'Nenhuma',
+    );
+    addStat(sedeGrid, '🏆 Liga ELO', eco.league.elo !== null ? String(eco.league.elo) : '—');
+    addStat(
+      sedeGrid,
+      '📊 V-E-D',
+      `${eco.league.wins}-${eco.league.draws}-${eco.league.losses}`,
+    );
+    addStat(
+      sedeGrid,
+      '📅 Jogos hoje',
+      eco.league.dailyLimit > 0 ? `${eco.league.playedToday}/${eco.league.dailyLimit}` : '—',
+    );
+    sedeCard.append(sedeHead, sedeGrid);
+    grid.appendChild(sedeCard);
+
+    // Card 5: Alertas recentes (se houver)
+    if (eco.recentAlerts.length > 0) {
+      const alertCard = document.createElement('section');
+      alertCard.className = 'huntera-eco-card';
+      const alertHead = document.createElement('div');
+      alertHead.className = 'huntera-card-head';
+      const alertTitle = document.createElement('strong');
+      alertTitle.textContent = '🔔 Alertas recentes';
+      alertHead.appendChild(alertTitle);
+      const list = document.createElement('div');
+      list.className = 'huntera-alert-list';
+      for (const item of eco.recentAlerts.slice(0, 6)) {
+        const row = document.createElement('div');
+        row.className = 'huntera-alert-row';
+        const t = document.createElement('strong');
+        t.textContent = item.title;
+        const m = document.createElement('span');
+        m.textContent = item.message;
+        row.append(t, m);
+        list.appendChild(row);
+      }
+      alertCard.append(alertHead, list);
+      grid.appendChild(alertCard);
+    }
+
+    body.appendChild(grid);
+    return body;
   }
 
   private buildHunteraEcoBody(

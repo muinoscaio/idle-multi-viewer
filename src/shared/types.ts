@@ -1,5 +1,6 @@
 import type { InstalledExtensionInfo } from './extensions';
 import type { HunteraEcoAlertsConfig, HunteraEcoSnapshot } from './huntera';
+import type { MisterFcEcoSnapshot } from './misterfc';
 import type { ReminderTimer } from './timers';
 import type { AppLanguage } from './i18n';
 import type { ActiveSection, LivesConfig, LivesSnapshot } from './lives';
@@ -119,5 +120,6 @@ export interface ViewerStateSnapshot {
   update: UpdateSnapshot;
   extensions: InstalledExtensionInfo[];
   hunteraEco: HunteraEcoSnapshot;
+  misterfcEco: MisterFcEcoSnapshot;
   timers: ReminderTimer[];
 }

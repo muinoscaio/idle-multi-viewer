@@ -14,6 +14,7 @@ import type { AppConfig, ViewerStateSnapshot } from '../shared/types';
 import { startControlBridge } from './control-bridge';
 import { ExtensionManager } from './extensions';
 import { HunteraEcoManager } from './huntera-eco';
+import { MisterFcEcoManager } from './misterfc-eco';
 import { shouldStartMinimized } from './startup';
 import { TimerManager } from './timers';
 import { registerIpc } from './ipc';
@@ -80,6 +81,7 @@ export function createMainWindow(): BaseWindow {
   let updater!: AppUpdater;
   let extensions!: ExtensionManager;
   let hunteraEco!: HunteraEcoManager;
+  let misterfcEco!: MisterFcEcoManager;
   let timers!: TimerManager;
   let tray!: AppTray;
   let metrics!: ResourceMonitor;
@@ -91,11 +93,24 @@ export function createMainWindow(): BaseWindow {
     update: updater.snapshot,
     extensions: extensions.snapshot,
     hunteraEco: hunteraEco.snapshot,
+    misterfcEco: misterfcEco.snapshot,
     timers: timers.snapshot,
   });
 
   const emitState = () => {
-    if (closing || statePending || !panels || !lives || !updater || !extensions || !hunteraEco || !timers) return;
+    if (
+      closing ||
+      statePending ||
+      !panels ||
+      !lives ||
+      !updater ||
+      !extensions ||
+      !hunteraEco ||
+      !misterfcEco ||
+      !timers
+    ) {
+      return;
+    }
     statePending = true;
     queueMicrotask(() => {
       statePending = false;
@@ -239,6 +254,23 @@ export function createMainWindow(): BaseWindow {
       hunteraEco.snapshot.alerts.universalNotificationsDiscord,
   );
 
+  misterfcEco = new MisterFcEcoManager(
+    window,
+    () => panels.currentConfig.profiles,
+    emitState,
+    (profileId) => {
+      const mfcGame = panels.currentConfig.games.find(
+        (g) => g.id === 'misterfc' || g.url.toLowerCase().includes('misterfc.io'),
+      );
+      if (mfcGame) {
+        setActiveSection('games');
+        panels.switchGame(mfcGame.id);
+        panels.setFocusedProfile(profileId);
+      }
+    },
+    (title, description) => hunteraEco.sendExternalDiscordNotice(title, description),
+  );
+
   const requestFullQuit = () => {
     forceQuitting = true;
     if (!window.isDestroyed()) {
@@ -309,6 +341,7 @@ export function createMainWindow(): BaseWindow {
     updater,
     extensions,
     hunteraEco,
+    misterfcEco,
     timers,
     tray,
     metrics,
@@ -412,6 +445,7 @@ export function createMainWindow(): BaseWindow {
     tray.dispose();
     timers.dispose();
     hunteraEco.dispose();
+    misterfcEco.dispose();
     extensions.dispose();
     updater.dispose();
     lives.dispose();
