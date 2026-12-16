@@ -60,6 +60,8 @@ export interface GameConfig {
   launchMode?: GameLaunchMode;
 }
 
+export type BackgroundFpsLimit = 0 | 5 | 15 | 30;
+
 export interface AppConfig {
   version: 1;
   activeGameId: string;
@@ -71,6 +73,8 @@ export interface AppConfig {
   language?: AppLanguage;
   lives?: LivesConfig;
   hunteraAlerts?: HunteraEcoAlertsConfig;
+  backgroundFps?: BackgroundFpsLimit;
+  autoRecoverCrashedTabs?: boolean;
 }
 
 export interface PanelRect {

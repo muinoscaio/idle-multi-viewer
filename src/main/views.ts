@@ -66,6 +66,8 @@ function createParkingWindow(width: number, height: number): BaseWindow {
 export class PanelManager {
   private readonly panels = new Map<string, Panel>();
   private readonly suspendedKeys = new Set<string>();
+  private readonly crashHistory = new Map<string, number[]>();
+  private readonly crashTimers = new Map<string, NodeJS.Timeout>();
   private readonly visitedGames = new Set<string>();
   private readonly gameZoom = new Map<string, number>();
   private readonly controlInput = new Set<WebContents>();
@@ -632,6 +634,9 @@ export class PanelManager {
     this.window.off('restore', this.placePanels);
     this.window.off('hide', this.placePanels);
     this.window.off('show', this.placePanels);
+    for (const timer of this.crashTimers.values()) clearTimeout(timer);
+    this.crashTimers.clear();
+    this.crashHistory.clear();
     for (const [key, panel] of this.panels) this.removePanel(key, panel);
     for (const accounts of this.accountWindows.values()) accounts.destroy();
   }
@@ -685,6 +690,7 @@ export class PanelManager {
 
     view.setBounds(bounds);
     view.setVisible(displayed);
+    this.applyBackgroundFrameRate(panel);
     if (parking) {
       parking.contentView.removeChildView(view);
       const children = this.window.contentView.children;
@@ -777,6 +783,9 @@ export class PanelManager {
     });
     webContents.on('render-process-gone', (_event, details) => {
       update({ isCrashed: true, isLoading: false, errorText: details.reason });
+      if (details.reason !== 'clean-exit') {
+        this.scheduleCrashAutoRecover(game.id, profile.id);
+      }
     });
     webContents.on('before-input-event', (event, input) => {
       if (input.type !== 'keyDown' || this.modalOpen || this.controlInput.has(webContents)) return;
@@ -819,7 +828,61 @@ export class PanelManager {
     });
   }
 
+  private applyBackgroundFrameRate(panel: Panel): void {
+    const wc = panel.view.webContents;
+    if (wc.isDestroyed()) return;
+    const isHidden =
+      !panel.displayed || this.window.isMinimized() || !this.window.isVisible();
+    const bgFps = this.config.backgroundFps ?? 0;
+    const game = this.config.games.find((g) => g.id === panel.state.gameId);
+    let targetFps = 60;
+    if (isHidden && bgFps > 0) {
+      targetFps = game?.keepBackgroundFps ? Math.max(30, bgFps) : bgFps;
+    }
+    try {
+      wc.setFrameRate(targetFps);
+      wc.setBackgroundThrottling(false);
+    } catch {
+      // Ignore if webContents is not ready or platform restricts setFrameRate
+    }
+  }
+
+  private scheduleCrashAutoRecover(gameId: string, profileId: string): void {
+    if (this.config.autoRecoverCrashedTabs === false) return;
+    const key = this.key(gameId, profileId);
+    if (this.crashTimers.has(key) || this.suspendedKeys.has(key)) return;
+    const now = Date.now();
+    const recent = (this.crashHistory.get(key) ?? []).filter((ts) => now - ts < 10 * 60_000);
+    if (recent.length >= 3) {
+      this.crashHistory.set(key, recent);
+      return;
+    }
+    const delaysMs = [3_000, 10_000, 30_000];
+    const delayMs = delaysMs[recent.length] ?? 30_000;
+    recent.push(now);
+    this.crashHistory.set(key, recent);
+
+    const timer = setTimeout(() => {
+      this.crashTimers.delete(key);
+      if (this.window.isDestroyed() || this.suspendedKeys.has(key)) return;
+      const current = this.panels.get(key);
+      if (!current || !current.state.isCrashed) return;
+      try {
+        this.recoverPanel(gameId, profileId);
+        this.onStateChange();
+      } catch {
+        // Ignore if game/profile was removed meanwhile
+      }
+    }, delayMs);
+    this.crashTimers.set(key, timer);
+  }
+
   private removePanel(key: string, panel: Panel): void {
+    const timer = this.crashTimers.get(key);
+    if (timer) {
+      clearTimeout(timer);
+      this.crashTimers.delete(key);
+    }
     this.panels.delete(key);
     this.popups.closePopup(key);
     if (panel.parking) {

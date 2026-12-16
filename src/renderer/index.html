@@ -785,6 +785,25 @@
                 </span>
               </label>
 
+              <label class="tray-setting-row">
+                <input id="toggle-auto-recover" type="checkbox" checked />
+                <span>
+                  <strong>Auto-recuperar abas crashadas</strong> — se uma tela travar ou fechar por memória após horas aberta, o hub recarrega automaticamente (até 3 tentativas com intervalo progressivo).
+                </span>
+              </label>
+
+              <div class="tray-setting-row tray-setting-row--select">
+                <span>
+                  <strong>🌿 Modo Leve (FPS em abas de fundo)</strong> — limita a renderização das abas ocultas sem pausar timers nem WebSockets, reduzindo CPU e GPU.
+                </span>
+                <select id="select-bg-fps" class="lives-select" aria-label="Limite de FPS em segundo plano">
+                  <option value="0">Padrão (sem limite)</option>
+                  <option value="30">30 FPS em fundo</option>
+                  <option value="15">15 FPS (recomendado)</option>
+                  <option value="5">5 FPS (economia máxima)</option>
+                </select>
+              </div>
+
               <div id="profiles-list" class="profiles-editor-list"></div>
 
               <div id="profiles-form-error" class="form-error hidden" role="alert"></div>

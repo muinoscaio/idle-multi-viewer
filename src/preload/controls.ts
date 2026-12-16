@@ -16,6 +16,7 @@ import type {
   AppConfig,
   AppLanguage,
   AppTheme,
+  BackgroundFpsLimit,
   ExternalBrowserLaunchSummary,
   GameConfig,
   GameLaunchMode,
@@ -48,6 +49,8 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   togglePanelMute: 'idle-viewer:toggle-panel-mute',
   toggleGlobalMute: 'idle-viewer:toggle-global-mute',
   setMinimizeToTray: 'idle-viewer:set-minimize-to-tray',
+  setBackgroundFps: 'idle-viewer:set-background-fps',
+  setAutoRecoverCrashedTabs: 'idle-viewer:set-auto-recover-crashed-tabs',
   hideToTray: 'idle-viewer:hide-to-tray',
   setTheme: 'idle-viewer:set-theme',
   setLanguage: 'idle-viewer:set-language',
@@ -190,6 +193,14 @@ const api: IdleViewerApi = {
 
   setMinimizeToTray(enabled: boolean): Promise<ViewerStateSnapshot> {
     return ipcRenderer.invoke(IPC_CHANNELS.setMinimizeToTray, enabled);
+  },
+
+  setBackgroundFps(fps: BackgroundFpsLimit): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.setBackgroundFps, fps);
+  },
+
+  setAutoRecoverCrashedTabs(enabled: boolean): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.setAutoRecoverCrashedTabs, enabled);
   },
 
   hideToTray(): Promise<void> {

@@ -427,6 +427,8 @@ class IdleViewerController {
   private readonly tabProfilesEl = getRequiredElement<HTMLElement>('tab-profiles');
   private readonly tabExtensionsEl = getRequiredElement<HTMLElement>('tab-extensions');
   private readonly toggleMinimizeTray = getRequiredElement<HTMLInputElement>('toggle-minimize-tray');
+  private readonly toggleAutoRecover = getRequiredElement<HTMLInputElement>('toggle-auto-recover');
+  private readonly selectBgFps = getRequiredElement<HTMLSelectElement>('select-bg-fps');
   private readonly btnExtInstallArchive = getRequiredElement<HTMLButtonElement>('btn-ext-install-archive');
   private readonly btnExtInstallFolder = getRequiredElement<HTMLButtonElement>('btn-ext-install-folder');
   private readonly extensionsListEl = getRequiredElement<HTMLElement>('extensions-list');
@@ -1171,6 +1173,31 @@ class IdleViewerController {
             this.toggleMinimizeTray.checked
               ? 'Fechar janela (X) agora minimiza para a bandeja.'
               : 'Fechar janela (X) agora encerra o aplicativo.',
+            'info',
+          );
+        }),
+      );
+    });
+    this.toggleAutoRecover.addEventListener('change', () => {
+      this.runAction(
+        this.api.setAutoRecoverCrashedTabs(this.toggleAutoRecover.checked).then(() => {
+          this.showToast(
+            this.toggleAutoRecover.checked
+              ? 'Auto-recuperação de abas crashadas ativada.'
+              : 'Auto-recuperação de abas crashadas desativada.',
+            'info',
+          );
+        }),
+      );
+    });
+    this.selectBgFps.addEventListener('change', () => {
+      const fps = Number(this.selectBgFps.value) as 0 | 5 | 15 | 30;
+      this.runAction(
+        this.api.setBackgroundFps(fps).then(() => {
+          this.showToast(
+            fps === 0
+              ? 'FPS em segundo plano: padrão.'
+              : `Modo Leve ativado: ${fps} FPS nas abas em segundo plano.`,
             'info',
           );
         }),
@@ -2008,8 +2035,13 @@ class IdleViewerController {
     }
 
     this.toggleMinimizeTray.checked = nextState.config.minimizeToTray !== false;
+    this.toggleAutoRecover.checked = nextState.config.autoRecoverCrashedTabs !== false;
+    this.selectBgFps.value = String(nextState.config.backgroundFps ?? 0);
     const showSettingsModal =
-      nextState.modalOpen && !this.pendingDeleteGame && !this.metricsModalOpen;
+      nextState.modalOpen &&
+      !this.pendingDeleteGame &&
+      !this.metricsModalOpen &&
+      !this.hunteraAlertsModalOpen;
     if (showSettingsModal && !wasModalOpen) {
       if (!this.gameDraft || this.profileDrafts.length === 0) {
         this.initModalDrafts(nextState);

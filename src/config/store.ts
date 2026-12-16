@@ -16,6 +16,7 @@ import {
   LAYOUT_MODES,
   type AppConfig,
   type AppTheme,
+  type BackgroundFpsLimit,
   type GameConfig,
   type LayoutMode,
   type ProfileConfig,
@@ -431,6 +432,8 @@ export function validateAndNormalizeConfig(raw: unknown): AppConfig {
   const language =
     raw.language !== undefined ? normalizeLanguage(raw.language, 'pt-BR') : undefined;
 
+  const validBgFps = new Set<number>([0, 5, 15, 30]);
+
   const result: AppConfig = {
     version: 1,
     activeGameId,
@@ -440,6 +443,16 @@ export function validateAndNormalizeConfig(raw: unknown): AppConfig {
     minimizeToTray,
     theme,
   };
+  if (raw.backgroundFps !== undefined) {
+    result.backgroundFps =
+      typeof raw.backgroundFps === 'number' && validBgFps.has(raw.backgroundFps)
+        ? (raw.backgroundFps as BackgroundFpsLimit)
+        : 0;
+  }
+  if (raw.autoRecoverCrashedTabs !== undefined) {
+    result.autoRecoverCrashedTabs =
+      typeof raw.autoRecoverCrashedTabs === 'boolean' ? raw.autoRecoverCrashedTabs : true;
+  }
   if (language !== undefined) {
     result.language = language;
   }

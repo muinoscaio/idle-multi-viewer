@@ -211,6 +211,14 @@ export function registerIpc(
     requireValid(typeof enabled === 'boolean', 'Valor inválido para bandeja');
     save({ ...config(), minimizeToTray: enabled });
   });
+  state(IPC_CHANNELS.setBackgroundFps, (fps) => {
+    requireValid(fps === 0 || fps === 5 || fps === 15 || fps === 30, 'Limite de FPS inválido');
+    save({ ...config(), backgroundFps: fps });
+  });
+  state(IPC_CHANNELS.setAutoRecoverCrashedTabs, (enabled) => {
+    requireValid(typeof enabled === 'boolean', 'Valor inválido para auto-recuperação');
+    save({ ...config(), autoRecoverCrashedTabs: enabled });
+  });
   handle(IPC_CHANNELS.hideToTray, () => {
     tray.hideToTray(true);
   });
@@ -248,6 +256,8 @@ export function registerIpc(
         language: value.language ?? config().language,
         lives: value.lives ?? config().lives,
         hunteraAlerts: value.hunteraAlerts ?? config().hunteraAlerts,
+        backgroundFps: value.backgroundFps ?? config().backgroundFps,
+        autoRecoverCrashedTabs: value.autoRecoverCrashedTabs ?? config().autoRecoverCrashedTabs,
       }),
     );
     syncHunteraEcoProfiles();
