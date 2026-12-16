@@ -470,6 +470,16 @@
 
       <div class="bar-group bar-group--right">
         <button
+          id="btn-global-alerts"
+          type="button"
+          class="ctrl-btn ctrl-btn--flat ctrl-btn--icon-only"
+          title="Alertas & Discord Webhook (Huntera + Crash e Notificações de todos os jogos)"
+          aria-label="Configurar Alertas e Discord Webhook"
+        >
+          <span aria-hidden="true">🔔</span>
+        </button>
+
+        <button
           id="btn-timers"
           type="button"
           class="ctrl-btn ctrl-btn--flat timers-btn"
@@ -1008,7 +1018,7 @@
       <div class="modal-backdrop" id="huntera-alerts-backdrop"></div>
       <div class="modal-dialog huntera-alerts-dialog">
         <div class="modal-header">
-          <h2 id="huntera-alerts-modal-title">Alertas do Huntera & Discord</h2>
+          <h2 id="huntera-alerts-modal-title">Alertas & Discord (Huntera + Todos os Jogos)</h2>
           <button
             id="btn-huntera-alerts-close"
             type="button"
@@ -1078,7 +1088,7 @@
               </div>
             </label>
             <label class="field">
-              <span class="field-label">Resumo periódico no Discord</span>
+              <span class="field-label">Resumo periódico no Discord (Huntera Eco)</span>
               <select id="ha-discord-digest">
                 <option value="0">Desligado (só alertas imediatos)</option>
                 <option value="30">A cada 30 minutos</option>
@@ -1086,6 +1096,14 @@
                 <option value="120">A cada 2 horas</option>
                 <option value="240">A cada 4 horas</option>
               </select>
+            </label>
+            <label class="confirm-clear-row">
+              <input id="ha-discord-crash" type="checkbox" checked />
+              <span>Avisar no Discord se qualquer aba de jogo travar (crash)</span>
+            </label>
+            <label class="confirm-clear-row">
+              <input id="ha-discord-game-notif" type="checkbox" />
+              <span>Encaminhar notificações de navegador de qualquer jogo para o Discord</span>
             </label>
             <p id="ha-discord-hint" class="huntera-discord-hint">
               Salvo apenas localmente no seu PC. Aceita somente URLs oficiais <code>https://discord.com/api/webhooks/...</code>.

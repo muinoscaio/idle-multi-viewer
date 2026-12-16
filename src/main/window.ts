@@ -2,6 +2,11 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { app, BaseWindow, Menu, screen, WebContentsView } from 'electron';
 import { loadConfig, saveConfig } from '../config/store';
+import {
+  formatUniversalCrashNotice,
+  formatUniversalGameNotification,
+  shouldForwardUniversalAlert,
+} from '../shared/discord-bridge';
 import { detectSystemLanguage } from '../shared/i18n';
 import { IPC_CHANNELS } from '../shared/ipc';
 import type { ActiveSection, LivesConfig } from '../shared/lives';
@@ -15,6 +20,7 @@ import { registerIpc } from './ipc';
 import { LiveDiscoveryService } from './live-discovery';
 import { getDefaultLivesConfig, LiveManager } from './lives';
 import { ResourceMonitor } from './metrics';
+import { setAllowGameNotifications } from './sessions';
 import { AppTray } from './tray';
 import { AppUpdater } from './updater';
 import { PanelManager } from './views';
@@ -107,6 +113,8 @@ export function createMainWindow(): BaseWindow {
     emitState();
   };
 
+  const universalAlertCooldowns = new Map<string, number>();
+
   panels = new PanelManager(
     window,
     initialConfig,
@@ -122,6 +130,37 @@ export function createMainWindow(): BaseWindow {
     },
     () => setActiveSection('lives'),
     (gameId, channel) => lives.openChannelFromGame(gameId, channel),
+    (kind, payload) => {
+      if (!hunteraEco) return;
+      const alertsCfg = hunteraEco.snapshot.alerts;
+      if (!alertsCfg.discordWebhookEnabled) return;
+      if (kind === 'crash' && !alertsCfg.universalCrashDiscord) return;
+      if (kind === 'notification' && !alertsCfg.universalNotificationsDiscord) return;
+      const now = Date.now();
+      const cooldownMs = kind === 'crash' ? 120_000 : 60_000;
+      const key =
+        kind === 'crash'
+          ? `crash:${payload.gameId}:${payload.profileId}`
+          : `notif:${payload.gameId}:${payload.profileId}:${payload.title.toLowerCase()}`;
+      if (!shouldForwardUniversalAlert(universalAlertCooldowns, key, now, cooldownMs)) {
+        return;
+      }
+      const formatted =
+        kind === 'crash'
+          ? formatUniversalCrashNotice({
+              gameName: payload.gameName,
+              profileLabel: payload.profileLabel,
+              reason: payload.title,
+              autoRecovering: payload.autoRecovering === true,
+            })
+          : formatUniversalGameNotification({
+              gameName: payload.gameName,
+              profileLabel: payload.profileLabel,
+              title: payload.title,
+              body: payload.body,
+            });
+      void hunteraEco.sendExternalDiscordNotice(formatted.title, formatted.description);
+    },
   );
 
   lives = new LiveManager(
@@ -188,9 +227,16 @@ export function createMainWindow(): BaseWindow {
     },
     initialConfig.hunteraAlerts,
     (nextAlerts) => {
+      setAllowGameNotifications(
+        nextAlerts.discordWebhookEnabled && nextAlerts.universalNotificationsDiscord,
+      );
       const saved = persistConfig({ ...panels.currentConfig, hunteraAlerts: nextAlerts });
       panels.setConfig(saved);
     },
+  );
+  setAllowGameNotifications(
+    hunteraEco.snapshot.alerts.discordWebhookEnabled &&
+      hunteraEco.snapshot.alerts.universalNotificationsDiscord,
   );
 
   const requestFullQuit = () => {

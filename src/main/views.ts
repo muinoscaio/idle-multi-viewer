@@ -1,4 +1,8 @@
 import { app, BaseWindow, BrowserWindow, dialog, screen, WebContentsView, type Rectangle, type WebContents } from 'electron';
+import {
+  GAME_NOTIFICATION_OBSERVER_SCRIPT,
+  parseGameNotificationConsoleMessage,
+} from '../shared/discord-bridge';
 import type { LivePlatform } from '../shared/lives';
 import type {
   AppConfig,
@@ -90,6 +94,18 @@ export class PanelManager {
       gameId: string,
       channel: { platform: LivePlatform; slug: string; url: string },
     ) => boolean,
+    private readonly onUniversalGameAlert?: (
+      kind: 'crash' | 'notification',
+      payload: {
+        gameId: string;
+        gameName: string;
+        profileId: string;
+        profileLabel: string;
+        title: string;
+        body: string;
+        autoRecovering?: boolean;
+      },
+    ) => void,
   ) {
     this.popups = new PopupManager(window);
     window.on('minimize', this.placePanels);
@@ -781,10 +797,36 @@ export class PanelManager {
     webContents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
       if (isMainFrame) update({ url });
     });
+    webContents.on('dom-ready', () => {
+      if (webContents.isDestroyed()) return;
+      void webContents.executeJavaScript(GAME_NOTIFICATION_OBSERVER_SCRIPT).catch(() => {});
+    });
+    webContents.on('console-message', (ev) => {
+      const parsed = parseGameNotificationConsoleMessage(ev.message);
+      if (!parsed) return;
+      this.onUniversalGameAlert?.('notification', {
+        gameId: game.id,
+        gameName: game.name,
+        profileId: profile.id,
+        profileLabel: profile.label,
+        title: parsed.title,
+        body: parsed.body,
+      });
+    });
     webContents.on('render-process-gone', (_event, details) => {
       update({ isCrashed: true, isLoading: false, errorText: details.reason });
       if (details.reason !== 'clean-exit') {
+        const autoRecovering = this.config.autoRecoverCrashedTabs !== false;
         this.scheduleCrashAutoRecover(game.id, profile.id);
+        this.onUniversalGameAlert?.('crash', {
+          gameId: game.id,
+          gameName: game.name,
+          profileId: profile.id,
+          profileLabel: profile.label,
+          title: details.reason || 'crashed',
+          body: '',
+          autoRecovering,
+        });
       }
     });
     webContents.on('before-input-event', (event, input) => {

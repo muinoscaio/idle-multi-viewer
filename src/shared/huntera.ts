@@ -178,6 +178,8 @@ export interface HunteraEcoAlertsConfig {
   discordWebhookEnabled: boolean;
   discordWebhookUrl: string;
   discordDigestIntervalMin: number;
+  universalCrashDiscord: boolean;
+  universalNotificationsDiscord: boolean;
 }
 
 export interface HunteraEcoProfileSnapshot {
@@ -361,6 +363,8 @@ export function createDefaultHunteraAlertsConfig(): HunteraEcoAlertsConfig {
     discordWebhookEnabled: false,
     discordWebhookUrl: '',
     discordDigestIntervalMin: 0,
+    universalCrashDiscord: true,
+    universalNotificationsDiscord: false,
   };
 }
 
@@ -399,6 +403,14 @@ export function normalizeHunteraAlertsConfig(raw: unknown): HunteraEcoAlertsConf
         : defaults.discordWebhookEnabled),
     discordWebhookUrl: validUrl,
     discordDigestIntervalMin: validUrl ? digestMin : 0,
+    universalCrashDiscord:
+      typeof rec.universalCrashDiscord === 'boolean'
+        ? rec.universalCrashDiscord
+        : defaults.universalCrashDiscord,
+    universalNotificationsDiscord:
+      typeof rec.universalNotificationsDiscord === 'boolean'
+        ? rec.universalNotificationsDiscord
+        : defaults.universalNotificationsDiscord,
   };
 }
 

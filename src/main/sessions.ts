@@ -2,6 +2,11 @@ import { app, session, type Session, type WebContents } from 'electron';
 import type { ProfileConfig } from '../shared/types';
 
 const configuredSessions = new WeakSet<Session>();
+let allowGameNotifications = false;
+
+export function setAllowGameNotifications(enabled: boolean): void {
+  allowGameNotifications = enabled;
+}
 
 export function isGoogleEmbeddedRejectionUrl(url: string): boolean {
   if (!url) return false;
@@ -87,10 +92,15 @@ export function configureCleanSession(targetSession: Session): Session {
       'fullscreen',
     ]);
     targetSession.setPermissionRequestHandler((_contents, permission, callback) => {
-      callback(allowedPermissions.has(permission));
+      callback(
+        allowedPermissions.has(permission) ||
+          (allowGameNotifications && permission === 'notifications'),
+      );
     });
-    targetSession.setPermissionCheckHandler((_contents, permission) =>
-      allowedPermissions.has(permission),
+    targetSession.setPermissionCheckHandler(
+      (_contents, permission) =>
+        allowedPermissions.has(permission) ||
+        (allowGameNotifications && permission === 'notifications'),
     );
     configuredSessions.add(targetSession);
   }

@@ -341,6 +341,7 @@ class IdleViewerController {
   private readonly btnHunteraEcoAll = getRequiredElement<HTMLButtonElement>('btn-huntera-eco-all');
   private readonly hunteraEcoAllLabelEl = getRequiredElement<HTMLElement>('huntera-eco-all-label');
   private readonly btnHunteraAlertsCfg = getRequiredElement<HTMLButtonElement>('btn-huntera-alerts-cfg');
+  private readonly btnGlobalAlerts = getRequiredElement<HTMLButtonElement>('btn-global-alerts');
   private readonly hunteraAlertsCfgLabelEl = getRequiredElement<HTMLElement>('huntera-alerts-cfg-label');
   private readonly hunteraMultiSummaryEl = getRequiredElement<HTMLElement>('huntera-multi-summary');
   private readonly hunteraAlertsModalEl = getRequiredElement<HTMLElement>('huntera-alerts-modal');
@@ -357,6 +358,8 @@ class IdleViewerController {
   private readonly haDiscordEnabledInput = getRequiredElement<HTMLInputElement>('ha-discord-enabled');
   private readonly haDiscordUrlInput = getRequiredElement<HTMLInputElement>('ha-discord-url');
   private readonly haDiscordDigestSelect = getRequiredElement<HTMLSelectElement>('ha-discord-digest');
+  private readonly haDiscordCrashInput = getRequiredElement<HTMLInputElement>('ha-discord-crash');
+  private readonly haDiscordGameNotifInput = getRequiredElement<HTMLInputElement>('ha-discord-game-notif');
   private readonly btnHaDiscordToggleVis = getRequiredElement<HTMLButtonElement>('btn-ha-discord-toggle-vis');
   private readonly btnHaDiscordTest = getRequiredElement<HTMLButtonElement>('btn-ha-discord-test');
   private readonly haFormErrorEl = getRequiredElement<HTMLElement>('ha-form-error');
@@ -726,6 +729,8 @@ class IdleViewerController {
       this.haDiscordEnabledInput.checked = cfg.discordWebhookEnabled;
       this.haDiscordUrlInput.value = cfg.discordWebhookUrl;
       this.haDiscordDigestSelect.value = String(cfg.discordDigestIntervalMin ?? 0);
+      this.haDiscordCrashInput.checked = cfg.universalCrashDiscord !== false;
+      this.haDiscordGameNotifInput.checked = cfg.universalNotificationsDiscord === true;
     }
     this.haDiscordUrlInput.type = 'password';
     this.haFormErrorEl.classList.add('hidden');
@@ -1276,6 +1281,9 @@ class IdleViewerController {
     this.btnHunteraAlertsCfg.addEventListener('click', () => {
       this.runAction(this.openHunteraAlertsModal());
     });
+    this.btnGlobalAlerts.addEventListener('click', () => {
+      this.runAction(this.openHunteraAlertsModal());
+    });
 
     this.hunteraAlertsBackdropEl.addEventListener('click', () => {
       this.runAction(this.closeHunteraAlertsModal());
@@ -1332,6 +1340,8 @@ class IdleViewerController {
             discordWebhookEnabled: discordEnabled,
             discordWebhookUrl: discordUrl,
             discordDigestIntervalMin: Number(this.haDiscordDigestSelect.value) || 0,
+            universalCrashDiscord: this.haDiscordCrashInput.checked,
+            universalNotificationsDiscord: this.haDiscordGameNotifInput.checked,
           })
           .then(async (next) => {
             this.render(next);
@@ -2589,6 +2599,8 @@ class IdleViewerController {
     this.profileTogglesEl.classList.toggle('hidden', isLives);
     this.btnGameLoadLives.classList.toggle('hidden', !supportsGameLives);
     this.btnHunteraEcoAll.classList.toggle('hidden', !isHunteraActive);
+    const globalDiscordOn = Boolean(state.hunteraEco?.alerts?.discordWebhookEnabled);
+    this.btnGlobalAlerts.classList.toggle('ctrl-btn--discord-on', globalDiscordOn);
     this.btnHunteraAlertsCfg.classList.toggle('hidden', !isHunteraActive);
     this.dividerGameLivesEl.classList.toggle('hidden', !supportsGameLives && !isHunteraActive);
     if (supportsGameLives && activeGame) {
