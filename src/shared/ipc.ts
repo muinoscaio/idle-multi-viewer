@@ -1,5 +1,6 @@
 import type { InstalledExtensionInfo } from './extensions';
 import type { DetectedBrowserProfile } from './external-browser';
+import type { HunteraEcoAlertsConfig } from './huntera';
 import type {
   ActiveSection,
   LiveLayoutMode,
@@ -79,6 +80,13 @@ export const IPC_CHANNELS = {
   extToggle: 'idle-viewer:ext-toggle',
   extRemove: 'idle-viewer:ext-remove',
   extOpenPopup: 'idle-viewer:ext-open-popup',
+  hunteraToggleEco: 'idle-viewer:huntera-toggle-eco',
+  hunteraToggleAllEco: 'idle-viewer:huntera-toggle-all-eco',
+  hunteraSelectCharacter: 'idle-viewer:huntera-select-character',
+  hunteraReconnectEco: 'idle-viewer:huntera-reconnect-eco',
+  hunteraSetAlerts: 'idle-viewer:huntera-set-alerts',
+  hunteraUpdateAlertsConfig: 'idle-viewer:huntera-update-alerts-config',
+  hunteraTestDiscordWebhook: 'idle-viewer:huntera-test-discord-webhook',
   getMetrics: 'idle-viewer:get-metrics',
   onMetricsChanged: 'idle-viewer:metrics-changed',
 } as const;
@@ -155,6 +163,17 @@ export interface IdleViewerApi {
   toggleExtension(slug: string, enabled: boolean): Promise<ViewerStateSnapshot>;
   removeExtension(slug: string): Promise<ViewerStateSnapshot>;
   openExtensionPopup(slug: string, profileId: ProfileId): Promise<void>;
+  hunteraToggleEco(profileId: ProfileId, enabled: boolean): Promise<ViewerStateSnapshot>;
+  hunteraToggleAllEco(enabled: boolean): Promise<ViewerStateSnapshot>;
+  hunteraSelectCharacter(profileId: ProfileId, characterId: string | number): Promise<ViewerStateSnapshot>;
+  hunteraReconnectEco(profileId: ProfileId): Promise<ViewerStateSnapshot>;
+  hunteraSetAlerts(enabled: boolean): Promise<ViewerStateSnapshot>;
+  hunteraUpdateAlertsConfig(
+    patch: Partial<HunteraEcoAlertsConfig>,
+  ): Promise<ViewerStateSnapshot>;
+  hunteraTestDiscordWebhook(
+    webhookUrl?: string,
+  ): Promise<{ ok: boolean; error?: string }>;
   getMetrics(includeDisk?: boolean): Promise<SystemMetricsSnapshot>;
   onMetricsChanged(listener: (metrics: SystemMetricsSnapshot) => void): () => void;
 }

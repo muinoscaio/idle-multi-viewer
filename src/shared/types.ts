@@ -1,4 +1,5 @@
 import type { InstalledExtensionInfo } from './extensions';
+import type { HunteraEcoAlertsConfig, HunteraEcoSnapshot } from './huntera';
 import type { AppLanguage } from './i18n';
 import type { ActiveSection, LivesConfig, LivesSnapshot } from './lives';
 import type { UpdateSnapshot } from './updater';
@@ -69,6 +70,7 @@ export interface AppConfig {
   theme?: AppTheme;
   language?: AppLanguage;
   lives?: LivesConfig;
+  hunteraAlerts?: HunteraEcoAlertsConfig;
 }
 
 export interface PanelRect {
@@ -106,4 +108,5 @@ export interface ViewerStateSnapshot {
   lives: LivesSnapshot;
   update: UpdateSnapshot;
   extensions: InstalledExtensionInfo[];
+  hunteraEco: HunteraEcoSnapshot;
 }

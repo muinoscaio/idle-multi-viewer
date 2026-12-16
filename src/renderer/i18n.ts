@@ -220,6 +220,50 @@ export interface RendererTranslations {
   extOpenPopupTitle: (name: string, profileLabel: string) => string;
   extOpenPopupError: (name: string) => string;
 
+  // Huntera Eco Mode
+  hunteraEcoBtn: string;
+  hunteraEcoBtnTitle: string;
+  hunteraEcoExitBtn: string;
+  hunteraEcoExitBtnTitle: string;
+  hunteraEcoConnecting: string;
+  hunteraEcoConnected: string;
+  hunteraEcoAuthRequired: string;
+  hunteraEcoChallengeRequired: string;
+  hunteraEcoSuperseded: string;
+  hunteraEcoError: string;
+  hunteraEcoSelectCharTitle: string;
+  hunteraEcoSelectCharHint: string;
+  hunteraEcoOpenGameBtn: string;
+  hunteraEcoReconnectBtn: string;
+  hunteraEcoAlertsOn: string;
+  hunteraEcoAlertsOff: string;
+  hunteraEcoAlertsTitle: string;
+  hunteraEcoTvBtn: string;
+  hunteraEcoTvTitle: string;
+  hunteraEcoSecAnalyzer: string;
+  hunteraEcoSecVitals: string;
+  hunteraEcoSecPreys: string;
+  hunteraEcoSecImbuements: string;
+  hunteraEcoSecBestiary: string;
+  hunteraEcoSecParty: string;
+  hunteraEcoSecAlerts: string;
+  hunteraEcoWaitingData: string;
+  hunteraEcoNoPreys: string;
+  hunteraEcoNoImbuements: string;
+  hunteraEcoNoBestiary: string;
+  hunteraEcoTopLoot: string;
+  hunteraEcoTopSupplies: string;
+  hunteraEcoSecSupplies: string;
+  hunteraEcoSecSkills: string;
+  hunteraEcoNoSupplies: string;
+  hunteraEcoNextLevel: string;
+  hunteraEcoAllBtn: string;
+  hunteraEcoAllExitBtn: string;
+  hunteraEcoAlertsCfgBtn: string;
+  hunteraEcoCity: string;
+  hunteraEcoHunting: string;
+  hunteraEcoRamSaved: string;
+
   // Validation & toasts
   toastKeepOneProfile: string;
   toastMaxProfiles: (max: number) => string;
@@ -503,6 +547,49 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
     extOpenPopupTitle: (name, label) => `Abrir "${name}" na sessão de ${label}`,
     extOpenPopupError: (name) => `Não foi possível abrir o popup de ${name}.`,
 
+    hunteraEcoBtn: '⚡ Eco',
+    hunteraEcoBtnTitle: 'Ativar Modo Economia do Huntera — fecha a aba do navegador (poupa CPU/RAM) e mostra painel ao vivo de XP/h, Profit/h, stamina, preys, imbuements e alertas',
+    hunteraEcoExitBtn: '▶ Abrir jogo',
+    hunteraEcoExitBtnTitle: 'Sair do Modo Economia e reabrir o navegador do Huntera neste perfil',
+    hunteraEcoConnecting: 'Conectando ao Huntera...',
+    hunteraEcoConnected: 'Modo Economia ativo',
+    hunteraEcoAuthRequired: 'Login necessário no Huntera',
+    hunteraEcoChallengeRequired: 'Verificação anti-bot (Turnstile)',
+    hunteraEcoSuperseded: 'Conectado em outro lugar',
+    hunteraEcoError: 'Erro na conexão',
+    hunteraEcoSelectCharTitle: 'Escolha o personagem para acompanhar',
+    hunteraEcoSelectCharHint: 'Conexão somente leitura via sessão do perfil (sem navegador aberto).',
+    hunteraEcoOpenGameBtn: '▶ Abrir navegador do jogo',
+    hunteraEcoReconnectBtn: '↻ Reconectar',
+    hunteraEcoAlertsOn: '🔔 Alertas ON',
+    hunteraEcoAlertsOff: '🔕 Alertas OFF',
+    hunteraEcoAlertsTitle: 'Avisos nativos de morte, caçada parada, stamina baixa, prey ou imbuement acabando',
+    hunteraEcoTvBtn: '📺 Stamina ×1.5 (só no jogo)',
+    hunteraEcoTvTitle: 'O bônus de +50% stamina do Huntera exige a janela da live aberta dentro do navegador do jogo (bônus de loot/follow da Twitch vinculada continuam ativos no Modo Economia)',
+    hunteraEcoSecAnalyzer: 'Hunt Analyzer',
+    hunteraEcoSecVitals: 'Status & Stamina',
+    hunteraEcoSecPreys: 'Preys ativas',
+    hunteraEcoSecImbuements: 'Imbuements',
+    hunteraEcoSecBestiary: 'Bestiário da caçada',
+    hunteraEcoSecParty: 'Party (DPS / Cura)',
+    hunteraEcoSecAlerts: 'Últimos alertas',
+    hunteraEcoWaitingData: 'Aguardando telemetria ao vivo do servidor...',
+    hunteraEcoNoPreys: 'Nenhuma prey ativa.',
+    hunteraEcoNoImbuements: 'Nenhum imbuement equipado.',
+    hunteraEcoNoBestiary: 'Entre numa caçada para ver o bestiário dos monstros dela.',
+    hunteraEcoTopLoot: 'Principais loots',
+    hunteraEcoTopSupplies: 'Principais gastos (supplies)',
+    hunteraEcoSecSupplies: 'Mochila & Supplies',
+    hunteraEcoSecSkills: 'Skills & Magic',
+    hunteraEcoNoSupplies: 'Nenhum supply na satchel.',
+    hunteraEcoNextLevel: 'próx. lv',
+    hunteraEcoAllBtn: '⚡ Eco todos',
+    hunteraEcoAllExitBtn: '▶ Abrir todos',
+    hunteraEcoAlertsCfgBtn: '🔔 Alertas & Discord',
+    hunteraEcoCity: 'Cidade / Fora de hunt',
+    hunteraEcoHunting: 'Caçando',
+    hunteraEcoRamSaved: 'Navegador suspenso · somente leitura',
+
     toastKeepOneProfile: 'Mantenha pelo menos 1 perfil ativo (ou remova o jogo em Configurar).',
     toastMaxProfiles: (max) => `Este jogo permite no máximo ${max} perfil(is).`,
     toastRamHibernated: (count) => `Cache limpo em ${count} sessões sem pausar nenhum jogo ou live.`,
@@ -783,6 +870,49 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
     extOpenPopupTitle: (name, label) => `Open "${name}" in ${label}'s session`,
     extOpenPopupError: (name) => `Could not open popup for ${name}.`,
 
+    hunteraEcoBtn: '⚡ Eco',
+    hunteraEcoBtnTitle: 'Enable Huntera Eco Mode — suspends the game browser (saves CPU/RAM) and shows live XP/h, Profit/h, stamina, preys, imbuements & alerts',
+    hunteraEcoExitBtn: '▶ Open game',
+    hunteraEcoExitBtnTitle: 'Exit Eco Mode and reopen the Huntera browser panel for this profile',
+    hunteraEcoConnecting: 'Connecting to Huntera...',
+    hunteraEcoConnected: 'Eco Mode active',
+    hunteraEcoAuthRequired: 'Huntera sign-in required',
+    hunteraEcoChallengeRequired: 'Anti-bot check (Turnstile)',
+    hunteraEcoSuperseded: 'Connected elsewhere',
+    hunteraEcoError: 'Connection error',
+    hunteraEcoSelectCharTitle: 'Choose character to monitor',
+    hunteraEcoSelectCharHint: 'Read-only connection using this profile session (browser closed).',
+    hunteraEcoOpenGameBtn: '▶ Open game browser',
+    hunteraEcoReconnectBtn: '↻ Reconnect',
+    hunteraEcoAlertsOn: '🔔 Alerts ON',
+    hunteraEcoAlertsOff: '🔕 Alerts OFF',
+    hunteraEcoAlertsTitle: 'OS notifications for death, stopped hunt, low stamina, prey or imbuement ending',
+    hunteraEcoTvBtn: '📺 Stamina ×1.5 (in-browser)',
+    hunteraEcoTvTitle: 'Huntera +50% stamina bonus requires the Twitch embed open inside the game browser (linked Twitch broadcast/follow loot bonuses remain active in Eco Mode)',
+    hunteraEcoSecAnalyzer: 'Hunt Analyzer',
+    hunteraEcoSecVitals: 'Vitals & Stamina',
+    hunteraEcoSecPreys: 'Active Preys',
+    hunteraEcoSecImbuements: 'Imbuements',
+    hunteraEcoSecBestiary: 'Hunt Bestiary',
+    hunteraEcoSecParty: 'Party (DPS / Healing)',
+    hunteraEcoSecAlerts: 'Recent Alerts',
+    hunteraEcoWaitingData: 'Waiting for live server telemetry...',
+    hunteraEcoNoPreys: 'No active preys.',
+    hunteraEcoNoImbuements: 'No active imbuements.',
+    hunteraEcoNoBestiary: 'Enter a hunt to view its monster bestiary progress.',
+    hunteraEcoTopLoot: 'Top loot',
+    hunteraEcoTopSupplies: 'Top supplies',
+    hunteraEcoSecSupplies: 'Backpack & Supplies',
+    hunteraEcoSecSkills: 'Skills & Magic',
+    hunteraEcoNoSupplies: 'No supplies in satchel.',
+    hunteraEcoNextLevel: 'next lv',
+    hunteraEcoAllBtn: '⚡ Eco all',
+    hunteraEcoAllExitBtn: '▶ Open all',
+    hunteraEcoAlertsCfgBtn: '🔔 Alerts & Discord',
+    hunteraEcoCity: 'City / Idle',
+    hunteraEcoHunting: 'Hunting',
+    hunteraEcoRamSaved: 'Browser suspended · read-only',
+
     toastKeepOneProfile: 'Keep at least 1 active profile (or remove the game in Settings).',
     toastMaxProfiles: (max) => `This game allows at most ${max} profile(s).`,
     toastRamHibernated: (count) => `Cleared caches across ${count} sessions without pausing any game or stream.`,
@@ -1062,6 +1192,49 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
     extOpenPopupIn: 'Abrir popup en:',
     extOpenPopupTitle: (name, label) => `Abrir "${name}" en la sesión de ${label}`,
     extOpenPopupError: (name) => `No se pudo abrir el popup de ${name}.`,
+
+    hunteraEcoBtn: '⚡ Eco',
+    hunteraEcoBtnTitle: 'Activar Modo Ahorro de Huntera — cierra la pestaña del navegador (ahorra CPU/RAM) y muestra panel en vivo de XP/h, Profit/h, stamina, preys, imbuements y alertas',
+    hunteraEcoExitBtn: '▶ Abrir juego',
+    hunteraEcoExitBtnTitle: 'Salir del Modo Ahorro y reabrir el navegador de Huntera en este perfil',
+    hunteraEcoConnecting: 'Conectando con Huntera...',
+    hunteraEcoConnected: 'Modo Ahorro activo',
+    hunteraEcoAuthRequired: 'Inicia sesión en Huntera',
+    hunteraEcoChallengeRequired: 'Verificación anti-bot (Turnstile)',
+    hunteraEcoSuperseded: 'Conectado en otro lugar',
+    hunteraEcoError: 'Error de conexión',
+    hunteraEcoSelectCharTitle: 'Elige el personaje a monitorear',
+    hunteraEcoSelectCharHint: 'Conexión de solo lectura usando la sesión del perfil (sin navegador abierto).',
+    hunteraEcoOpenGameBtn: '▶ Abrir navegador del juego',
+    hunteraEcoReconnectBtn: '↻ Reconectar',
+    hunteraEcoAlertsOn: '🔔 Alertas ON',
+    hunteraEcoAlertsOff: '🔕 Alertas OFF',
+    hunteraEcoAlertsTitle: 'Notificaciones del sistema por muerte, caza detenida, stamina baja, prey o imbuement por terminar',
+    hunteraEcoTvBtn: '📺 Stamina ×1.5 (en navegador)',
+    hunteraEcoTvTitle: 'El bono de +50% stamina de Huntera requiere la ventana de Twitch abierta dentro del navegador del juego (los bonos de loot/follow siguen activos en Modo Ahorro)',
+    hunteraEcoSecAnalyzer: 'Hunt Analyzer',
+    hunteraEcoSecVitals: 'Estado y Stamina',
+    hunteraEcoSecPreys: 'Preys activas',
+    hunteraEcoSecImbuements: 'Imbuements',
+    hunteraEcoSecBestiary: 'Bestiario de la caza',
+    hunteraEcoSecParty: 'Party (DPS / Curación)',
+    hunteraEcoSecAlerts: 'Alertas recientes',
+    hunteraEcoWaitingData: 'Esperando telemetría en vivo del servidor...',
+    hunteraEcoNoPreys: 'Sin preys activas.',
+    hunteraEcoNoImbuements: 'Sin imbuements equipados.',
+    hunteraEcoNoBestiary: 'Entra a una caza para ver el bestiario de sus monstruos.',
+    hunteraEcoTopLoot: 'Mejor loot',
+    hunteraEcoTopSupplies: 'Mayores gastos (supplies)',
+    hunteraEcoSecSupplies: 'Mochila y Supplies',
+    hunteraEcoSecSkills: 'Skills y Magic',
+    hunteraEcoNoSupplies: 'Sin supplies en la satchel.',
+    hunteraEcoNextLevel: 'sig. nv',
+    hunteraEcoAllBtn: '⚡ Eco todos',
+    hunteraEcoAllExitBtn: '▶ Abrir todos',
+    hunteraEcoAlertsCfgBtn: '🔔 Alertas y Discord',
+    hunteraEcoCity: 'Ciudad / Fuera de caza',
+    hunteraEcoHunting: 'Cazando',
+    hunteraEcoRamSaved: 'Navegador suspendido · solo lectura',
 
     toastKeepOneProfile: 'Mantén al menos 1 perfil activo (o elimina el juego en Ajustes).',
     toastMaxProfiles: (max) => `Este juego permite como máximo ${max} perfil(es).`,

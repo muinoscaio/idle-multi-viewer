@@ -1,5 +1,6 @@
 import { ipcMain, type IpcMainInvokeEvent, type WebContents } from 'electron';
 import { isValidHttpUrl, validateAndNormalizeConfig } from '../config/store';
+import { isHunteraGame } from '../shared/huntera';
 import { IPC_CHANNELS, type IpcChannel } from '../shared/ipc';
 import {
   LIVES_PARTITION,
@@ -18,6 +19,7 @@ import {
 } from '../shared/types';
 import type { ExtensionManager } from './extensions';
 import { listInstalledBrowserProfiles } from './external-browser';
+import type { HunteraEcoManager } from './huntera-eco';
 import type { LiveManager } from './lives';
 import type { ResourceMonitor } from './metrics';
 import type { AppTray } from './tray';
@@ -94,6 +96,7 @@ export function registerIpc(
   lives: LiveManager,
   updater: AppUpdater,
   extensions: ExtensionManager,
+  hunteraEco: HunteraEcoManager,
   tray: AppTray,
   metrics: ResourceMonitor,
   getSnapshot: () => ViewerStateSnapshot,
@@ -243,8 +246,10 @@ export function registerIpc(
         theme: value.theme ?? config().theme,
         language: value.language ?? config().language,
         lives: value.lives ?? config().lives,
+        hunteraAlerts: value.hunteraAlerts ?? config().hunteraAlerts,
       }),
     );
+    syncHunteraEcoProfiles();
   });
   state(IPC_CHANNELS.addGame, (value) => {
     requireValid(isGame(value), 'Jogo inválido');
@@ -259,12 +264,14 @@ export function registerIpc(
     const current = config();
     validateGameProfiles(value, current.profiles);
     save({ ...current, games: current.games.map((entry) => entry === target ? value : entry) });
+    syncHunteraEcoProfiles();
   });
   state(IPC_CHANNELS.deleteGame, async (id, clearGameData) => {
     const target = game(id);
     const current = config();
     requireValid(current.games.length > 1, 'Mantenha pelo menos um jogo cadastrado');
     save({ ...current, games: current.games.filter((entry) => entry !== target) });
+    syncHunteraEcoProfiles();
     if (clearGameData === true) {
       await panels.clearGameOriginData(target.url);
       void metrics.refresh(true);
@@ -273,6 +280,7 @@ export function registerIpc(
   state(IPC_CHANNELS.updateProfiles, async (value) => {
     validateProfiles(value);
     save({ ...config(), profiles: value });
+    syncHunteraEcoProfiles();
     await extensions.syncAllProfiles();
   });
 
@@ -381,6 +389,102 @@ export function registerIpc(
     );
     return extensions.openExtensionPopup(slug, profileId);
   });
+
+  const findHunteraGame = (): GameConfig | undefined =>
+    config().games.find((entry) => isHunteraGame(entry));
+
+  const syncHunteraEcoProfiles = (): void => {
+    const current = config();
+    const validProfiles = new Set(current.profiles.map((p) => p.id));
+    const activeHunteraProfiles = new Set<string>();
+    for (const entry of current.games) {
+      if (!isHunteraGame(entry) || entry.launchMode === 'external') continue;
+      for (const pid of entry.profileIds) {
+        if (validProfiles.has(pid)) activeHunteraProfiles.add(pid);
+      }
+    }
+    hunteraEco.pruneRemovedProfiles(activeHunteraProfiles);
+  };
+
+  state(IPC_CHANNELS.hunteraToggleEco, async (profileId, enabled) => {
+    requireValid(
+      isText(profileId) && config().profiles.some((p) => p.id === profileId),
+      'Perfil inválido',
+    );
+    requireValid(typeof enabled === 'boolean', 'Estado do Modo Economia inválido');
+    const hunteraGame = findHunteraGame();
+    if (enabled) {
+      if (hunteraGame) {
+        panels.suspendPanel(hunteraGame.id, profileId);
+      }
+      await hunteraEco.enableEco(profileId);
+    } else {
+      hunteraEco.disableEco(profileId);
+      if (hunteraGame) {
+        panels.resumePanel(hunteraGame.id, profileId);
+      }
+    }
+  });
+
+  state(IPC_CHANNELS.hunteraToggleAllEco, async (enabled) => {
+    requireValid(typeof enabled === 'boolean', 'Estado do Modo Economia inválido');
+    const hunteraGame = findHunteraGame();
+    if (!hunteraGame) return;
+    if (enabled) {
+      for (const pid of hunteraGame.profileIds) {
+        panels.suspendPanel(hunteraGame.id, pid);
+      }
+      await Promise.allSettled(hunteraGame.profileIds.map((pid) => hunteraEco.enableEco(pid)));
+    } else {
+      for (const pid of hunteraGame.profileIds) {
+        hunteraEco.disableEco(pid);
+        panels.resumePanel(hunteraGame.id, pid);
+      }
+    }
+  });
+
+  state(IPC_CHANNELS.hunteraSelectCharacter, async (profileId, characterId) => {
+    requireValid(
+      isText(profileId) && config().profiles.some((p) => p.id === profileId),
+      'Perfil inválido',
+    );
+    const validCharId =
+      (typeof characterId === 'string' && characterId.trim().length > 0) ||
+      (typeof characterId === 'number' && Number.isSafeInteger(characterId) && characterId > 0);
+    requireValid(validCharId, 'Personagem inválido');
+    const hunteraGame = findHunteraGame();
+    if (hunteraGame) {
+      panels.suspendPanel(hunteraGame.id, profileId);
+    }
+    await hunteraEco.selectCharacter(profileId, characterId as string | number);
+  });
+
+  state(IPC_CHANNELS.hunteraReconnectEco, async (profileId) => {
+    requireValid(
+      isText(profileId) && config().profiles.some((p) => p.id === profileId),
+      'Perfil inválido',
+    );
+    await hunteraEco.reconnect(profileId);
+  });
+
+  state(IPC_CHANNELS.hunteraSetAlerts, (enabled) => {
+    requireValid(typeof enabled === 'boolean', 'Estado de alertas inválido');
+    hunteraEco.setAlertsEnabled(enabled);
+  });
+
+  state(IPC_CHANNELS.hunteraUpdateAlertsConfig, (patch) => {
+    requireValid(isRecord(patch), 'Configuração de alertas inválida');
+    hunteraEco.updateAlertsConfig(patch);
+  });
+
+  handle(IPC_CHANNELS.hunteraTestDiscordWebhook, (webhookUrl) => {
+    requireValid(
+      webhookUrl === undefined || typeof webhookUrl === 'string',
+      'URL de webhook inválida',
+    );
+    return hunteraEco.testDiscordWebhook(webhookUrl as string | undefined);
+  });
+
   handle(IPC_CHANNELS.getMetrics, (includeDisk) => metrics.refresh(includeDisk === true));
 
   return () => {

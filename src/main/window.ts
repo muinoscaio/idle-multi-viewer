@@ -8,6 +8,7 @@ import type { ActiveSection, LivesConfig } from '../shared/lives';
 import type { AppConfig, ViewerStateSnapshot } from '../shared/types';
 import { startControlBridge } from './control-bridge';
 import { ExtensionManager } from './extensions';
+import { HunteraEcoManager } from './huntera-eco';
 import { registerIpc } from './ipc';
 import { LiveDiscoveryService } from './live-discovery';
 import { getDefaultLivesConfig, LiveManager } from './lives';
@@ -70,6 +71,7 @@ export function createMainWindow(): BaseWindow {
   let lives!: LiveManager;
   let updater!: AppUpdater;
   let extensions!: ExtensionManager;
+  let hunteraEco!: HunteraEcoManager;
   let tray!: AppTray;
   let metrics!: ResourceMonitor;
 
@@ -79,10 +81,11 @@ export function createMainWindow(): BaseWindow {
     lives: lives.snapshot,
     update: updater.snapshot,
     extensions: extensions.snapshot,
+    hunteraEco: hunteraEco.snapshot,
   });
 
   const emitState = () => {
-    if (closing || statePending || !panels || !lives || !updater || !extensions) return;
+    if (closing || statePending || !panels || !lives || !updater || !extensions || !hunteraEco) return;
     statePending = true;
     queueMicrotask(() => {
       statePending = false;
@@ -165,6 +168,27 @@ export function createMainWindow(): BaseWindow {
   );
   void extensions.syncAllProfiles().catch(() => {});
 
+  hunteraEco = new HunteraEcoManager(
+    window,
+    () => panels.currentConfig.profiles,
+    emitState,
+    (profileId) => {
+      const hunteraGame = panels.currentConfig.games.find(
+        (g) => g.id === 'huntera' || g.url.toLowerCase().includes('huntera.com.br'),
+      );
+      if (hunteraGame) {
+        setActiveSection('games');
+        panels.switchGame(hunteraGame.id);
+        panels.setFocusedProfile(profileId);
+      }
+    },
+    initialConfig.hunteraAlerts,
+    (nextAlerts) => {
+      const saved = persistConfig({ ...panels.currentConfig, hunteraAlerts: nextAlerts });
+      panels.setConfig(saved);
+    },
+  );
+
   const requestFullQuit = () => {
     forceQuitting = true;
     if (!window.isDestroyed()) {
@@ -216,6 +240,7 @@ export function createMainWindow(): BaseWindow {
     lives,
     updater,
     extensions,
+    hunteraEco,
     tray,
     metrics,
     getSnapshot,
@@ -309,6 +334,7 @@ export function createMainWindow(): BaseWindow {
     unregisterIpc();
     metrics.dispose();
     tray.dispose();
+    hunteraEco.dispose();
     extensions.dispose();
     updater.dispose();
     lives.dispose();

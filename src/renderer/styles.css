@@ -3043,3 +3043,504 @@ select:focus-visible {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ==========================================================================
+   Huntera Eco Mode Dashboard (Nível 2)
+   ========================================================================== */
+
+.panel-btn--eco {
+  color: var(--warn);
+  background-color: var(--warn-bg);
+  border-color: var(--warn-border);
+  font-weight: 600;
+  padding: 0 7px;
+}
+
+.panel-btn--eco:hover {
+  filter: brightness(1.08);
+}
+
+.panel-btn--eco-on {
+  color: var(--ok);
+  background-color: var(--ok-bg);
+  border-color: var(--ok-border);
+  font-weight: 600;
+  padding: 0 8px;
+}
+
+.panel-cell--eco {
+  box-shadow: inset 0 0 0 1px var(--ok-border);
+}
+
+.huntera-eco-body {
+  pointer-events: auto;
+  overflow-y: auto;
+  background-color: var(--bg);
+  color: var(--text);
+  padding: 12px 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+}
+
+.huntera-eco-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+}
+
+.huntera-eco-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+}
+
+.huntera-eco-badge--ok {
+  color: var(--ok);
+  background-color: var(--ok-bg);
+  border-color: var(--ok-border);
+}
+
+.huntera-eco-badge--warn {
+  color: var(--warn);
+  background-color: var(--warn-bg);
+  border-color: var(--warn-border);
+}
+
+.huntera-eco-badge--err {
+  color: var(--danger);
+  background-color: var(--danger-bg);
+  border-color: var(--danger-border);
+}
+
+.huntera-eco-ram-tag {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-right: auto;
+}
+
+.huntera-eco-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.huntera-eco-notice {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  font-size: 12.5px;
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.huntera-eco-notice p {
+  margin: 0;
+}
+
+.huntera-eco-notice--err {
+  border-color: var(--danger-border);
+  background-color: var(--danger-bg);
+  color: var(--danger);
+}
+
+.huntera-eco-notice-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.huntera-eco-chars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+}
+
+.huntera-eco-chars-hint {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.huntera-eco-chars-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.huntera-char-chip {
+  appearance: none;
+  border: 1px solid var(--border);
+  background-color: var(--surface-elevated);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.huntera-char-chip:hover {
+  border-color: var(--accent-border);
+}
+
+.huntera-char-chip.is-selected {
+  color: var(--ok);
+  background-color: var(--ok-bg);
+  border-color: var(--ok-border);
+  font-weight: 600;
+}
+
+.huntera-eco-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@container (min-width: 620px) {
+  .huntera-eco-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 1020px) {
+  .huntera-eco-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.huntera-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.huntera-card--alerts {
+  border-color: var(--warn-border);
+}
+
+.huntera-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.huntera-card-head h4 {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.huntera-pill {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background-color: var(--surface-elevated);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.huntera-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.huntera-bar-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.huntera-bar-track {
+  height: 7px;
+  border-radius: 999px;
+  background-color: var(--surface-elevated);
+  overflow: hidden;
+}
+
+.huntera-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.huntera-bar-fill--hp {
+  background: linear-gradient(90deg, #dc2626, #f87171);
+}
+
+.huntera-bar-fill--mp {
+  background: linear-gradient(90deg, #2563eb, #60a5fa);
+}
+
+.huntera-bar-fill--stamina {
+  background: linear-gradient(90deg, #16a34a, #4ade80);
+}
+
+.huntera-bar-fill--xp {
+  background: linear-gradient(90deg, #7c3aed, #eab308);
+}
+
+.huntera-bar-fill--warn {
+  background: linear-gradient(90deg, #d97706, #fbbf24);
+}
+
+.huntera-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.huntera-kpi {
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background-color: var(--surface-elevated);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.huntera-kpi-label {
+  font-size: 10.5px;
+  color: var(--text-dim);
+}
+
+.huntera-kpi-val {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.huntera-kpi-val--accent {
+  color: var(--accent);
+}
+
+.huntera-kpi-val--ok {
+  color: var(--ok);
+}
+
+.huntera-kpi-val--danger {
+  color: var(--danger);
+}
+
+.huntera-kpi-val--muted {
+  color: var(--text);
+}
+
+.huntera-subhead {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+  margin-top: 2px;
+}
+
+.huntera-mini-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.huntera-mini-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  padding: 3px 6px;
+  border-radius: 6px;
+  background-color: var(--surface-elevated);
+}
+
+.huntera-mono {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.huntera-text-warn {
+  color: var(--warn);
+  font-weight: 700;
+}
+
+.huntera-empty {
+  font-size: 11.5px;
+  color: var(--text-dim);
+  font-style: italic;
+}
+
+/* Huntera Eco upgrades: routes, meta chips, multi-account bar & Discord alerts modal */
+.huntera-route-banner {
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent-text);
+  background-color: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+}
+
+.huntera-route-banner--boss {
+  color: var(--warn);
+  background-color: var(--warn-bg);
+  border-color: var(--warn-border);
+}
+
+.huntera-meta-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.huntera-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  background-color: var(--surface-2);
+  border: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+
+.huntera-meta-chip--accent {
+  color: var(--accent-text);
+  background-color: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+
+.huntera-meta-chip--warn {
+  color: var(--warn);
+  background-color: var(--warn-bg);
+  border-color: var(--warn-border);
+}
+
+.ctrl-btn--eco-all {
+  color: #facc15;
+  background-color: rgba(234, 179, 8, 0.12);
+  border-color: rgba(234, 179, 8, 0.35);
+}
+
+.ctrl-btn--eco-all:hover {
+  background-color: rgba(234, 179, 8, 0.22);
+}
+
+.ctrl-btn--eco-all.ctrl-btn--eco-active {
+  color: var(--ok);
+  background-color: var(--ok-bg);
+  border-color: var(--ok-border);
+}
+
+.ctrl-btn--discord-on {
+  color: #a5b4fc;
+  background-color: rgba(99, 102, 241, 0.16);
+  border-color: rgba(99, 102, 241, 0.42);
+}
+
+.huntera-multi-summary {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ok);
+  background-color: var(--ok-bg);
+  border: 1px solid var(--ok-border);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.huntera-alerts-dialog {
+  max-width: 540px;
+}
+
+.huntera-alerts-toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.huntera-alerts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+
+.huntera-discord-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background-color: var(--surface-2);
+}
+
+.huntera-webhook-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.huntera-webhook-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.huntera-discord-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-dim);
+  line-height: 1.4;
+}
+
+[data-theme='light'] .ctrl-btn--eco-all {
+  color: #a16207;
+  background-color: rgba(234, 179, 8, 0.16);
+  border-color: rgba(161, 98, 7, 0.35);
+}
+
+[data-theme='light'] .ctrl-btn--discord-on {
+  color: #4338ca;
+  background-color: rgba(99, 102, 241, 0.14);
+  border-color: rgba(67, 56, 202, 0.35);
+}

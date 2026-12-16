@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 import type { InstalledExtensionInfo } from '../shared/extensions';
 import type { DetectedBrowserProfile } from '../shared/external-browser';
+import type { HunteraEcoAlertsConfig } from '../shared/huntera';
 import type { IPC_CHANNELS as SharedIpcChannels, IdleViewerApi } from '../shared/ipc';
 import type {
   ActiveSection,
@@ -83,6 +84,13 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   extToggle: 'idle-viewer:ext-toggle',
   extRemove: 'idle-viewer:ext-remove',
   extOpenPopup: 'idle-viewer:ext-open-popup',
+  hunteraToggleEco: 'idle-viewer:huntera-toggle-eco',
+  hunteraToggleAllEco: 'idle-viewer:huntera-toggle-all-eco',
+  hunteraSelectCharacter: 'idle-viewer:huntera-select-character',
+  hunteraReconnectEco: 'idle-viewer:huntera-reconnect-eco',
+  hunteraSetAlerts: 'idle-viewer:huntera-set-alerts',
+  hunteraUpdateAlertsConfig: 'idle-viewer:huntera-update-alerts-config',
+  hunteraTestDiscordWebhook: 'idle-viewer:huntera-test-discord-webhook',
   getMetrics: 'idle-viewer:get-metrics',
   onMetricsChanged: 'idle-viewer:metrics-changed',
 };
@@ -332,6 +340,38 @@ const api: IdleViewerApi = {
 
   openExtensionPopup(slug: string, profileId: ProfileId): Promise<void> {
     return ipcRenderer.invoke(IPC_CHANNELS.extOpenPopup, slug, profileId);
+  },
+
+  hunteraToggleEco(profileId: ProfileId, enabled: boolean): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.hunteraToggleEco, profileId, enabled);
+  },
+
+  hunteraToggleAllEco(enabled: boolean): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.hunteraToggleAllEco, enabled);
+  },
+
+  hunteraSelectCharacter(profileId: ProfileId, characterId: string | number): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.hunteraSelectCharacter, profileId, characterId);
+  },
+
+  hunteraReconnectEco(profileId: ProfileId): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.hunteraReconnectEco, profileId);
+  },
+
+  hunteraSetAlerts(enabled: boolean): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.hunteraSetAlerts, enabled);
+  },
+
+  hunteraUpdateAlertsConfig(
+    patch: Partial<HunteraEcoAlertsConfig>,
+  ): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.hunteraUpdateAlertsConfig, patch);
+  },
+
+  hunteraTestDiscordWebhook(
+    webhookUrl?: string,
+  ): Promise<{ ok: boolean; error?: string }> {
+    return ipcRenderer.invoke(IPC_CHANNELS.hunteraTestDiscordWebhook, webhookUrl);
   },
 
   getMetrics(includeDisk = false): Promise<SystemMetricsSnapshot> {

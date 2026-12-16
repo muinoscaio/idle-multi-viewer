@@ -109,6 +109,14 @@ export const DEFAULT_GAMES: readonly GameConfig[] = [
     layoutMode: 'single-full',
     accentColor: '#f43f5e',
   },
+  {
+    id: 'huntera',
+    name: 'Huntera',
+    url: 'https://huntera.com.br/?r=Muinos',
+    profileIds: ['profile-1'],
+    layoutMode: 'single-full',
+    accentColor: '#eab308',
+  },
 ];
 
 export const DEFAULT_APP_CONFIG: AppConfig = {

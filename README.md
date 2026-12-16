@@ -23,6 +23,11 @@ Hub desktop multi-perfil em **Electron + TypeScript** para rodar, organizar e al
 
 ## Principais recursos
 
+- **⚡ Huntera nativo + Modo Economia real (`⚡ Eco`) + Alertas & Discord Webhook (`v1.4.4`):**
+  - **10º jogo nativo (`Huntera`)** com suporte a até 4 contas isoladas (`P1–P4`).
+  - **Modo Economia real (`⚡ Eco` / `⚡ Eco todos`):** suspende a aba Chromium pesada do jogo (economizando ~400–800 MB de RAM e quase 100% da CPU/GPU por conta!) mantendo uma conexão WebSocket **100% somente leitura** usando a sessão já logada do perfil, sem nenhum risco de automação — e reabre o navegador do jogo em 1 clique (**`▶ Abrir jogo`**).
+  - **Dashboard completo ao vivo no próprio painel:** HP/MP/Stamina (12h), Level XP com **tempo estimado pro próximo nível (TTL)**, Gold, Coins, Cap, XP Scroll, timer da sessão gratuita, **Hunt Analyzer** (`XP/h`, `Raw XP/h`, `Profit/h`, `Balance`, `Loot`, `Waste`, **Principais Loots** e **Principais Gastos**), **Mochila & Supplies (Satchel)**, **Skills & Magic Level**, **Preys ativas**, **Imbuements**, **Bestiário da caçada**, **Rotas de Hunt/Boss**, **Party (DPS/HPS)** e somatório multi-conta na barra inferior.
+  - **Alertas nativos do SO + Discord Webhook opcional (seguro):** notificações deduplicadas para morte, caçada encerrada/volta à cidade, stamina baixa, prey/imbuement acabando, supply baixo, mochila quase cheia, **Level Up** e **Loot raro** — com suporte opcional a Webhook oficial `https://discord.com/api/webhooks/...` salvo apenas localmente e botão **Testar**.
 - **✨ Novo visual em 2 barras + 3 idiomas (`PT-BR`, `EN`, `ES`) (`v1.4.0`):**
   - Barra superior limpa (`44px`) só para navegação entre **`🔴 Lives`** e as abas dos jogos (com botão **`×`** para remover abas com confirmação e opção de limpar os dados/logins daquele jogo), menu nativo removido e barra inferior compacta (`36px`) com os controles do jogo à esquerda e utilitários do app à direita.
   - Suporte completo a **Português, Inglês e Espanhol** com detecção automática do idioma do sistema operacional e troca rápida em 1 clique.

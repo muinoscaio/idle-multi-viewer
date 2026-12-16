@@ -65,6 +65,7 @@ function createParkingWindow(width: number, height: number): BaseWindow {
 
 export class PanelManager {
   private readonly panels = new Map<string, Panel>();
+  private readonly suspendedKeys = new Set<string>();
   private readonly visitedGames = new Set<string>();
   private readonly gameZoom = new Map<string, number>();
   private readonly controlInput = new Set<WebContents>();
@@ -96,7 +97,10 @@ export class PanelManager {
     this.setConfig(config);
   }
 
-  get baseSnapshot(): Omit<ViewerStateSnapshot, 'activeSection' | 'lives' | 'update' | 'extensions'> {
+  get baseSnapshot(): Omit<
+    ViewerStateSnapshot,
+    'activeSection' | 'lives' | 'update' | 'extensions' | 'hunteraEco'
+  > {
     return {
       config: this.config,
       activeGameId: this.config.activeGameId,
@@ -176,11 +180,41 @@ export class PanelManager {
     this.visitedGames.add(gameId);
     if (game.launchMode === 'external') return true;
     for (const profileId of game.profileIds) {
-      if (!this.panels.has(this.key(gameId, profileId))) {
+      const k = this.key(gameId, profileId);
+      if (this.suspendedKeys.has(k)) continue;
+      if (!this.panels.has(k)) {
         this.createPanel(game, this.requireProfile(profileId));
       }
     }
     return true;
+  }
+
+  suspendPanel(gameId: string, profileId: string): void {
+    const k = this.key(gameId, profileId);
+    this.suspendedKeys.add(k);
+    const existing = this.panels.get(k);
+    if (existing) {
+      this.removePanel(k, existing);
+    }
+    this.layout();
+  }
+
+  resumePanel(gameId: string, profileId: string): void {
+    const k = this.key(gameId, profileId);
+    this.suspendedKeys.delete(k);
+    const game = this.config.games.find(({ id }) => id === gameId);
+    const profile = this.config.profiles.find(({ id }) => id === profileId);
+    if (game && profile && game.launchMode !== 'external' && game.profileIds.includes(profileId)) {
+      this.visitedGames.add(gameId);
+      if (!this.panels.has(k)) {
+        this.createPanel(game, profile);
+      }
+    }
+    this.layout();
+  }
+
+  isPanelSuspended(gameId: string, profileId: string): boolean {
+    return this.suspendedKeys.has(this.key(gameId, profileId));
   }
 
   getControlView(gameId: string, profileId: string): WebContentsView | undefined {
@@ -228,6 +262,15 @@ export class PanelManager {
     const activeGame = games.get(config.activeGameId);
     if (this.focusedProfileId !== null && !activeGame?.profileIds.includes(this.focusedProfileId)) {
       this.focusedProfileId = null;
+    }
+
+    for (const key of [...this.suspendedKeys]) {
+      const [gameId, profileId] = key.split('::');
+      const game = games.get(gameId);
+      const profile = profiles.get(profileId);
+      if (!game?.profileIds.includes(profileId) || !profile || game.launchMode === 'external') {
+        this.suspendedKeys.delete(key);
+      }
     }
 
     for (const [key, panel] of this.panels) {

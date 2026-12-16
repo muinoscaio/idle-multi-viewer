@@ -394,6 +394,30 @@
           <span id="game-load-lives-label" class="btn-label">Lives</span>
         </button>
 
+        <button
+          id="btn-huntera-eco-all"
+          type="button"
+          class="ctrl-btn ctrl-btn--eco-all hidden"
+          title="Alternar Modo Economia em todos os perfis do Huntera"
+        >
+          <span id="huntera-eco-all-label" class="btn-label">⚡ Eco todos</span>
+        </button>
+
+        <button
+          id="btn-huntera-alerts-cfg"
+          type="button"
+          class="ctrl-btn ctrl-btn--flat hidden"
+          title="Configurar alertas do Huntera e Webhook do Discord"
+        >
+          <span id="huntera-alerts-cfg-label" class="btn-label">🔔 Alertas & Discord</span>
+        </button>
+
+        <span
+          id="huntera-multi-summary"
+          class="huntera-multi-summary hidden"
+          title="Somatório de XP/h e Profit/h de todas as contas em Modo Economia"
+        ></span>
+
         <div id="lives-top-controls" class="lives-top-controls hidden">
           <button
             id="btn-lives-auth-twitch"
@@ -860,6 +884,100 @@
             </button>
           </div>
         </div>
+      </div>
+    </div>
+
+    <div
+      id="huntera-alerts-modal"
+      class="modal hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="huntera-alerts-modal-title"
+    >
+      <div class="modal-backdrop" id="huntera-alerts-backdrop"></div>
+      <div class="modal-dialog huntera-alerts-dialog">
+        <div class="modal-header">
+          <h2 id="huntera-alerts-modal-title">Alertas do Huntera & Discord</h2>
+          <button
+            id="btn-huntera-alerts-close"
+            type="button"
+            class="modal-close-btn"
+            title="Fechar (Esc)"
+            aria-label="Fechar configurações de alertas"
+          >
+            ✕
+          </button>
+        </div>
+        <form id="huntera-alerts-form" class="modal-body editor-form" novalidate>
+          <div class="huntera-alerts-toggles">
+            <label class="confirm-clear-row">
+              <input id="ha-enabled" type="checkbox" checked />
+              <span id="ha-enabled-label">Ativar notificações nativas (morte, cidade, stamina, prey, imbuement, supplies, mochila)</span>
+            </label>
+            <label class="confirm-clear-row">
+              <input id="ha-levelup" type="checkbox" checked />
+              <span id="ha-levelup-label">Notificar quando subir de nível (Level Up)</span>
+            </label>
+          </div>
+
+          <div class="form-row huntera-alerts-grid">
+            <label class="field">
+              <span id="ha-stamina-label" class="field-label">Stamina baixa (min)</span>
+              <input id="ha-stamina" type="number" min="5" max="600" step="5" value="60" />
+            </label>
+            <label class="field">
+              <span id="ha-prey-label" class="field-label">Prey acabando (min)</span>
+              <input id="ha-prey" type="number" min="1" max="120" step="1" value="10" />
+            </label>
+            <label class="field">
+              <span id="ha-imb-label" class="field-label">Imbuement (min)</span>
+              <input id="ha-imb" type="number" min="1" max="240" step="5" value="15" />
+            </label>
+            <label class="field">
+              <span id="ha-supply-label" class="field-label">Supply baixo (unid.)</span>
+              <input id="ha-supply" type="number" min="0" max="500" step="5" value="20" />
+            </label>
+            <label class="field">
+              <span id="ha-rare-label" class="field-label">Loot raro mín. (gp)</span>
+              <input id="ha-rare" type="number" min="0" max="10000000" step="1000" value="25000" />
+            </label>
+          </div>
+
+          <div class="huntera-discord-box">
+            <label class="confirm-clear-row">
+              <input id="ha-discord-enabled" type="checkbox" />
+              <strong id="ha-discord-enabled-label">Enviar alertas para Discord Webhook (opcional)</strong>
+            </label>
+            <label class="field">
+              <span id="ha-discord-url-label" class="field-label">URL do Webhook do Discord</span>
+              <div class="huntera-webhook-row">
+                <input
+                  id="ha-discord-url"
+                  type="password"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="https://discord.com/api/webhooks/..."
+                />
+                <button id="btn-ha-discord-toggle-vis" type="button" class="btn btn-ghost btn-sm" title="Mostrar/ocultar URL">
+                  👁
+                </button>
+                <button id="btn-ha-discord-test" type="button" class="btn btn-secondary btn-sm">
+                  Testar
+                </button>
+              </div>
+            </label>
+            <p id="ha-discord-hint" class="huntera-discord-hint">
+              Salvo apenas localmente no seu PC. Aceita somente URLs oficiais <code>https://discord.com/api/webhooks/...</code>.
+            </p>
+          </div>
+
+          <div id="ha-form-error" class="form-error hidden" role="alert"></div>
+
+          <div class="form-footer form-footer--end">
+            <button id="btn-ha-cancel" type="button" class="btn btn-ghost">Cancelar</button>
+            <button id="btn-ha-save" type="submit" class="btn btn-primary">Salvar</button>
+          </div>
+        </form>
       </div>
     </div>
 

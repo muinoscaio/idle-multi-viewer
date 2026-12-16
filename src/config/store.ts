@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { normalizeLanguage } from '../shared/i18n';
+import { normalizeHunteraAlertsConfig } from '../shared/huntera';
 import {
   buildLiveChannelId,
   DEFAULT_MAX_OPEN_LIVE_STREAMS,
@@ -444,6 +445,9 @@ export function validateAndNormalizeConfig(raw: unknown): AppConfig {
   }
   if (raw.lives !== undefined) {
     result.lives = normalizeLivesConfig(raw.lives, validProfileIds);
+  }
+  if (raw.hunteraAlerts !== undefined) {
+    result.hunteraAlerts = normalizeHunteraAlertsConfig(raw.hunteraAlerts);
   }
   return result;
 }
