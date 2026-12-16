@@ -367,6 +367,7 @@ export class LiveManager {
     }
 
     if (openedCount > 0 || alreadyOpenCount > 0) {
+      this.ensureVisibleModeForLoading();
       this.catalogOpen = false;
       this.layout();
     }
@@ -389,6 +390,7 @@ export class LiveManager {
           }
         }
         if (openedNow > 0) {
+          this.ensureVisibleModeForLoading();
           this.catalogOpen = false;
           this.layout();
         }
@@ -477,6 +479,7 @@ export class LiveManager {
     if (existingPanel && !existingPanel.state.gameIds.includes(gameId)) {
       existingPanel.state.gameIds.push(gameId);
     }
+    this.ensureVisibleModeForLoading();
     this.layout();
 
     void this.refreshAuth().then((auth) => {
@@ -524,6 +527,7 @@ export class LiveManager {
       this.discoveredChannels = [...this.discoveredChannels, channel];
     }
 
+    this.ensureVisibleModeForLoading();
     this.openChannelInternal(channel);
     this.catalogOpen = false;
     if (this.focusedChannelId !== null) {
@@ -537,6 +541,7 @@ export class LiveManager {
   openChannelById(channelId: string): void {
     const channel = this.discoveredChannels.find((c) => c.id === channelId);
     if (!channel) throw new Error('Canal não encontrado');
+    this.ensureVisibleModeForLoading();
     this.openChannelInternal(channel);
     this.catalogOpen = false;
     if (this.focusedChannelId !== null) {
@@ -544,6 +549,13 @@ export class LiveManager {
       this.applyZoomForMode();
     }
     this.layout();
+  }
+
+  private ensureVisibleModeForLoading(): void {
+    if (this.livesConfig.layoutMode === 'hidden') {
+      this.updateLivesConfig((prev) => ({ ...prev, layoutMode: 'mini' }));
+      this.applyZoomForMode();
+    }
   }
 
   closeChannel(channelId: string): void {
