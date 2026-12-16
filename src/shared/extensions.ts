@@ -39,22 +39,43 @@ export function sanitizeExtensionSlug(raw: string): string {
   return cleaned || 'extension';
 }
 
-export function parseExtensionManifest(rawJson: string): ParsedExtensionManifest {
+export type ExtensionLocaleMessages = Record<string, { message?: string }>;
+
+function resolveManifestMessage(
+  raw: unknown,
+  messages?: ExtensionLocaleMessages,
+): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  const msgMatch = /^__MSG_([a-zA-Z0-9_@]+)__$/.exec(trimmed);
+  if (!msgMatch) return trimmed;
+  if (!messages) return null;
+
+  const targetKey = msgMatch[1].toLowerCase();
+  for (const [key, entry] of Object.entries(messages)) {
+    if (key.toLowerCase() === targetKey && typeof entry?.message === 'string') {
+      const resolved = entry.message.trim();
+      if (resolved.length > 0) return resolved;
+    }
+  }
+  return null;
+}
+
+export function parseExtensionManifest(
+  rawJson: string,
+  messages?: ExtensionLocaleMessages,
+): ParsedExtensionManifest {
   const parsed = JSON.parse(rawJson) as Record<string, unknown>;
-  const name =
-    typeof parsed.name === 'string' && parsed.name.trim().length > 0 && !parsed.name.startsWith('__MSG_')
-      ? parsed.name.trim()
-      : 'Extensão Chrome';
+  const resolvedName = resolveManifestMessage(parsed.name, messages);
+  const name = resolvedName ?? 'Extensão Chrome';
   const version =
     typeof parsed.version === 'string' && parsed.version.trim().length > 0
       ? parsed.version.trim()
       : '1.0.0';
-  const description =
-    typeof parsed.description === 'string' &&
-    parsed.description.trim().length > 0 &&
-    !parsed.description.startsWith('__MSG_')
-      ? parsed.description.trim().slice(0, 180)
-      : '';
+  const resolvedDesc = resolveManifestMessage(parsed.description, messages);
+  const description = resolvedDesc ? resolvedDesc.slice(0, 180) : '';
 
   const action = (parsed.action ?? parsed.browser_action) as Record<string, unknown> | undefined;
   let popupPath: string | null = null;

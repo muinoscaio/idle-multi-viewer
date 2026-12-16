@@ -74,6 +74,25 @@ test('parseExtensionManifest extracts name, version, description and popup path'
     description: 'Wallet extension',
     popupPath: 'popup.html',
   });
+
+  const localized = parseExtensionManifest(
+    JSON.stringify({
+      name: '__MSG_appName__',
+      version: '13.59.0.0',
+      description: '__MSG_appDescription__',
+      action: { default_popup: 'popup.html' },
+    }),
+    {
+      appName: { message: 'MetaMask' },
+      appDescription: { message: 'An Ethereum Wallet in your Browser' },
+    },
+  );
+  assert.deepEqual(localized, {
+    name: 'MetaMask',
+    version: '13.59.0.0',
+    description: 'An Ethereum Wallet in your Browser',
+    popupPath: 'popup.html',
+  });
 });
 
 test('extractZipEntries unpacks both Store and Deflate entries and CRX3 wrappers safely', () => {

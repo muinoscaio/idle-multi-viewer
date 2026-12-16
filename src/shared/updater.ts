@@ -92,3 +92,33 @@ export function selectReleaseAsset(
 
   return null;
 }
+
+export interface LinuxAppImageEnvCheck {
+  hasFuseDevice: boolean;
+  hasLibFuse2: boolean;
+  noNewPrivs: boolean;
+  appArmorRestrictsUserNs: boolean;
+  parentUsedNoSandbox: boolean;
+}
+
+export interface LinuxAppImageLaunchPlan {
+  args: string[];
+  extractAndRun: boolean;
+}
+
+/**
+ * Decides safe launch flags for a downloaded Linux AppImage so auto-update works
+ * on Ubuntu 22.04/24.04+ (missing libfuse2 or AppArmor userns restrictions) and
+ * inside NoNewPrivs environments where SUID fusermount cannot run.
+ */
+export function buildLinuxAppImageLaunchPlan(
+  check: LinuxAppImageEnvCheck,
+): LinuxAppImageLaunchPlan {
+  const extractAndRun =
+    !check.hasFuseDevice || !check.hasLibFuse2 || check.noNewPrivs;
+  const args: string[] = [];
+  if (check.appArmorRestrictsUserNs || check.parentUsedNoSandbox) {
+    args.push('--no-sandbox');
+  }
+  return { args, extractAndRun };
+}

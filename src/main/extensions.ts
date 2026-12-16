@@ -5,6 +5,7 @@ import {
   extractZipEntries,
   parseExtensionManifest,
   sanitizeExtensionSlug,
+  type ExtensionLocaleMessages,
   type InstalledExtensionInfo,
 } from '../shared/extensions';
 import type { ProfileConfig } from '../shared/types';
@@ -72,9 +73,61 @@ export class ExtensionManager {
           typeof rec.slug === 'string' &&
           fs.existsSync(path.join(this.baseDir, rec.slug, 'manifest.json')),
       );
+      let migrated = false;
+      for (const rec of this.records) {
+        if (rec.name === 'Extensão Chrome' || !rec.description) {
+          const dir = this.resolveExtensionDir(rec.slug);
+          try {
+            const resolved = this.readManifestFromDir(dir);
+            if (rec.name === 'Extensão Chrome' && resolved.name !== 'Extensão Chrome') {
+              rec.name = resolved.name;
+              migrated = true;
+            }
+            if (!rec.description && resolved.description) {
+              rec.description = resolved.description;
+              migrated = true;
+            }
+          } catch {
+            // ignore
+          }
+        }
+      }
+      if (migrated) {
+        this.saveRegistry();
+      }
     } catch {
       this.records = [];
     }
+  }
+
+  private readManifestFromDir(dir: string): ReturnType<typeof parseExtensionManifest> {
+    const rawJson = fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8');
+    let defaultLocale: string | null = null;
+    try {
+      const parsed = JSON.parse(rawJson) as Record<string, unknown>;
+      if (typeof parsed.default_locale === 'string' && parsed.default_locale.trim()) {
+        defaultLocale = parsed.default_locale.trim();
+      }
+    } catch {
+      // let parseExtensionManifest surface invalid JSON
+    }
+
+    const localeCandidates = [defaultLocale, 'en', 'en_US', 'pt_BR'].filter(
+      (loc): loc is string => Boolean(loc) && !loc!.includes('..') && !loc!.includes('/'),
+    );
+    let messages: ExtensionLocaleMessages | undefined;
+    for (const loc of localeCandidates) {
+      const messagesPath = path.join(dir, '_locales', loc, 'messages.json');
+      try {
+        if (fs.existsSync(messagesPath)) {
+          messages = JSON.parse(fs.readFileSync(messagesPath, 'utf8')) as ExtensionLocaleMessages;
+          break;
+        }
+      } catch {
+        // try next locale
+      }
+    }
+    return parseExtensionManifest(rawJson, messages);
   }
 
   private saveRegistry(): void {
@@ -118,7 +171,7 @@ export class ExtensionManager {
       if (idMap.has(profile.partition)) continue;
       try {
         const sess = getProfileSession(profile);
-        const loaded = await sess.loadExtension(extDir, { allowFileAccess: false });
+        const loaded = await sess.extensions.loadExtension(extDir, { allowFileAccess: false });
         idMap.set(profile.partition, loaded.id);
       } catch (error) {
         lastError = error instanceof Error ? error.message : String(error);
@@ -141,7 +194,7 @@ export class ExtensionManager {
       if (!runtimeId) continue;
       try {
         const sess = getProfileSession(profile);
-        sess.removeExtension(runtimeId);
+        sess.extensions.removeExtension(runtimeId);
       } catch {
         // ignore if already unloaded
       }
@@ -209,9 +262,7 @@ export class ExtensionManager {
         throw new Error('manifest.json não encontrado dentro do pacote selecionado.');
       }
 
-      const manifest = parseExtensionManifest(
-        fs.readFileSync(path.join(manifestRoot, 'manifest.json'), 'utf8'),
-      );
+      const manifest = this.readManifestFromDir(manifestRoot);
 
       fs.rmSync(finalDir, { recursive: true, force: true });
       fs.cpSync(manifestRoot, finalDir, { recursive: true });
@@ -235,9 +286,7 @@ export class ExtensionManager {
       throw new Error('A pasta selecionada não contém um arquivo manifest.json.');
     }
 
-    const manifest = parseExtensionManifest(
-      fs.readFileSync(path.join(manifestRoot, 'manifest.json'), 'utf8'),
-    );
+    const manifest = this.readManifestFromDir(manifestRoot);
     const slug = this.uniqueSlug(manifest.name || path.basename(folderPath));
     const finalDir = this.resolveExtensionDir(slug);
 

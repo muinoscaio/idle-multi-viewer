@@ -481,7 +481,7 @@ async function sendInput(panels: PanelManager, contents: WebContents, body: Reco
         let pressed = false;
         try {
           send({ type: 'mouseMove', ...from });
-          send({ type: 'mouseDown', ...from, button, clickCount: 1, modifiers: ['leftButtonDown'] });
+          send({ type: 'mouseDown', ...from, button, clickCount: 1, modifiers: ['leftbuttondown'] });
           pressed = true;
           let entered = false;
           for (let step = 1; step <= steps; step++) {
@@ -489,7 +489,7 @@ async function sendInput(panels: PanelManager, contents: WebContents, body: Reco
               x: Math.round(from.x + (to.x - from.x) * step / steps),
               y: Math.round(from.y + (to.y - from.y) * step / steps),
             };
-            send({ type: 'mouseMove', ...position, button, modifiers: ['leftButtonDown'] });
+            send({ type: 'mouseMove', ...position, button, modifiers: ['leftbuttondown'] });
             await delay(16);
             if (dragData) {
               if (!entered) await dispatchDrag('dragEnter', position);

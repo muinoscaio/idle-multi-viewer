@@ -1,6 +1,7 @@
 import * as assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  buildLinuxAppImageLaunchPlan,
   compareSemver,
   isTrustedGithubDownloadUrl,
   selectReleaseAsset,
@@ -71,4 +72,33 @@ test('selectReleaseAsset picks the right trusted binary for Windows setup, porta
     false,
   );
   assert.equal(untrustedOnly, null);
+});
+
+test('buildLinuxAppImageLaunchPlan enables extract-and-run and no-sandbox when FUSE or userns are restricted', () => {
+  const normal = buildLinuxAppImageLaunchPlan({
+    hasFuseDevice: true,
+    hasLibFuse2: true,
+    noNewPrivs: false,
+    appArmorRestrictsUserNs: false,
+    parentUsedNoSandbox: false,
+  });
+  assert.deepEqual(normal, { args: [], extractAndRun: false });
+
+  const ubuntu24NoFuse = buildLinuxAppImageLaunchPlan({
+    hasFuseDevice: true,
+    hasLibFuse2: false,
+    noNewPrivs: false,
+    appArmorRestrictsUserNs: true,
+    parentUsedNoSandbox: false,
+  });
+  assert.deepEqual(ubuntu24NoFuse, { args: ['--no-sandbox'], extractAndRun: true });
+
+  const restrictedPrivs = buildLinuxAppImageLaunchPlan({
+    hasFuseDevice: true,
+    hasLibFuse2: true,
+    noNewPrivs: true,
+    appArmorRestrictsUserNs: false,
+    parentUsedNoSandbox: true,
+  });
+  assert.deepEqual(restrictedPrivs, { args: ['--no-sandbox'], extractAndRun: true });
 });

@@ -1,6 +1,6 @@
 {
   "name": "idle-multi-viewer",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "Hub multi-perfil leve em Electron para rodar e organizar jogos idle de navegador (Windows, Linux e macOS)",
   "main": "dist/main/index.js",
   "license": "MIT",
@@ -19,8 +19,8 @@
   },
   "devDependencies": {
     "@types/node": "^22.13.0",
-    "electron": "^35.0.0",
-    "electron-builder": "^26.0.12",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
     "typescript": "^5.8.2"
   },
   "build": {
@@ -40,11 +40,15 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         },
         {
           "target": "portable",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ]
     },
@@ -63,7 +67,9 @@
       "target": [
         {
           "target": "AppImage",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "artifactName": "Idle-Multi-Viewer-${version}-Linux-x86_64.AppImage"
@@ -71,7 +77,9 @@
     "mac": {
       "icon": "build/icon.png",
       "category": "public.app-category.games",
-      "target": ["dmg"]
+      "target": [
+        "dmg"
+      ]
     }
   }
 }

@@ -4,6 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { app, BaseWindow, dialog, shell } from 'electron';
 import {
+  buildLinuxAppImageLaunchPlan,
   compareSemver,
   GITHUB_RELEASES_API_URL,
   GITHUB_RELEASES_LATEST_URL,
@@ -337,7 +338,19 @@ export class AppUpdater {
         }
       }
 
-      const child = spawn(targetToLaunch, [], { detached: true, stdio: 'ignore' });
+      const env: NodeJS.ProcessEnv = { ...process.env };
+      delete env.ELECTRON_RUN_AS_NODE;
+
+      const plan = this.inspectLinuxAppImageLaunch();
+      if (plan.extractAndRun) {
+        env.APPIMAGE_EXTRACT_AND_RUN = '1';
+      }
+
+      const child = spawn(targetToLaunch, plan.args, {
+        detached: true,
+        stdio: 'ignore',
+        env,
+      });
       child.unref();
       app.quit();
       return;
@@ -361,5 +374,51 @@ export class AppUpdater {
     }
 
     shell.showItemInFolder(filePath);
+  }
+
+  private inspectLinuxAppImageLaunch() {
+    const hasFuseDevice = fs.existsSync('/dev/fuse');
+    const libFuseCandidates = [
+      '/lib/x86_64-linux-gnu/libfuse.so.2',
+      '/usr/lib/x86_64-linux-gnu/libfuse.so.2',
+      '/usr/lib64/libfuse.so.2',
+      '/usr/lib/libfuse.so.2',
+      '/lib/aarch64-linux-gnu/libfuse.so.2',
+      '/usr/lib/aarch64-linux-gnu/libfuse.so.2',
+    ];
+    const hasLibFuse2 = libFuseCandidates.some((p) => {
+      try {
+        return fs.existsSync(p);
+      } catch {
+        return false;
+      }
+    });
+
+    let noNewPrivs = false;
+    try {
+      const status = fs.readFileSync('/proc/self/status', 'utf8');
+      noNewPrivs = /^NoNewPrivs:\s*1\b/m.test(status);
+    } catch {
+      // ignore
+    }
+
+    let appArmorRestrictsUserNs = false;
+    try {
+      const val = fs
+        .readFileSync('/proc/sys/kernel/apparmor_restrict_unprivileged_userns', 'utf8')
+        .trim();
+      appArmorRestrictsUserNs = val === '1';
+    } catch {
+      // ignore
+    }
+
+    const parentUsedNoSandbox = process.argv.includes('--no-sandbox');
+    return buildLinuxAppImageLaunchPlan({
+      hasFuseDevice,
+      hasLibFuse2,
+      noNewPrivs,
+      appArmorRestrictsUserNs,
+      parentUsedNoSandbox,
+    });
   }
 }
