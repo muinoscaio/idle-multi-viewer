@@ -59,13 +59,14 @@ test('sanitizeExtensionSlug cleans archive extensions and unsafe chars', () => {
   assert.equal(sanitizeExtensionSlug('../../../bad.zip'), 'bad');
 });
 
-test('parseExtensionManifest extracts name, version, description and popup path', () => {
+test('parseExtensionManifest extracts name, version, description, popup fallbacks and unsupported Electron APIs', () => {
   const parsed = parseExtensionManifest(
     JSON.stringify({
       name: 'Ronin Wallet',
       version: '2.15.0',
       description: 'Wallet extension',
       action: { default_popup: '/popup.html' },
+      permissions: ['storage', 'tabs'],
     }),
   );
   assert.deepEqual(parsed, {
@@ -73,25 +74,45 @@ test('parseExtensionManifest extracts name, version, description and popup path'
     version: '2.15.0',
     description: 'Wallet extension',
     popupPath: 'popup.html',
+    unsupportedApis: [],
   });
 
-  const localized = parseExtensionManifest(
+  const localizedMetaMaskStyle = parseExtensionManifest(
     JSON.stringify({
       name: '__MSG_appName__',
       version: '13.59.0.0',
       description: '__MSG_appDescription__',
-      action: { default_popup: 'popup.html' },
+      side_panel: { default_path: '/sidepanel.html' },
+      permissions: ['storage', 'offscreen', 'notifications', 'sidePanel'],
     }),
     {
       appName: { message: 'MetaMask' },
       appDescription: { message: 'An Ethereum Wallet in your Browser' },
     },
   );
-  assert.deepEqual(localized, {
+  assert.deepEqual(localizedMetaMaskStyle, {
     name: 'MetaMask',
     version: '13.59.0.0',
     description: 'An Ethereum Wallet in your Browser',
-    popupPath: 'popup.html',
+    popupPath: 'sidepanel.html',
+    unsupportedApis: ['sidePanel', 'offscreen', 'notifications'],
+  });
+
+  const homeFallback = parseExtensionManifest(
+    JSON.stringify({
+      name: 'Fallback Wallet',
+      version: '1.0.0',
+      permissions: ['identity'],
+    }),
+    undefined,
+    ['home.html'],
+  );
+  assert.deepEqual(homeFallback, {
+    name: 'Fallback Wallet',
+    version: '1.0.0',
+    description: '',
+    popupPath: 'home.html',
+    unsupportedApis: ['identity'],
   });
 });
 

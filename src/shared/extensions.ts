@@ -9,8 +9,10 @@ export interface InstalledExtensionInfo {
   version: string;
   description: string;
   enabled: boolean;
-  /** Relative path to popup HTML from manifest action/browser_action, if any */
+  /** Relative path to popup/UI HTML from manifest action/browser_action/side_panel/home.html, if any */
   popupPath: string | null;
+  /** Chrome-exclusive APIs declared in manifest.json that Electron does not implement (e.g. sidePanel, offscreen) */
+  unsupportedApis: string[];
   /** Runtime Chrome extension ID once loaded in Electron (null if disabled or failed) */
   runtimeId: string | null;
   error: string | null;
@@ -21,6 +23,7 @@ export interface ParsedExtensionManifest {
   version: string;
   description: string;
   popupPath: string | null;
+  unsupportedApis: string[];
 }
 
 export interface ZipEntry {
@@ -63,9 +66,45 @@ function resolveManifestMessage(
   return null;
 }
 
+const ELECTRON_UNSUPPORTED_PERMISSIONS = [
+  'sidePanel',
+  'offscreen',
+  'identity',
+  'notifications',
+  'gcm',
+] as const;
+
+function sanitizeRelativeManifestPath(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const rel = raw.trim().replace(/^\/+/, '');
+  if (!rel || rel.includes('..')) return null;
+  return rel;
+}
+
+export function detectUnsupportedElectronApis(parsed: Record<string, unknown>): string[] {
+  const found = new Set<string>();
+  const perms = Array.isArray(parsed.permissions) ? parsed.permissions : [];
+
+  for (const perm of perms) {
+    if (typeof perm !== 'string') continue;
+    for (const unsupported of ELECTRON_UNSUPPORTED_PERMISSIONS) {
+      if (perm === unsupported) {
+        found.add(unsupported);
+      }
+    }
+  }
+
+  if (parsed.side_panel && typeof parsed.side_panel === 'object') {
+    found.add('sidePanel');
+  }
+
+  return ELECTRON_UNSUPPORTED_PERMISSIONS.filter((api) => found.has(api));
+}
+
 export function parseExtensionManifest(
   rawJson: string,
   messages?: ExtensionLocaleMessages,
+  availableRootFiles?: readonly string[],
 ): ParsedExtensionManifest {
   const parsed = JSON.parse(rawJson) as Record<string, unknown>;
   const resolvedName = resolveManifestMessage(parsed.name, messages);
@@ -78,15 +117,24 @@ export function parseExtensionManifest(
   const description = resolvedDesc ? resolvedDesc.slice(0, 180) : '';
 
   const action = (parsed.action ?? parsed.browser_action) as Record<string, unknown> | undefined;
-  let popupPath: string | null = null;
-  if (action && typeof action.default_popup === 'string' && action.default_popup.trim().length > 0) {
-    const rel = action.default_popup.trim().replace(/^\/+/, '');
-    if (!rel.includes('..')) {
-      popupPath = rel;
+  const sidePanel = parsed.side_panel as Record<string, unknown> | undefined;
+
+  let popupPath =
+    sanitizeRelativeManifestPath(action?.default_popup) ??
+    sanitizeRelativeManifestPath(sidePanel?.default_path);
+
+  if (!popupPath && availableRootFiles && availableRootFiles.length > 0) {
+    const fileSet = new Set(availableRootFiles);
+    if (fileSet.has('home.html')) {
+      popupPath = 'home.html';
+    } else if (fileSet.has('popup.html')) {
+      popupPath = 'popup.html';
     }
   }
 
-  return { name, version, description, popupPath };
+  const unsupportedApis = detectUnsupportedElectronApis(parsed);
+
+  return { name, version, description, popupPath, unsupportedApis };
 }
 
 /**

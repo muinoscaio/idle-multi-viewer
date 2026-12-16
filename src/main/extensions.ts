@@ -18,6 +18,7 @@ interface StoredExtensionRecord {
   description: string;
   enabled: boolean;
   popupPath: string | null;
+  unsupportedApis?: string[];
 }
 
 export class ExtensionManager {
@@ -50,6 +51,7 @@ export class ExtensionManager {
         description: rec.description,
         enabled: rec.enabled,
         popupPath: rec.popupPath,
+        unsupportedApis: Array.isArray(rec.unsupportedApis) ? rec.unsupportedApis : [],
         runtimeId: firstRuntimeId,
         error: this.errorsBySlug.get(rec.slug) ?? null,
       };
@@ -75,7 +77,12 @@ export class ExtensionManager {
       );
       let migrated = false;
       for (const rec of this.records) {
-        if (rec.name === 'Extensão Chrome' || !rec.description) {
+        if (
+          rec.name === 'Extensão Chrome' ||
+          !rec.description ||
+          !Array.isArray(rec.unsupportedApis) ||
+          rec.popupPath === null
+        ) {
           const dir = this.resolveExtensionDir(rec.slug);
           try {
             const resolved = this.readManifestFromDir(dir);
@@ -85,6 +92,14 @@ export class ExtensionManager {
             }
             if (!rec.description && resolved.description) {
               rec.description = resolved.description;
+              migrated = true;
+            }
+            if (rec.popupPath === null && resolved.popupPath !== null) {
+              rec.popupPath = resolved.popupPath;
+              migrated = true;
+            }
+            if (!Array.isArray(rec.unsupportedApis)) {
+              rec.unsupportedApis = resolved.unsupportedApis;
               migrated = true;
             }
           } catch {
@@ -127,7 +142,10 @@ export class ExtensionManager {
         // try next locale
       }
     }
-    return parseExtensionManifest(rawJson, messages);
+    const fallbackRootFiles = ['home.html', 'popup.html'].filter((file) =>
+      fs.existsSync(path.join(dir, file)),
+    );
+    return parseExtensionManifest(rawJson, messages, fallbackRootFiles);
   }
 
   private saveRegistry(): void {
@@ -308,6 +326,7 @@ export class ExtensionManager {
       description: manifest.description,
       enabled: true,
       popupPath: manifest.popupPath,
+      unsupportedApis: manifest.unsupportedApis,
     };
     this.records.push(record);
     this.saveRegistry();
@@ -358,7 +377,9 @@ export class ExtensionManager {
     if (!record) throw new Error('Extensão não encontrada.');
     if (!record.enabled) throw new Error('Ative a extensão antes de abri-la.');
     if (!record.popupPath) {
-      throw new Error('Esta extensão não declara uma janela de popup (action.default_popup).');
+      throw new Error(
+        'Esta extensão não declara uma janela de popup (action.default_popup / side_panel.default_path).',
+      );
     }
 
     const profile = this.getProfiles().find((p) => p.id === profileId);

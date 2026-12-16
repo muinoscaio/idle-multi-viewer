@@ -208,7 +208,10 @@ export interface RendererTranslations {
   extensionsEmpty: string;
   extStatusError: string;
   extStatusActive: string;
+  extStatusLimited: string;
   extStatusPaused: string;
+  extCompatWarning: (apis: string[]) => string;
+  extBtnSwitchToGames: string;
   extBtnPause: string;
   extBtnEnable: string;
   extBtnRemove: string;
@@ -487,7 +490,11 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
       'Nenhuma extensão instalada ainda. Clique em "+ Instalar .crx / .zip" ou "+ Instalar pasta" acima para adicionar extensões como carteiras ou utilitários nos seus perfis.',
     extStatusError: 'Erro ao carregar',
     extStatusActive: 'Ativa',
+    extStatusLimited: 'Requer Chrome/Edge',
     extStatusPaused: 'Pausada',
+    extCompatWarning: (apis) =>
+      `Usa APIs exclusivas do Chrome (${apis.join(', ')}) não suportadas pelo Electron. Para funcionar sem tela em branco ou erros (ex.: MetaMask), mude o jogo para "Chrome/Edge oficial" em Configurações → Jogos e instale pela Chrome Web Store.`,
+    extBtnSwitchToGames: 'Abrir aba Jogos →',
     extBtnPause: 'Pausar',
     extBtnEnable: 'Ativar',
     extBtnRemove: 'Remover',
@@ -763,7 +770,11 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
       'No extensions installed yet. Click "+ Install .crx / .zip" or "+ Install folder" above to add wallets or browser utilities to your profiles.',
     extStatusError: 'Load error',
     extStatusActive: 'Active',
+    extStatusLimited: 'Needs Chrome/Edge',
     extStatusPaused: 'Paused',
+    extCompatWarning: (apis) =>
+      `Uses Chrome-exclusive APIs (${apis.join(', ')}) that Electron does not implement. To avoid a blank screen or crashes (e.g. MetaMask), switch the game to "Official Chrome/Edge" in Settings → Games and install it from the Chrome Web Store.`,
+    extBtnSwitchToGames: 'Open Games tab →',
     extBtnPause: 'Pause',
     extBtnEnable: 'Enable',
     extBtnRemove: 'Remove',
@@ -1039,7 +1050,11 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
       'Aún no hay extensiones instaladas. Haz clic en "+ Instalar .crx / .zip" o "+ Instalar carpeta" arriba para añadir billeteras o utilidades a tus perfiles.',
     extStatusError: 'Error al cargar',
     extStatusActive: 'Activa',
+    extStatusLimited: 'Requiere Chrome/Edge',
     extStatusPaused: 'Pausada',
+    extCompatWarning: (apis) =>
+      `Usa APIs exclusivas de Chrome (${apis.join(', ')}) que Electron no implementa. Para evitar pantalla en blanco o errores (ej.: MetaMask), cambia el juego a "Chrome/Edge oficial" en Ajustes → Juegos e instálala desde la Chrome Web Store.`,
+    extBtnSwitchToGames: 'Abrir pestaña Juegos →',
     extBtnPause: 'Pausar',
     extBtnEnable: 'Activar',
     extBtnRemove: 'Eliminar',
