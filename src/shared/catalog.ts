@@ -104,6 +104,19 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     },
   },
   {
+    id: 'craftidle',
+    name: 'CraftIdle',
+    url: 'https://craftidle.io/i/SCUD5T',
+    accentColor: '#facc15',
+    categories: ['idle', 'web3'],
+    description: 'RPG idle de blocos com mina, forja, chefes, castelos de guilda e mercado entre jogadores. Para maiores de 18 anos.',
+    tags: ['BR', 'RPG', 'Guildas'],
+    accounts: {
+      limit: 4,
+      note: 'Até 4 contas por pessoa: a principal e 3 extras, todas vinculadas entre si no jogo.',
+    },
+  },
+  {
     id: 'farmricochet',
     name: 'Farm Ricochet',
     url: 'https://farmricochet.com/play?ref=muinos',

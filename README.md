@@ -129,6 +129,7 @@ No **Catálogo** (adicionados só se você quiser), estes também usam link de i
 - **Sunflower Land** (`https://sunflower-land.com/play/?ref=2227165626335136`)
 - **Elemental Idle** (`https://elementalidle.com/?convite=ELEM-FG63B`)
 - **Milky Way Idle** (`https://www.milkywayidle.com/?ref=684226`)
+- **CraftIdle** (`https://craftidle.io/i/SCUD5T`)
 - **IdleMMO** (`https://web.idle-mmo.com/?source=referral&code=IMMO813976`)
 - **Torn City** (`https://www.torn.com/4673650`)
 - **PokeMoon Idle** (`https://idlepokemoon.com.br/login?ref=3SUWUMY`)

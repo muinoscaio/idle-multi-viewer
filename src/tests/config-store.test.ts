@@ -313,7 +313,7 @@ describe('config store', () => {
 
   it('lists every idle game under Idle, even when it is in other lists too', () => {
     const idle = GAME_CATALOG.filter((g) => g.categories.includes('idle')).map((g) => g.id);
-    assert.equal(idle.length, 17);
+    assert.equal(idle.length, 18);
     for (const id of ['farmricochet', 'idlemmo', 'milkywayidle', 'idleon']) assert.ok(idle.includes(id), id);
     assert.ok(GAME_CATALOG.find((g) => g.id === 'farmricochet')?.categories.includes('web3'));
     for (const game of GAME_CATALOG) assert.ok(game.categories.length > 0, game.id);

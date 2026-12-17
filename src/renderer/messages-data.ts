@@ -295,6 +295,7 @@ export const MESSAGES: Readonly<Record<string, readonly [en: string, es: string]
   "RPG idle brasileiro de navegador com progressão contínua.": ["Brazilian browser idle RPG with nonstop progress.", "RPG idle brasileño de navegador con progreso continuo."],
   "MMO idle estilo Pokémon GBA com caçadas automáticas e capturas.": ["GBA Pokémon-style idle MMO with automatic hunts and catches.", "MMO idle al estilo Pokémon de GBA con cazas automáticas y capturas."],
   "Pokémon idle de navegador com caçadas e coleção.": ["Browser idle Pokémon game with hunts and collecting.", "Pokémon idle de navegador con cazas y colección."],
+  "RPG idle de blocos com mina, forja, chefes, castelos de guilda e mercado entre jogadores. Para maiores de 18 anos.": ["Blocky idle RPG with mining, forging, bosses, guild castles and a player market. 18+ only.", "RPG idle de bloques con mina, forja, jefes, castillos de gremio y mercado entre jugadores. Solo para mayores de 18 años."],
   "Idle de Digimon feito por fãs, com mercado entre jogadores, guildas e World Bosses.": ["Fan-made idle Digimon game with a player market, guilds and World Bosses.", "Idle de Digimon hecho por fans, con mercado entre jugadores, gremios y World Bosses."],
 
   // Game account rules
@@ -310,6 +311,7 @@ export const MESSAGES: Readonly<Record<string, readonly [en: string, es: string]
   "Pode ter várias contas, com até 3 conectadas ao mesmo tempo.": ["You may have several accounts, with up to 3 signed in at once.", "Puedes tener varias cuentas, con hasta 3 conectadas a la vez."],
   "Até 3 contas por pessoa: a principal e 2 alternativas.": ["Up to 3 accounts per person: the main one and 2 alternates.", "Hasta 3 cuentas por persona: la principal y 2 alternativas."],
   "Até 4 contas por pessoa. O limite também vale para a rede e para o aparelho.": ["Up to 4 accounts per person. The limit also applies to the network and the device.", "Hasta 4 cuentas por persona. El límite también se aplica a la red y al dispositivo."],
+  "Até 4 contas por pessoa: a principal e 3 extras, todas vinculadas entre si no jogo.": ["Up to 4 accounts per person: the main one and 3 extras, all linked to each other in the game.", "Hasta 4 cuentas por persona: la principal y 3 extras, todas vinculadas entre sí en el juego."],
   "Até 4 contas por pessoa, que podem jogar ao mesmo tempo.": ["Up to 4 accounts per person, which may play at the same time.", "Hasta 4 cuentas por persona, que pueden jugar a la vez."],
   "Até 4 contas por pessoa e por rede ao mesmo tempo.": ["Up to 4 accounts per person, and per network at the same time.", "Hasta 4 cuentas por persona, y por red al mismo tiempo."],
   "Até 4 contas por pessoa. Todas precisam ser vinculadas no Perfil do jogo.": ["Up to 4 accounts per person. All of them must be linked in the game's Profile page.", "Hasta 4 cuentas por persona. Todas deben vincularse en el Perfil del juego."],
