@@ -6,6 +6,8 @@ import { normalizeReminderTimers } from '../shared/timers';
 import {
   buildLiveChannelId,
   DEFAULT_MAX_OPEN_LIVE_STREAMS,
+  GAMES_WITH_LIVE_DISCOVERY,
+  LIVES_ISOLATED_PROFILE_KEY,
   LIVES_PARTITION,
   MAX_OPEN_LIVE_STREAMS,
   type LiveLayoutMode,
@@ -399,6 +401,24 @@ function normalizeLivesConfig(
     }
   }
 
+  const enabledGamesByProfile: Record<string, string[]> = {};
+  if (isPlainObject(rawLives.enabledGamesByProfile)) {
+    for (const [rawKey, rawList] of Object.entries(rawLives.enabledGamesByProfile)) {
+      const key = rawKey.trim();
+      if (key !== LIVES_ISOLATED_PROFILE_KEY && !validProfileIds.has(key)) continue;
+      if (!Array.isArray(rawList)) continue;
+      const cleanList: string[] = [];
+      const seenGames = new Set<string>();
+      for (const item of rawList) {
+        const gid = asNonEmptyString(item);
+        if (!gid || !GAMES_WITH_LIVE_DISCOVERY.has(gid) || seenGames.has(gid)) continue;
+        seenGames.add(gid);
+        cleanList.push(gid);
+      }
+      enabledGamesByProfile[key] = cleanList;
+    }
+  }
+
   const result: LivesConfig = {
     layoutMode,
     muteByDefault,
@@ -407,6 +427,9 @@ function normalizeLivesConfig(
     sessionProfileId,
     pinnedChannels,
   };
+  if (Object.keys(enabledGamesByProfile).length > 0) {
+    result.enabledGamesByProfile = enabledGamesByProfile;
+  }
   if (typeof rawLives.ecoMode === 'boolean') {
     result.ecoMode = rawLives.ecoMode;
   }

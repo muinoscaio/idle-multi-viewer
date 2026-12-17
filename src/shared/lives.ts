@@ -9,6 +9,7 @@ export type LivePlayerStatus = 'playing' | 'player-muted' | 'paused' | 'unknown'
 export type LiveAuthStatus = 'authenticated' | 'anonymous' | 'unknown';
 
 export const LIVES_PARTITION = 'persist:lives';
+export const LIVES_ISOLATED_PROFILE_KEY = '__isolated__';
 
 export const MAX_OPEN_LIVE_STREAMS = 12;
 export const DEFAULT_MAX_OPEN_LIVE_STREAMS = 6;
@@ -28,6 +29,8 @@ export interface LivesConfig {
   maxOpenStreams: number;
   /** Profile ID whose Electron partition is shared by Lives (`null` = isolated `persist:lives`). */
   sessionProfileId?: string | null;
+  /** Per-profile game IDs selected for loading online lives (key = profileId or '__isolated__'; omitted = all supported games). */
+  enabledGamesByProfile?: Record<string, string[]>;
   pinnedChannels: PinnedLiveChannel[];
 }
 
@@ -178,6 +181,59 @@ export const GAMES_WITH_LIVE_DISCOVERY = new Set([
   'mineidle',
 ]);
 
+export function resolveLiveProfileKey(profileId: string | null | undefined): string {
+  if (typeof profileId === 'string' && profileId.trim().length > 0) {
+    return profileId.trim();
+  }
+  return LIVES_ISOLATED_PROFILE_KEY;
+}
+
+export function getSupportedLiveGameIds(
+  games: ReadonlyArray<{ id: string }>,
+): string[] {
+  const result: string[] = [];
+  const seen = new Set<string>();
+  for (const game of games) {
+    if (GAMES_WITH_LIVE_DISCOVERY.has(game.id) && !seen.has(game.id)) {
+      seen.add(game.id);
+      result.push(game.id);
+    }
+  }
+  return result;
+}
+
+export function resolveEnabledLiveGameIds(
+  enabledGamesByProfile: Record<string, string[]> | undefined,
+  profileId: string | null | undefined,
+  supportedGameIds: readonly string[],
+): string[] {
+  const key = resolveLiveProfileKey(profileId);
+  if (!enabledGamesByProfile || !Object.prototype.hasOwnProperty.call(enabledGamesByProfile, key)) {
+    return [...supportedGameIds];
+  }
+  const saved = enabledGamesByProfile[key];
+  if (!Array.isArray(saved)) return [...supportedGameIds];
+  const allowed = new Set(supportedGameIds);
+  const seen = new Set<string>();
+  const resolved: string[] = [];
+  for (const rawId of saved) {
+    if (typeof rawId === 'string' && allowed.has(rawId) && !seen.has(rawId)) {
+      seen.add(rawId);
+      resolved.push(rawId);
+    }
+  }
+  return resolved;
+}
+
+export function filterLiveChannelsByEnabledGames(
+  channels: readonly LiveChannel[],
+  enabledGameIds: readonly string[],
+): LiveChannel[] {
+  if (enabledGameIds.length === 0) return [];
+  const allowed = new Set(enabledGameIds);
+  return channels.filter((ch) => ch.gameIds.some((gid) => allowed.has(gid)));
+}
+
 const RESERVED_LIVE_SLUGS = new Set([
   'login',
   'signup',
@@ -258,6 +314,10 @@ export interface LivesSnapshot {
   hibernatedCount: number;
   maxOpenStreams: number;
   sessionProfileId: string | null;
+  /** Game IDs with live discovery that exist in the user's hub. */
+  supportedGameIds: string[];
+  /** Effective game IDs selected to load online lives for the active session profile. */
+  enabledGameIds: string[];
   auth: Record<LivePlatform, LiveAuthStatus>;
   isDiscovering: boolean;
   lastDiscoveredAt: number | null;

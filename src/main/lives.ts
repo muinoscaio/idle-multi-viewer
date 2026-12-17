@@ -3,10 +3,14 @@ import {
   buildLiveChannelId,
   buildLiveChannelUrl,
   DEFAULT_MAX_OPEN_LIVE_STREAMS,
+  filterLiveChannelsByEnabledGames,
+  getSupportedLiveGameIds,
   isAllowedLiveExternalUrl,
   LIVES_PARTITION,
   MAX_OPEN_LIVE_STREAMS,
   parseLiveChannelInput,
+  resolveEnabledLiveGameIds,
+  resolveLiveProfileKey,
   selectTargetLiveChannels,
   shouldBlockLiveEcoRequest,
   type LiveAuthStatus,
@@ -190,6 +194,13 @@ export class LiveManager {
 
   get snapshot(): LivesSnapshot {
     const cfg = this.livesConfig;
+    const sessionProfileId = this.resolveSessionProfileId();
+    const supportedGameIds = getSupportedLiveGameIds(this.getAppConfig().games);
+    const enabledGameIds = resolveEnabledLiveGameIds(
+      cfg.enabledGamesByProfile,
+      sessionProfileId,
+      supportedGameIds,
+    );
     const pinnedIds = new Set(
       cfg.pinnedChannels.map((c) => buildLiveChannelId(c.platform, c.slug)),
     );
@@ -200,7 +211,9 @@ export class LiveManager {
       ecoMode: cfg.ecoMode ?? true,
       hibernatedCount: this.hibernatedChannels.length,
       maxOpenStreams: cfg.maxOpenStreams,
-      sessionProfileId: this.resolveSessionProfileId(),
+      sessionProfileId,
+      supportedGameIds,
+      enabledGameIds,
       auth: { ...this.authStatus },
       isDiscovering: this.isDiscovering,
       lastDiscoveredAt: this.lastDiscoveredAt,
@@ -401,9 +414,23 @@ export class LiveManager {
       MAX_OPEN_LIVE_STREAMS,
       Math.max(1, this.livesConfig.maxOpenStreams),
     );
+    const supportedGameIds = getSupportedLiveGameIds(this.getAppConfig().games);
+    const enabledGameIds = resolveEnabledLiveGameIds(
+      this.livesConfig.enabledGamesByProfile,
+      this.resolveSessionProfileId(),
+      supportedGameIds,
+    );
+    if (!filterGameId && enabledGameIds.length === 0) {
+      return {
+        openedCount: 0,
+        liveFoundCount: 0,
+        authPrompted: [],
+        message: 'Nenhum jogo marcado para carregar lives neste perfil. Marque ao menos 1 jogo em "Jogos das lives".',
+      };
+    }
     const scopedChannels = filterGameId
       ? channels.filter((c) => c.gameIds.includes(filterGameId))
-      : channels;
+      : filterLiveChannelsByEnabledGames(channels, enabledGameIds);
     const liveCandidates = scopedChannels.filter((c) => c.live === true);
     const fallbackPinned =
       !filterGameId && liveCandidates.length === 0
@@ -418,13 +445,17 @@ export class LiveManager {
       const gameLabel = filterGameId
         ? this.getAppConfig().games.find((g) => g.id === filterGameId)?.name ?? filterGameId
         : null;
+      const filteredNotice =
+        !filterGameId && enabledGameIds.length < supportedGameIds.length
+          ? 'Nenhuma live parceira ao vivo nos jogos selecionados para este perfil.'
+          : 'Nenhuma live parceira ao vivo agora. Adicione um canal manual ou abra um dos parceiros abaixo.';
       return {
         openedCount: 0,
         liveFoundCount: 0,
         authPrompted: [],
         message: gameLabel
           ? `Nenhuma live parceira de ${gameLabel} ao vivo agora.`
-          : 'Nenhuma live parceira ao vivo agora. Adicione um canal manual ou abra um dos parceiros abaixo.',
+          : filteredNotice,
       };
     }
 
@@ -756,6 +787,41 @@ export class LiveManager {
       Math.max(1, Math.round(maxOpenStreams)),
     );
     this.updateLivesConfig((prev) => ({ ...prev, maxOpenStreams: clamped }));
+    this.onStateChange();
+  }
+
+  setEnabledGames(gameIds: string[] | null): void {
+    const profileKey = resolveLiveProfileKey(this.resolveSessionProfileId());
+    const supported = getSupportedLiveGameIds(this.getAppConfig().games);
+    const allowed = new Set(supported);
+
+    this.updateLivesConfig((prev) => {
+      const nextMap: Record<string, string[]> = { ...(prev.enabledGamesByProfile ?? {}) };
+      if (gameIds === null) {
+        delete nextMap[profileKey];
+      } else {
+        const clean: string[] = [];
+        const seen = new Set<string>();
+        for (const id of gameIds) {
+          if (typeof id === 'string' && allowed.has(id) && !seen.has(id)) {
+            seen.add(id);
+            clean.push(id);
+          }
+        }
+        if (clean.length === supported.length) {
+          delete nextMap[profileKey];
+        } else {
+          nextMap[profileKey] = clean;
+        }
+      }
+      const next: LivesConfig = { ...prev };
+      if (Object.keys(nextMap).length > 0) {
+        next.enabledGamesByProfile = nextMap;
+      } else {
+        delete next.enabledGamesByProfile;
+      }
+      return next;
+    });
     this.onStateChange();
   }
 

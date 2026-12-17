@@ -458,6 +458,13 @@ export function registerIpc(
     );
     lives.setMaxOpenStreams(value);
   });
+  state(IPC_CHANNELS.livesSetEnabledGames, (value) => {
+    requireValid(
+      value === null || (Array.isArray(value) && value.every((entry) => isText(entry))),
+      'Filtro de jogos das lives inválido',
+    );
+    lives.setEnabledGames(value === null ? null : (value as string[]));
+  });
   handle(IPC_CHANNELS.livesOpenExternal, (channelId) => {
     requireValid(isText(channelId), 'Canal inválido');
     return lives.openChannelExternal(channelId);

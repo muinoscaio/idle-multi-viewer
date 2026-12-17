@@ -5,13 +5,16 @@ import { computeLivePanelRects, LIVES_TOOLBAR_HEIGHT } from '../main/live-layout
 import { BOTTOM_BAR_HEIGHT, PANEL_HEADER_HEIGHT, TOP_BAR_HEIGHT } from '../main/layout';
 import {
   buildLiveChannelId,
+  filterLiveChannelsByEnabledGames,
   GAMES_WITH_LIVE_DISCOVERY,
   isAllowedLiveExternalUrl,
+  LIVES_ISOLATED_PROFILE_KEY,
   LIVES_PARTITION,
   parseInterceptableLiveChannelUrl,
   parseLiveChannelInput,
   parseMisterFcLiveState,
   parsePokeAwayPartnersPayload,
+  resolveEnabledLiveGameIds,
   selectTargetLiveChannels,
   type LiveChannel,
 } from '../shared/lives';
@@ -420,5 +423,65 @@ describe('config store lives support', () => {
       rewardsReady: true,
     });
     assert.equal(misterFc.entries[1]?.live, false);
+  });
+
+  it('persists and resolves per-profile enabled live games cleanly and filters channels', () => {
+    const cfg = validateAndNormalizeConfig({
+      version: 1,
+      activeGameId: 'pokeidle',
+      globalMuted: false,
+      profiles: [
+        { id: 'profile-1', label: 'P1', partition: 'persist:profile-1' },
+        { id: 'profile-2', label: 'P2', partition: 'persist:profile-2' },
+      ],
+      games: [
+        { id: 'pokeidle', name: 'PokeIdle', url: 'https://pokeidle.io/', profileIds: ['profile-1'], layoutMode: 'single-full' },
+        { id: 'uoidle', name: 'UOIdle', url: 'https://uoidle.com/', profileIds: ['profile-1'], layoutMode: 'single-full' },
+        { id: 'misterfc', name: 'MisterFC', url: 'https://misterfc.io/', profileIds: ['profile-1'], layoutMode: 'single-full' },
+      ],
+      lives: {
+        layoutMode: 'mini',
+        muteByDefault: true,
+        maxOpenStreams: 6,
+        sessionProfileId: 'profile-1',
+        pinnedChannels: [],
+        enabledGamesByProfile: {
+          'profile-1': ['pokeidle', 'misterfc', 'invalid-game', 'pokeidle'],
+          [LIVES_ISOLATED_PROFILE_KEY]: ['uoidle'],
+          'deleted-profile': ['pokeidle'],
+        },
+      },
+    });
+
+    assert.deepEqual(cfg.lives?.enabledGamesByProfile, {
+      'profile-1': ['pokeidle', 'misterfc'],
+      [LIVES_ISOLATED_PROFILE_KEY]: ['uoidle'],
+    });
+
+    const supported = ['pokeidle', 'uoidle', 'misterfc'];
+    assert.deepEqual(
+      resolveEnabledLiveGameIds(cfg.lives?.enabledGamesByProfile, 'profile-1', supported),
+      ['pokeidle', 'misterfc'],
+    );
+    // Unconfigured profile-2 defaults to all supported games
+    assert.deepEqual(
+      resolveEnabledLiveGameIds(cfg.lives?.enabledGamesByProfile, 'profile-2', supported),
+      ['pokeidle', 'uoidle', 'misterfc'],
+    );
+    assert.deepEqual(
+      resolveEnabledLiveGameIds(cfg.lives?.enabledGamesByProfile, null, supported),
+      ['uoidle'],
+    );
+
+    const channels: LiveChannel[] = [
+      { id: 'twitch:a', platform: 'twitch', slug: 'a', name: 'A', url: 'https://www.twitch.tv/a', gameIds: ['pokeidle'], live: true, pinned: false, source: 'auto', updatedAt: 1 },
+      { id: 'kick:b', platform: 'kick', slug: 'b', name: 'B', url: 'https://kick.com/b', gameIds: ['uoidle'], live: true, pinned: false, source: 'auto', updatedAt: 1 },
+      { id: 'twitch:c', platform: 'twitch', slug: 'c', name: 'C', url: 'https://www.twitch.tv/c', gameIds: ['misterfc'], live: true, pinned: false, source: 'auto', updatedAt: 1 },
+    ];
+    assert.deepEqual(
+      filterLiveChannelsByEnabledGames(channels, ['pokeidle', 'misterfc']).map((c) => c.slug),
+      ['a', 'c'],
+    );
+    assert.deepEqual(filterLiveChannelsByEnabledGames(channels, []), []);
   });
 });

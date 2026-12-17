@@ -104,6 +104,16 @@
         </select>
 
         <button
+          id="btn-lives-games-filter"
+          type="button"
+          class="ctrl-btn"
+          title="Escolher de quais jogos carregar lives ao vivo (salvo separadamente por perfil de sessão)"
+        >
+          <span class="btn-icon" aria-hidden="true">🎯</span>
+          <span id="lives-games-filter-label" class="btn-label">Jogos</span>
+        </button>
+
+        <button
           id="btn-lives-catalog"
           type="button"
           class="ctrl-btn"
@@ -243,6 +253,19 @@
             + Abrir canal
           </button>
         </form>
+
+        <div class="lives-games-filter-bar" id="lives-games-filter-bar">
+          <div class="lives-games-filter-head">
+            <span id="lives-games-filter-heading" class="lives-games-filter-heading">
+              🎯 Jogos incluídos ao carregar lives (salvo no perfil):
+            </span>
+            <div class="lives-games-filter-quick">
+              <button id="btn-lives-games-all" type="button" class="btn btn-ghost btn-sm">Todos</button>
+              <button id="btn-lives-games-none" type="button" class="btn btn-ghost btn-sm">Nenhum</button>
+            </div>
+          </div>
+          <div id="lives-games-filter-chips" class="lives-games-filter-chips"></div>
+        </div>
 
         <div class="lives-sources-row" id="lives-sources-list"></div>
 
@@ -1187,6 +1210,43 @@
           </form>
 
           <div id="timers-list" class="timers-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <div
+      id="lives-games-modal"
+      class="modal hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="lives-games-modal-title"
+    >
+      <div class="modal-backdrop" id="lives-games-modal-backdrop"></div>
+      <div class="modal-dialog lives-games-dialog">
+        <div class="modal-header">
+          <h2 id="lives-games-modal-title">🎯 Jogos para carregar Lives</h2>
+          <button
+            id="btn-lives-games-modal-close"
+            type="button"
+            class="modal-close-btn"
+            title="Fechar (Esc)"
+            aria-label="Fechar filtro de jogos das lives"
+          >
+            ✕
+          </button>
+        </div>
+        <div class="modal-body editor-form">
+          <p id="lives-games-modal-desc" class="field-hint">
+            Escolha de quais jogos o botão <strong>Carregar Lives Online</strong> vai buscar e abrir lives. A seleção fica salva automaticamente no perfil de sessão atual.
+          </p>
+          <div id="lives-games-modal-list" class="lives-games-modal-list"></div>
+          <div class="form-footer form-footer--between">
+            <div class="lives-games-filter-quick">
+              <button id="btn-lives-games-modal-all" type="button" class="btn btn-ghost btn-sm">Marcar todos</button>
+              <button id="btn-lives-games-modal-none" type="button" class="btn btn-ghost btn-sm">Desmarcar todos</button>
+            </div>
+            <button id="btn-lives-games-modal-done" type="button" class="btn btn-primary btn-sm">Concluir</button>
+          </div>
         </div>
       </div>
     </div>

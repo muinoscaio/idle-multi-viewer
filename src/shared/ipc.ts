@@ -83,6 +83,7 @@ export const IPC_CHANNELS = {
   livesTogglePin: 'idle-viewer:lives-toggle-pin',
   livesSetSessionProfile: 'idle-viewer:lives-set-session-profile',
   livesSetMaxOpenStreams: 'idle-viewer:lives-set-max-open-streams',
+  livesSetEnabledGames: 'idle-viewer:lives-set-enabled-games',
   livesOpenExternal: 'idle-viewer:lives-open-external',
   updateCheck: 'idle-viewer:update-check',
   updateInstall: 'idle-viewer:update-install',
@@ -182,6 +183,7 @@ export interface IdleViewerApi {
   livesTogglePin(channelId: string): Promise<ViewerStateSnapshot>;
   livesSetSessionProfile(profileId: ProfileId | null): Promise<ViewerStateSnapshot>;
   livesSetMaxOpenStreams(maxOpenStreams: number): Promise<ViewerStateSnapshot>;
+  livesSetEnabledGames(gameIds: string[] | null): Promise<ViewerStateSnapshot>;
   livesOpenExternal(channelId: string): Promise<void>;
   checkForUpdates(manual?: boolean): Promise<UpdateSnapshot>;
   installUpdate(): Promise<UpdateSnapshot>;

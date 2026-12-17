@@ -87,6 +87,7 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   livesTogglePin: 'idle-viewer:lives-toggle-pin',
   livesSetSessionProfile: 'idle-viewer:lives-set-session-profile',
   livesSetMaxOpenStreams: 'idle-viewer:lives-set-max-open-streams',
+  livesSetEnabledGames: 'idle-viewer:lives-set-enabled-games',
   livesOpenExternal: 'idle-viewer:lives-open-external',
   updateCheck: 'idle-viewer:update-check',
   updateInstall: 'idle-viewer:update-install',
@@ -359,6 +360,10 @@ const api: IdleViewerApi = {
 
   livesSetMaxOpenStreams(maxOpenStreams: number): Promise<ViewerStateSnapshot> {
     return ipcRenderer.invoke(IPC_CHANNELS.livesSetMaxOpenStreams, maxOpenStreams);
+  },
+
+  livesSetEnabledGames(gameIds: string[] | null): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.livesSetEnabledGames, gameIds);
   },
 
   livesOpenExternal(channelId: string): Promise<void> {

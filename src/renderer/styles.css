@@ -3740,3 +3740,108 @@ select:focus-visible {
   align-items: center;
   gap: 4px;
 }
+
+/* Lives per-profile game filter */
+.lives-games-filter-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+
+.lives-games-filter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lives-games-filter-heading {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.lives-games-filter-quick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lives-games-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.live-game-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.live-game-chip:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.live-game-chip.is-selected {
+  background: rgba(59, 130, 246, 0.18);
+  border-color: rgba(59, 130, 246, 0.65);
+  color: var(--text);
+}
+
+.live-game-chip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.lives-games-dialog {
+  max-width: 460px;
+}
+
+.lives-games-modal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lives-games-modal-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  cursor: pointer;
+}
+
+.lives-games-modal-row:hover {
+  border-color: var(--accent);
+}
+
+.lives-games-modal-row-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}

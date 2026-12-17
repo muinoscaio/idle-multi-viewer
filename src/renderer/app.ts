@@ -427,6 +427,21 @@ class IdleViewerController {
   private readonly livesAuthKickLabelEl = getRequiredElement<HTMLElement>('lives-auth-kick-label');
   private readonly livesSessionSelect = getRequiredElement<HTMLSelectElement>('lives-session-select');
   private readonly livesMaxSelect = getRequiredElement<HTMLSelectElement>('lives-max-select');
+  private readonly btnLivesGamesFilter = getRequiredElement<HTMLButtonElement>('btn-lives-games-filter');
+  private readonly livesGamesFilterLabelEl = getRequiredElement<HTMLElement>('lives-games-filter-label');
+  private readonly livesGamesFilterHeadingEl = getRequiredElement<HTMLElement>('lives-games-filter-heading');
+  private readonly livesGamesFilterChipsEl = getRequiredElement<HTMLElement>('lives-games-filter-chips');
+  private readonly btnLivesGamesAll = getRequiredElement<HTMLButtonElement>('btn-lives-games-all');
+  private readonly btnLivesGamesNone = getRequiredElement<HTMLButtonElement>('btn-lives-games-none');
+  private readonly livesGamesModalEl = getRequiredElement<HTMLElement>('lives-games-modal');
+  private readonly livesGamesModalBackdropEl = getRequiredElement<HTMLElement>('lives-games-modal-backdrop');
+  private readonly btnLivesGamesModalClose = getRequiredElement<HTMLButtonElement>('btn-lives-games-modal-close');
+  private readonly btnLivesGamesModalDone = getRequiredElement<HTMLButtonElement>('btn-lives-games-modal-done');
+  private readonly btnLivesGamesModalAll = getRequiredElement<HTMLButtonElement>('btn-lives-games-modal-all');
+  private readonly btnLivesGamesModalNone = getRequiredElement<HTMLButtonElement>('btn-lives-games-modal-none');
+  private readonly livesGamesModalDescEl = getRequiredElement<HTMLElement>('lives-games-modal-desc');
+  private readonly livesGamesModalListEl = getRequiredElement<HTMLElement>('lives-games-modal-list');
+  private livesGamesModalOpen = false;
   private readonly livesAddForm = getRequiredElement<HTMLFormElement>('lives-add-form');
   private readonly livesAddPlatform = getRequiredElement<HTMLSelectElement>('lives-add-platform');
   private readonly livesAddInput = getRequiredElement<HTMLInputElement>('lives-add-input');
@@ -786,6 +801,104 @@ class IdleViewerController {
     this.timersModalEl.classList.add('hidden');
     if (this.state?.modalOpen) {
       await this.api.setModalOpen(false);
+    }
+  }
+
+  private async openLivesGamesModal(): Promise<void> {
+    if (!this.state) return;
+    this.livesGamesModalOpen = true;
+    this.renderLivesGamesFilter(this.state);
+    this.livesGamesModalEl.classList.remove('hidden');
+    await this.api.setModalOpen(true);
+  }
+
+  private async closeLivesGamesModal(): Promise<void> {
+    this.livesGamesModalOpen = false;
+    this.livesGamesModalEl.classList.add('hidden');
+    if (this.state?.modalOpen) {
+      await this.api.setModalOpen(false);
+    }
+  }
+
+  private getActiveLivesProfileLabel(state: ViewerStateSnapshot): string {
+    const pid = state.lives.sessionProfileId;
+    if (!pid) return 'Isolada (Lives)';
+    return state.config.profiles.find((p) => p.id === pid)?.label ?? pid;
+  }
+
+  private toggleLiveEnabledGame(gameId: string): void {
+    if (!this.state) return;
+    const supported = this.state.lives.supportedGameIds ?? [];
+    const current = new Set(this.state.lives.enabledGameIds ?? supported);
+    if (current.has(gameId)) {
+      current.delete(gameId);
+    } else {
+      current.add(gameId);
+    }
+    const next = supported.filter((id) => current.has(id));
+    this.runAction(this.api.livesSetEnabledGames(next.length === supported.length ? null : next));
+  }
+
+  private renderLivesGamesFilter(state: ViewerStateSnapshot): void {
+    const { lives } = state;
+    const supported = lives.supportedGameIds ?? [];
+    const enabledSet = new Set(lives.enabledGameIds ?? supported);
+    const profileLabel = this.getActiveLivesProfileLabel(state);
+    const gamesById = new Map(state.config.games.map((g) => [g.id, g]));
+
+    const isFiltered = supported.length > 0 && enabledSet.size < supported.length;
+    this.btnLivesGamesFilter.classList.toggle('ctrl-btn--accent', isFiltered);
+    this.livesGamesFilterLabelEl.textContent = isFiltered
+      ? `Jogos (${enabledSet.size}/${supported.length})`
+      : 'Jogos';
+
+    this.livesGamesFilterHeadingEl.textContent = `🎯 Carregar lives de quais jogos (salvo em ${profileLabel}):`;
+    this.livesGamesModalDescEl.textContent = `Escolha de quais jogos "Carregar Lives Online" vai buscar e abrir lives. Salvo automaticamente em: ${profileLabel}.`;
+
+    this.livesGamesFilterChipsEl.textContent = '';
+    for (const gid of supported) {
+      const game = gamesById.get(gid);
+      const selected = enabledSet.has(gid);
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = `live-game-chip${selected ? ' is-selected' : ''}`;
+      chip.setAttribute('aria-pressed', String(selected));
+      const dot = document.createElement('span');
+      dot.className = 'live-game-chip-dot';
+      dot.style.backgroundColor = game?.accentColor ?? '#3b82f6';
+      const label = document.createElement('span');
+      label.textContent = `${selected ? '✓ ' : ''}${game?.name ?? gid}`;
+      chip.append(dot, label);
+      chip.addEventListener('click', () => this.toggleLiveEnabledGame(gid));
+      this.livesGamesFilterChipsEl.appendChild(chip);
+    }
+
+    if (this.livesGamesModalOpen) {
+      this.livesGamesModalListEl.textContent = '';
+      for (const gid of supported) {
+        const game = gamesById.get(gid);
+        const selected = enabledSet.has(gid);
+        const row = document.createElement('label');
+        row.className = 'lives-games-modal-row';
+        const left = document.createElement('span');
+        left.className = 'lives-games-modal-row-left';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = selected;
+        cb.addEventListener('change', () => this.toggleLiveEnabledGame(gid));
+        const dot = document.createElement('span');
+        dot.className = 'live-game-chip-dot';
+        dot.style.backgroundColor = game?.accentColor ?? '#3b82f6';
+        const name = document.createElement('span');
+        name.textContent = game?.name ?? gid;
+        left.append(cb, dot, name);
+        const src = lives.sources.find((s) => s.gameId === gid);
+        const meta = document.createElement('span');
+        meta.className = 'live-source-badge';
+        meta.textContent = src && src.liveCount > 0 ? `${src.liveCount} ao vivo` : selected ? 'Ativo' : 'Ignorado';
+        row.append(left, meta);
+        this.livesGamesModalListEl.appendChild(row);
+      }
     }
   }
 
@@ -1740,6 +1853,31 @@ class IdleViewerController {
       this.runAction(this.api.livesSetLayout('grid'));
     });
 
+    this.btnLivesGamesFilter.addEventListener('click', () => {
+      this.runAction(this.openLivesGamesModal());
+    });
+    this.livesGamesModalBackdropEl.addEventListener('click', () => {
+      this.runAction(this.closeLivesGamesModal());
+    });
+    this.btnLivesGamesModalClose.addEventListener('click', () => {
+      this.runAction(this.closeLivesGamesModal());
+    });
+    this.btnLivesGamesModalDone.addEventListener('click', () => {
+      this.runAction(this.closeLivesGamesModal());
+    });
+    this.btnLivesGamesAll.addEventListener('click', () => {
+      this.runAction(this.api.livesSetEnabledGames(null));
+    });
+    this.btnLivesGamesNone.addEventListener('click', () => {
+      this.runAction(this.api.livesSetEnabledGames([]));
+    });
+    this.btnLivesGamesModalAll.addEventListener('click', () => {
+      this.runAction(this.api.livesSetEnabledGames(null));
+    });
+    this.btnLivesGamesModalNone.addEventListener('click', () => {
+      this.runAction(this.api.livesSetEnabledGames([]));
+    });
+
     this.btnLivesEco.addEventListener('click', () => {
       this.runAction(this.api.livesToggleEco());
     });
@@ -1946,6 +2084,9 @@ class IdleViewerController {
       } else if (this.timersModalOpen) {
         event.preventDefault();
         this.runAction(this.closeTimersModal());
+      } else if (this.livesGamesModalOpen) {
+        event.preventDefault();
+        this.runAction(this.closeLivesGamesModal());
       } else if (this.hunteraAlertsModalOpen) {
         event.preventDefault();
         this.runAction(this.closeHunteraAlertsModal());
@@ -2354,10 +2495,14 @@ class IdleViewerController {
       !this.pendingDeleteGame &&
       !this.metricsModalOpen &&
       !this.hunteraAlertsModalOpen &&
-      !this.timersModalOpen;
+      !this.timersModalOpen &&
+      !this.livesGamesModalOpen;
     this.renderTimersButton(nextState);
     if (this.timersModalOpen) {
       this.renderTimersList(nextState);
+    }
+    if (this.livesGamesModalOpen || nextState.activeSection === 'lives') {
+      this.renderLivesGamesFilter(nextState);
     }
     if (showSettingsModal && !wasModalOpen) {
       if (!this.gameDraft || this.profileDrafts.length === 0) {
