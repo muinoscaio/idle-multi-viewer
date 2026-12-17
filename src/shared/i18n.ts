@@ -30,6 +30,14 @@ export function normalizeLanguage(
   return fallback;
 }
 
+const DEFAULT_PROFILE_LABEL = /^(?:Perfil|Profile) (\d+)$/;
+
+/** Renames untouched default labels ("Perfil 2" / "Profile 2"); custom names are kept. */
+export function localizeProfileLabel(label: string, language: AppLanguage): string {
+  const number = DEFAULT_PROFILE_LABEL.exec(label)?.[1];
+  return number ? `${language === 'en' ? 'Profile' : 'Perfil'} ${number}` : label;
+}
+
 /** Detects best initial language from OS locale (e.g. Electron app.getLocale()). */
 export function detectSystemLanguage(locale: string | undefined): AppLanguage {
   if (!locale || !locale.trim()) return 'pt-BR';

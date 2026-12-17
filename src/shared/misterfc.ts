@@ -1,3 +1,5 @@
+import { L } from './messages';
+
 export const MISTERFC_ORIGIN = 'https://misterfc.io';
 export const MISTERFC_WS_URL = 'wss://misterfc.io/ws';
 export const MISTERFC_PROTO_VERSION = 1;
@@ -286,7 +288,7 @@ export function reduceMisterFcClubState(
     if (endsAt && endsAt > Date.now() - 60_000) {
       activeTraining.push({
         athleteId: id,
-        name: asStr(a.nome) ?? 'Atleta',
+        name: asStr(a.nome) ?? L`Atleta`,
         position: asStr(a.pos ?? a.posicao) ?? '',
         overall: Math.round(overall),
         endsAt,
@@ -347,13 +349,13 @@ export function reduceMisterFcTrialState(
     recentMatches.push({
       result: asStr(m.res) ?? 'e',
       score,
-      opponent: asStr(m.adv) ?? 'Adversário',
+      opponent: asStr(m.adv) ?? L`Adversário`,
     });
   }
 
   state.trial = {
     active: Boolean(ativa),
-    area: ativa ? asStr(ativa.nome ?? ativa.area) ?? String(ativa.area ?? 'Várzea') : null,
+    area: ativa ? asStr(ativa.nome ?? ativa.area) ?? String(ativa.area ?? L`Várzea`) : null,
     coins: ativa ? Math.max(0, Math.round(asNum(ativa.coins, 0))) : 0,
     prospectsCount: revelados.length,
     prospectNames,
@@ -433,8 +435,8 @@ export function detectMisterFcAlerts(
         alerts.push({
           id: `tr:${old.athleteId}:${now}`,
           kind: 'training-done',
-          title: `🏋️ Treino concluído ${tag}`,
-          message: `${old.name} terminou o treino no CT!`,
+          title: L`🏋️ Treino concluído ${tag}`,
+          message: L`${old.name} terminou o treino no CT!`,
           timestamp: now,
         });
       }
@@ -446,20 +448,20 @@ export function detectMisterFcAlerts(
     alerts.push({
       id: `bld:${prev.sede.activeBuilding.id}:${now}`,
       kind: 'building-done',
-      title: `🏗️ Obra concluída ${tag}`,
-      message: `${prev.sede.activeBuilding.id} chegou ao nível ${prev.sede.activeBuilding.targetLevel}!`,
+      title: L`🏗️ Obra concluída ${tag}`,
+      message: L`${prev.sede.activeBuilding.id} chegou ao nível ${prev.sede.activeBuilding.targetLevel}!`,
       timestamp: now,
     });
   }
 
   // 3. New revealed prospect in Várzea / Peneira
   if (prev.updatedAt !== null && next.trial.prospectsCount > prev.trial.prospectsCount) {
-    const newest = next.trial.prospectNames[0] ?? 'Novo atleta';
+    const newest = next.trial.prospectNames[0] ?? L`Novo atleta`;
     alerts.push({
       id: `prosp:${next.trial.prospectsCount}:${now}`,
       kind: 'trial-prospect',
-      title: `⭐ Atleta revelado ${tag}`,
-      message: `${newest} aguardando proposta na várzea (${next.trial.prospectsCount} na lista).`,
+      title: L`⭐ Atleta revelado ${tag}`,
+      message: L`${newest} aguardando proposta na várzea (${next.trial.prospectsCount} na lista).`,
       timestamp: now,
     });
   }
@@ -469,8 +471,8 @@ export function detectMisterFcAlerts(
     alerts.push({
       id: `maint:${now}`,
       kind: 'maintenance-due',
-      title: `⚠️ Manutenção suspensa ${tag}`,
-      message: `A manutenção da sede (${next.sede.maintenanceCost} Coins) venceu e precisa ser paga.`,
+      title: L`⚠️ Manutenção suspensa ${tag}`,
+      message: L`A manutenção da sede (${next.sede.maintenanceCost} Coins) venceu e precisa ser paga.`,
       timestamp: now,
     });
   }

@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { app } from 'electron';
+import { L } from '../shared/messages';
 
 function getLinuxAutostartPath(): string {
   const configHome = process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config');
@@ -42,7 +43,7 @@ export function applyLaunchAtLogin(enabled: boolean, minimized: boolean): void {
         'Type=Application',
         'Version=1.0',
         'Name=Idle Multi-Viewer',
-        'Comment=Hub multi-perfil leve para jogos idle de navegador',
+        L`Comment=Hub multi-perfil leve para jogos idle de navegador`,
         `Exec=${escapeDesktopExec(execBin)}${execArgs}`,
         'Terminal=false',
         'X-GNOME-Autostart-enabled=true',

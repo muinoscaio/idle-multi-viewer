@@ -1,3 +1,5 @@
+import { L } from './messages';
+
 export const HUNTERA_ORIGIN = 'https://huntera.com.br';
 export const HUNTERA_CLIENT_VERSION = '0.3.0+e0';
 export const HUNTERA_TWITCH_CHANNEL = 'hunteratv';
@@ -489,12 +491,12 @@ export function buildHunteraDigestEmbed(
     const loc = p.isHunting
       ? `⚔ ${p.huntName ?? 'Hunt'}`
       : p.idle?.place === 'dead'
-        ? '☠ Morto'
+        ? L`☠ Morto`
         : p.idle?.place === 'training'
-          ? '🎯 Treinando'
-          : '🏠 Cidade';
+          ? L`🎯 Treinando`
+          : L`🏠 Cidade`;
     const stam = p.staminaMs !== null ? formatHunteraDurationMs(p.staminaMs) : '—';
-    const ttl = p.timeToLevelMs !== null ? ` · Próx. Lv ~${formatHunteraDurationMs(p.timeToLevelMs)}` : '';
+    const ttl = p.timeToLevelMs !== null ? L` · Próx. Lv ~${formatHunteraDurationMs(p.timeToLevelMs)}` : '';
     fields.push({
       name: charTitle,
       value: `${loc}\nXP/h: **${formatHunteraCompactNumber(p.analyzer.xpPerHour)}** · Profit/h: **${sign}${formatHunteraCompactNumber(p.analyzer.profitPerHour)} gp**\nStamina: ${stam}${ttl}`,
@@ -505,11 +507,11 @@ export function buildHunteraDigestEmbed(
   const totalSign = totalProfitH >= 0 ? '+' : '';
   const description =
     connected.length >= 2
-      ? `**Total (${connected.length} contas):** ${formatHunteraCompactNumber(totalXpH)} XP/h · ${totalSign}${formatHunteraCompactNumber(totalProfitH)} gp/h`
-      : 'Resumo periódico do Modo Economia do Huntera.';
+      ? L`**Total (${connected.length} contas):** ${formatHunteraCompactNumber(totalXpH)} XP/h · ${totalSign}${formatHunteraCompactNumber(totalProfitH)} gp/h`
+      : L`Resumo periódico do Modo Economia do Huntera.`;
 
   return {
-    title: '📊 Huntera Eco · Resumo Periódico',
+    title: L`📊 Huntera Eco · Resumo Periódico`,
     description,
     color: 0xeab308,
     fields,
@@ -918,7 +920,7 @@ function checkInventoryAlerts(
           key,
           'low-supplies',
           `Huntera · ${charLabel}`,
-          `Supply baixo: ${sup.name} (${sup.count} restantes).`,
+          L`Supply baixo: ${sup.name} (${sup.count} restantes).`,
           now,
         );
       } else if (sup.count > alertsConfig.lowSupplyThreshold + 10) {
@@ -940,7 +942,7 @@ function checkInventoryAlerts(
         'backpack-full',
         'backpack-full',
         `Huntera · ${charLabel}`,
-        `Mochila quase cheia: ${usedSlots}/${totalSlots} slots ocupados.`,
+        L`Mochila quase cheia: ${usedSlots}/${totalSlots} slots ocupados.`,
         now,
       );
     } else if (freeSlots >= 5 && pct < 80) {
@@ -980,18 +982,37 @@ function pushAlert(
   state.recentAlerts = [item, ...state.recentAlerts].slice(0, 8);
 }
 
-const HUNT_END_REASON_PT: Record<HunteraHuntEndReason, string> = {
-  left: 'saiu da hunt',
-  died: 'morreu',
-  stamina: 'stamina acabou',
-  session: 'sessão grátis acabou',
-  gold: 'gold acabando',
-  capacity: 'capacidade/mochila cheia',
-  party: 'party voltou',
-  loggedOut: 'conexão caiu',
-};
+const HUNT_END_REASONS = new Set<string>([
+  'left',
+  'died',
+  'stamina',
+  'session',
+  'gold',
+  'capacity',
+  'party',
+  'loggedOut',
+] satisfies HunteraHuntEndReason[]);
 
-const HUNT_END_REASONS = new Set<string>(Object.keys(HUNT_END_REASON_PT));
+function describeHuntEndReason(reason: HunteraHuntEndReason): string {
+  switch (reason) {
+    case 'left':
+      return L`saiu da hunt`;
+    case 'died':
+      return L`morreu`;
+    case 'stamina':
+      return L`stamina acabou`;
+    case 'session':
+      return L`sessão grátis acabou`;
+    case 'gold':
+      return L`gold acabando`;
+    case 'capacity':
+      return L`capacidade/mochila cheia`;
+    case 'party':
+      return L`party voltou`;
+    case 'loggedOut':
+      return L`conexão caiu`;
+  }
+}
 
 /** Best guess from the last hunting telemetry, for accounts that get no server hunt report. */
 function inferHuntEndReason(
@@ -1211,10 +1232,10 @@ export function applyHunteraServerMessage(
           triggered,
           `level-up:${state.level}`,
           'level-up',
-          `🎉 Huntera · ${charLabel} subiu para o Level ${state.level}!`,
+          L`🎉 Huntera · ${charLabel} subiu para o Level ${state.level}!`,
           state.huntName
-            ? `Upou para o nível ${state.level} em ${state.huntName}.`
-            : `Upou para o nível ${state.level}.`,
+            ? L`Upou para o nível ${state.level} em ${state.huntName}.`
+            : L`Upou para o nível ${state.level}.`,
           now,
         );
       }
@@ -1232,7 +1253,7 @@ export function applyHunteraServerMessage(
             'low-stamina',
             'low-stamina',
             `Huntera · ${charLabel}`,
-            `Stamina baixa: ${mins} min restantes.`,
+            L`Stamina baixa: ${mins} min restantes.`,
             now,
           );
         } else if (state.staminaMs > thresholdMs + 10 * 60_000) {
@@ -1344,20 +1365,25 @@ export function applyHunteraServerMessage(
         reasonConfirmed: reason !== null && officialReason !== null,
       };
       if (alertsConfig.enabled && (prevHunting || firstInstance)) {
-        const where = place === 'training' ? 'está treinando' : 'voltou para a cidade';
-        const why = reason ? ` Motivo${officialReason ? '' : ' provável'}: ${HUNT_END_REASON_PT[reason]}.` : '';
+        const where = place === 'training' ? L`está treinando` : L`voltou para a cidade`;
+        const reasonText = reason ? describeHuntEndReason(reason) : '';
+        const why = !reason
+          ? ''
+          : officialReason
+            ? L` Motivo: ${reasonText}.`
+            : L` Motivo provável: ${reasonText}.`;
         pushAlert(
           state,
           ctx,
           triggered,
           'idle',
           'hunt-stopped',
-          `🏠 Huntera · ${charLabel} parou de caçar`,
+          L`🏠 Huntera · ${charLabel} parou de caçar`,
           prevHunting
-            ? `Caçada encerrada${prevHuntName ? ` (${prevHuntName})` : ''} — personagem ${where}.${why}`
+            ? L`Caçada encerrada${prevHuntName ? ` (${prevHuntName})` : ''} — personagem ${where}.${why}`
             : place === 'training'
-              ? 'Personagem está treinando, fora de hunt.'
-              : 'Personagem está parado na cidade, fora de hunt.',
+              ? L`Personagem está treinando, fora de hunt.`
+              : L`Personagem está parado na cidade, fora de hunt.`,
           now,
         );
       }
@@ -1435,7 +1461,7 @@ export function applyHunteraServerMessage(
           triggered,
           `rare-loot:${item.itemId}:${entry.count}`,
           'rare-loot',
-          `💎 Loot raro · ${charLabel}`,
+          L`💎 Loot raro · ${charLabel}`,
           `${item.count}× ${item.name} (${formatHunteraCompactNumber(unitValue)} gp/un.)`,
           now,
         );
@@ -1501,7 +1527,7 @@ export function applyHunteraServerMessage(
               triggered,
               `rare-loot:${item.itemId}:${item.count}`,
               'rare-loot',
-              `💎 Loot raro · ${charLabel}`,
+              L`💎 Loot raro · ${charLabel}`,
               `${dropped}× ${item.name} (${formatHunteraCompactNumber(Math.round(unitValue))} gp/un.)`,
               now,
             );
@@ -1561,8 +1587,8 @@ export function applyHunteraServerMessage(
           triggered,
           `death:${Math.floor(now / 15_000)}`,
           'death',
-          `☠ Huntera · ${charLabel} morreu!`,
-          `${killer ? `Morto por ${killer}.` : 'Seu personagem morreu durante a caçada.'} Abra o jogo para reviver e voltar a caçar.`,
+          L`☠ Huntera · ${charLabel} morreu!`,
+          L`${killer ? L`Morto por ${killer}.` : L`Seu personagem morreu durante a caçada.`} Abra o jogo para reviver e voltar a caçar.`,
           now,
         );
       }
@@ -1605,7 +1631,7 @@ export function applyHunteraServerMessage(
               alertKey,
               'prey-ending',
               `Huntera · ${charLabel}`,
-              `Prey (${monsterName ?? `Slot ${idx + 1}`}) acabando: ${mins} min.`,
+              L`Prey (${monsterName ?? `Slot ${idx + 1}`}) acabando: ${mins} min.`,
               now,
             );
           } else if (remainingMs > thresholdMs + 5 * 60_000) {
@@ -1873,7 +1899,7 @@ function checkImbuementAlerts(
         key,
         'imbuement-ending',
         `Huntera · ${charLabel}`,
-        `Imbuement ${imb.name} (${imb.itemName}) acabando: ${mins} min.`,
+        L`Imbuement ${imb.name} (${imb.itemName}) acabando: ${mins} min.`,
         now,
       );
     } else if (imb.remainingMs > thresholdMs + 5 * 60_000) {

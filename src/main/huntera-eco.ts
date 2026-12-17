@@ -25,6 +25,7 @@ import {
 } from '../shared/huntera';
 import type { ProfileConfig } from '../shared/types';
 import { getProfileSession } from './sessions';
+import { L } from '../shared/messages';
 
 const PING_INTERVAL_MS = 5_000;
 const RECONNECT_BASE_MS = 3_500;
@@ -187,7 +188,7 @@ export class HunteraEcoManager {
       const trimmed = patch.discordWebhookUrl.trim();
       if (trimmed.length > 0 && !isValidDiscordWebhookUrl(trimmed)) {
         throw new Error(
-          'URL de Webhook inválida. Use um link oficial https://discord.com/api/webhooks/...',
+          L`URL de Webhook inválida. Use um link oficial https://discord.com/api/webhooks/...`,
         );
       }
       merged.discordWebhookUrl = trimmed;
@@ -229,7 +230,7 @@ export class HunteraEcoManager {
               description,
               color,
               timestamp: new Date(now).toISOString(),
-              footer: { text: 'Idle Multi-Viewer · Lembretes' },
+              footer: { text: L`Idle Multi-Viewer · Lembretes` },
             },
           ],
         }),
@@ -288,7 +289,7 @@ export class HunteraEcoManager {
     if (!isValidDiscordWebhookUrl(url)) {
       return {
         ok: false,
-        error: 'URL inválida. Use um webhook oficial https://discord.com/api/webhooks/...',
+        error: L`URL inválida. Use um webhook oficial https://discord.com/api/webhooks/...`,
       };
     }
     try {
@@ -300,9 +301,9 @@ export class HunteraEcoManager {
           username: 'Idle Multi-Viewer · Huntera Eco',
           embeds: [
             {
-              title: '✅ Webhook conectado com sucesso!',
+              title: L`✅ Webhook conectado com sucesso!`,
               description:
-                'Os alertas do Modo Economia do Huntera (morte, caçada parada, stamina, supplies, mochila, prey, imbuement, level up e loot raro) chegarão aqui.',
+                L`Os alertas do Modo Economia do Huntera (morte, caçada parada, stamina, supplies, mochila, prey, imbuement, level up e loot raro) chegarão aqui.`,
               color: 0x22c55e,
               timestamp: new Date().toISOString(),
             },
@@ -310,13 +311,13 @@ export class HunteraEcoManager {
         }),
       });
       if (!res.ok) {
-        return { ok: false, error: `Discord retornou HTTP ${res.status}.` };
+        return { ok: false, error: L`Discord retornou HTTP ${res.status}.` };
       }
       return { ok: true };
     } catch (error) {
       return {
         ok: false,
-        error: error instanceof Error ? error.message : 'Falha ao enviar teste para o Discord.',
+        error: error instanceof Error ? error.message : L`Falha ao enviar teste para o Discord.`,
       };
     }
   }
@@ -329,7 +330,7 @@ export class HunteraEcoManager {
    */
   async enableEco(profileId: string, characterId?: HunteraCharacterId | null): Promise<void> {
     const profile = this.getProfiles().find((p) => p.id === profileId);
-    if (!profile) throw new Error('Perfil inválido.');
+    if (!profile) throw new Error(L`Perfil inválido.`);
 
     let session = this.sessions.get(profileId);
     if (!session) {
@@ -445,18 +446,18 @@ export class HunteraEcoManager {
       if (charsRes.status === 401 || charsRes.status === 403) {
         session.state.status = 'auth-required';
         session.state.errorMessage =
-          'Faça login no Huntera neste perfil antes de ativar o Modo Economia.';
+          L`Faça login no Huntera neste perfil antes de ativar o Modo Economia.`;
         this.emitNow();
         return;
       }
 
       if (!charsRes.ok) {
         if (session.everConnected) {
-          this.scheduleReconnect(session, gen, `Falha ao listar personagens (HTTP ${charsRes.status}).`);
+          this.scheduleReconnect(session, gen, L`Falha ao listar personagens (HTTP ${charsRes.status}).`);
           return;
         }
         session.state.status = 'error';
-        session.state.errorMessage = `Falha ao listar personagens (HTTP ${charsRes.status}).`;
+        session.state.errorMessage = L`Falha ao listar personagens (HTTP ${charsRes.status}).`;
         this.emitNow();
         return;
       }
@@ -469,7 +470,7 @@ export class HunteraEcoManager {
 
       if (characters.length === 0) {
         session.state.status = 'error';
-        session.state.errorMessage = 'Nenhum personagem encontrado nesta conta do Huntera.';
+        session.state.errorMessage = L`Nenhum personagem encontrado nesta conta do Huntera.`;
         this.emitNow();
         return;
       }
@@ -544,7 +545,7 @@ export class HunteraEcoManager {
         if (ticketRes.status === 401 || ticketRes.status === 403) {
           session.state.status = 'auth-required';
           session.state.errorMessage =
-            'Sessão do Huntera expirada neste perfil. Abra o jogo para entrar novamente.';
+            L`Sessão do Huntera expirada neste perfil. Abra o jogo para entrar novamente.`;
           this.emitNow();
           return;
         }
@@ -552,7 +553,7 @@ export class HunteraEcoManager {
         if (body.challengeRequired === true) {
           session.state.status = 'challenge-required';
           session.state.errorMessage =
-            'O Huntera pediu verificação anti-bot (Turnstile) para entrar. Abra o jogo neste perfil uma vez e tente novamente.';
+            L`O Huntera pediu verificação anti-bot (Turnstile) para entrar. Abra o jogo neste perfil uma vez e tente novamente.`;
           this.emitNow();
           return;
         }
@@ -567,25 +568,25 @@ export class HunteraEcoManager {
         }
 
         if (session.everConnected) {
-          this.scheduleReconnect(session, gen, `Ticket recusado (HTTP ${ticketRes.status}).`);
+          this.scheduleReconnect(session, gen, L`Ticket recusado (HTTP ${ticketRes.status}).`);
           return;
         }
         session.state.status = 'error';
         session.state.errorMessage =
           typeof body.error === 'string' && body.error.trim()
             ? body.error.trim()
-            : `Não foi possível obter ticket do servidor (HTTP ${ticketRes.status}).`;
+            : L`Não foi possível obter ticket do servidor (HTTP ${ticketRes.status}).`;
         this.emitNow();
         return;
       }
 
       if (!ticketData?.ticket || !ticketData.websocketUrl) {
         if (session.everConnected) {
-          this.scheduleReconnect(session, gen, 'Servidor ocupado ao salvar o personagem.');
+          this.scheduleReconnect(session, gen, L`Servidor ocupado ao salvar o personagem.`);
           return;
         }
         session.state.status = 'error';
-        session.state.errorMessage = 'Servidor ocupado ao salvar o personagem. Tente reconectar.';
+        session.state.errorMessage = L`Servidor ocupado ao salvar o personagem. Tente reconectar.`;
         this.emitNow();
         return;
       }
@@ -665,7 +666,7 @@ export class HunteraEcoManager {
         session.pingTimer = setInterval(() => {
           if (session.socket !== ws || ws.readyState !== WebSocket.OPEN) return;
           if (Date.now() - lastFrameAt > SILENT_SOCKET_MS) {
-            handleClose(1006, 'sem resposta do servidor');
+            handleClose(1006, L`sem resposta do servidor`);
             ws.close();
             return;
           }
@@ -770,16 +771,16 @@ export class HunteraEcoManager {
           this.clearLostTimer(session);
           session.state.latencyMs = null;
           session.state.status = 'superseded';
-          session.state.errorMessage = `Esta conta conectou em outro lugar (código ${code}).`;
+          session.state.errorMessage = L`Esta conta conectou em outro lugar (código ${code}).`;
           this.emitNow();
           return;
         }
-        this.scheduleReconnect(session, gen, reason || `Reconectando (código ${code})...`);
+        this.scheduleReconnect(session, gen, reason || L`Reconectando (código ${code})...`);
       };
       ws.addEventListener('close', (event) => handleClose(event.code, event.reason));
     } catch (error) {
       if (session.generation !== gen || session.disposed) return;
-      const message = error instanceof Error ? error.message : 'Erro ao conectar no Huntera.';
+      const message = error instanceof Error ? error.message : L`Erro ao conectar no Huntera.`;
       if (session.everConnected) {
         this.scheduleReconnect(session, gen, message);
         return;
@@ -803,8 +804,8 @@ export class HunteraEcoManager {
         const alert: HunteraAlertItem = {
           id: `connection-lost-${now}`,
           kind: 'connection-lost',
-          title: `🔌 Huntera · ${session.state.characterName ?? session.profileId} sem conexão`,
-          message: 'O Eco está sem conexão há mais de 1 min. O personagem pode ter voltado para a cidade.',
+          title: L`🔌 Huntera · ${session.state.characterName ?? session.profileId} sem conexão`,
+          message: L`O Eco está sem conexão há mais de 1 min. O personagem pode ter voltado para a cidade.`,
           timestamp: now,
         };
         if (!this.alertsConfig.enabled) return;
@@ -893,7 +894,7 @@ export class HunteraEcoManager {
 
     const fields: Array<{ name: string; value: string; inline: boolean }> = [];
     if (state.huntName) {
-      fields.push({ name: 'Local', value: state.huntName, inline: true });
+      fields.push({ name: L`Local`, value: state.huntName, inline: true });
     }
     if (state.analyzer.xpPerHour > 0) {
       fields.push({

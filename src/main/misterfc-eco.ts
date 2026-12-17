@@ -17,6 +17,7 @@ import {
 } from '../shared/misterfc';
 import type { ProfileConfig } from '../shared/types';
 import { getCleanChromeUserAgent, getProfileSession } from './sessions';
+import { L } from '../shared/messages';
 
 interface PendingAction {
   resolve: (data: unknown) => void;
@@ -96,7 +97,7 @@ export class MisterFcEcoManager {
 
   async enableEco(profileId: string): Promise<void> {
     const profile = this.getProfiles().find((p) => p.id === profileId);
-    if (!profile) throw new Error('Perfil não encontrado');
+    if (!profile) throw new Error(L`Perfil não encontrado`);
 
     let session = this.sessions.get(profileId);
     if (!session) {
@@ -133,7 +134,7 @@ export class MisterFcEcoManager {
 
   async reconnect(profileId: string): Promise<void> {
     const profile = this.getProfiles().find((p) => p.id === profileId);
-    if (!profile) throw new Error('Perfil não encontrado');
+    if (!profile) throw new Error(L`Perfil não encontrado`);
     const session = this.sessions.get(profileId);
     if (!session || !session.state.enabled) {
       await this.enableEco(profileId);
@@ -226,7 +227,7 @@ export class MisterFcEcoManager {
 
       if (!cookieHeader) {
         session.state.status = 'auth-required';
-        session.state.errorMessage = 'Faça login no MisterFC pelo navegador do jogo antes de ativar o Modo Eco.';
+        session.state.errorMessage = L`Faça login no MisterFC pelo navegador do jogo antes de ativar o Modo Eco.`;
         this.emitNow();
         return;
       }
@@ -288,25 +289,25 @@ export class MisterFcEcoManager {
 
         if (session.stoppedReason === 'erro.outra_aba') {
           session.state.status = 'superseded';
-          session.state.errorMessage = 'Esta conta conectou em outra aba ou navegador.';
+          session.state.errorMessage = L`Esta conta conectou em outra aba ou navegador.`;
           this.emitNow();
           return;
         }
         if (session.stoppedReason === 'erro.login' || session.stoppedReason === 'auth-required') {
           session.state.status = 'auth-required';
-          session.state.errorMessage = 'Sessão expirada — abra o navegador do jogo para fazer login novamente.';
+          session.state.errorMessage = L`Sessão expirada — abra o navegador do jogo para fazer login novamente.`;
           this.emitNow();
           return;
         }
         if (session.stoppedReason) {
           session.state.status = 'error';
-          session.state.errorMessage = `Desconectado (${session.stoppedReason}).`;
+          session.state.errorMessage = L`Desconectado (${session.stoppedReason}).`;
           this.emitNow();
           return;
         }
 
         session.state.status = 'connecting';
-        session.state.errorMessage = 'Reconectando ao MisterFC...';
+        session.state.errorMessage = L`Reconectando ao MisterFC...`;
         this.emitNow();
 
         const delay = Math.min(
@@ -327,7 +328,7 @@ export class MisterFcEcoManager {
       if (session.generation !== gen || session.disposed) return;
       session.state.status = 'error';
       session.state.errorMessage =
-        error instanceof Error ? error.message : 'Erro ao conectar no MisterFC.';
+        error instanceof Error ? error.message : L`Erro ao conectar no MisterFC.`;
       this.emitNow();
     }
   }
@@ -432,11 +433,11 @@ export class MisterFcEcoManager {
     tipo: MisterFcReadOnlyAction,
   ): Promise<unknown> {
     if (!MISTERFC_READ_ONLY_ACTIONS.has(tipo)) {
-      return Promise.reject(new Error('Ação bloqueada no modo somente leitura'));
+      return Promise.reject(new Error(L`Ação bloqueada no modo somente leitura`));
     }
     const ws = session.socket;
     if (!ws || ws.readyState !== 1) {
-      return Promise.reject(new Error('Socket desconectado'));
+      return Promise.reject(new Error(L`Socket desconectado`));
     }
     return new Promise((resolve, reject) => {
       const id = `a${++session.actionSeq}`;

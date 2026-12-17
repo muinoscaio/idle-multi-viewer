@@ -1,3 +1,4 @@
+import { translate } from './messages.js';
 import type { GameCatalogCategory, GameCatalogEntry } from '../shared/catalog.js';
 import type { IdleViewerApi } from '../shared/ipc.js';
 import type { AppLanguage, GameConfig, ProfileId, ViewerStateSnapshot } from '../shared/types.js';
@@ -239,7 +240,9 @@ export class CatalogView {
     } else if (filter !== 'all' && entry.category !== filter) {
       return false;
     }
-    return searchable(`${entry.name} ${entry.description} ${entry.tags.join(' ')}`).includes(this.query);
+    return searchable(
+      [entry.name, entry.description, ...entry.tags].map((text) => translate(text)).join(' '),
+    ).includes(this.query);
   }
 
   private renderContent(): void {
@@ -307,7 +310,7 @@ export class CatalogView {
         el('strong', '', entry.name),
         game
           ? el('span', 'is-installed', `✓ ${this.strings.inHub}`)
-          : el('span', '', entry.tags.join(' · ')),
+          : el('span', '', entry.tags.map((tag) => translate(tag)).join(' · ')),
       ),
     );
     main.type = 'button';
@@ -353,8 +356,8 @@ export class CatalogView {
     const nodes: Array<Node | string | null> = [
       this.buildCover(entry),
       el('h3', '', entry.name),
-      el('p', '', entry.description),
-      el('div', 'cat-tags', ...entry.tags.map((tag) => el('span', '', tag))),
+      el('p', '', translate(entry.description)),
+      el('div', 'cat-tags', ...entry.tags.map((tag) => el('span', '', translate(tag)))),
       entry.launchMode === 'external' ? el('p', 'cat-note', t.opensOutside) : null,
     ];
 

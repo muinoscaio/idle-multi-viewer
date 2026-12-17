@@ -31,6 +31,8 @@ import type { TimerManager } from './timers';
 import type { AppTray } from './tray';
 import type { AppUpdater } from './updater';
 import type { PanelManager } from './views';
+import { localizeProfileLabel } from '../shared/i18n';
+import { L } from '../shared/messages';
 
 function requireValid(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -82,18 +84,18 @@ function isProfile(value: unknown): value is ProfileConfig {
 function validateProfiles(value: unknown): asserts value is ProfileConfig[] {
   requireValid(
     Array.isArray(value) && value.length > 0 && value.length <= 8 && value.every(isProfile),
-    'Perfis inválidos (mínimo 1, máximo 8)',
+    L`Perfis inválidos (mínimo 1, máximo 8)`,
   );
-  requireValid(new Set(value.map(({ id }) => id.trim())).size === value.length, 'IDs de perfil duplicados');
+  requireValid(new Set(value.map(({ id }) => id.trim())).size === value.length, L`IDs de perfil duplicados`);
   requireValid(
     new Set(value.map(({ partition }) => partition.trim())).size === value.length,
-    'Partições de perfil duplicadas',
+    L`Partições de perfil duplicadas`,
   );
 }
 
 function zoom(value: unknown): number {
   requireValid(typeof value === 'number' && Number.isFinite(value) && value >= 0.25 && value <= 5,
-    'O zoom deve ficar entre 0,25 e 5');
+    L`O zoom deve ficar entre 0,25 e 5`);
   return value;
 }
 
@@ -118,7 +120,7 @@ export function registerIpc(
   const config = () => panels.currentConfig;
   const handle = (channel: IpcChannel, handler: Handler): void => {
     ipcMain.handle(channel, (event: IpcMainInvokeEvent, ...args: unknown[]) => {
-      requireValid(event.sender === controls && event.senderFrame === controls.mainFrame, 'Origem IPC inválida');
+      requireValid(event.sender === controls && event.senderFrame === controls.mainFrame, L`Origem IPC inválida`);
       return handler(...args);
     });
     channels.push(channel);
@@ -132,22 +134,22 @@ export function registerIpc(
   const save = (next: AppConfig): void => panels.setConfig(persist(next));
   const game = (id: unknown): GameConfig => {
     const match = config().games.find((candidate) => candidate.id === id);
-    requireValid(match, 'Jogo inválido');
+    requireValid(match, L`Jogo inválido`);
     return match;
   };
   const profile = (target: GameConfig, id: unknown): string => {
     const match = target.profileIds.find((candidate) => candidate === id);
-    requireValid(match, 'Perfil inválido para o jogo');
+    requireValid(match, L`Perfil inválido para o jogo`);
     return match;
   };
   const validateGameProfiles = (entry: GameConfig, profiles: ProfileConfig[]): void => {
     const ids = new Set(profiles.map(({ id }) => id.trim()));
-    requireValid(entry.profileIds.every((id) => ids.has(id.trim())), 'O jogo contém um perfil inválido');
+    requireValid(entry.profileIds.every((id) => ids.has(id.trim())), L`O jogo contém um perfil inválido`);
   };
 
   handle(IPC_CHANNELS.getState, () => getSnapshot());
   state(IPC_CHANNELS.setActiveSection, (section) => {
-    requireValid(isActiveSection(section), 'Seção inválida');
+    requireValid(isActiveSection(section), L`Seção inválida`);
     setActiveSection(section);
   });
   state(IPC_CHANNELS.switchGame, (id) => {
@@ -155,7 +157,7 @@ export function registerIpc(
     save({ ...config(), activeGameId: game(id).id });
   });
   state(IPC_CHANNELS.setModalOpen, (open) => {
-    requireValid(typeof open === 'boolean', 'Estado do modal inválido');
+    requireValid(typeof open === 'boolean', L`Estado do modal inválido`);
     panels.setModalOpen(open);
     lives.setModalOpen(open);
   });
@@ -164,13 +166,13 @@ export function registerIpc(
   });
   state(IPC_CHANNELS.setGameLayout, (id, layoutMode) => {
     const target = game(id);
-    requireValid(isLayout(layoutMode), 'Layout inválido');
+    requireValid(isLayout(layoutMode), L`Layout inválido`);
     const current = config();
     save({ ...current, games: current.games.map((entry) => entry === target ? { ...entry, layoutMode } : entry) });
   });
   state(IPC_CHANNELS.setGameLaunchMode, (id, launchMode) => {
     const target = game(id);
-    requireValid(launchMode === 'embedded' || launchMode === 'external', 'Modo de abertura inválido');
+    requireValid(launchMode === 'embedded' || launchMode === 'external', L`Modo de abertura inválido`);
     const current = config();
     save({
       ...current,
@@ -199,11 +201,11 @@ export function registerIpc(
     return trimmedProfiles + trimmedLives;
   });
   handle(IPC_CHANNELS.OPEN_PROFILE_ACCOUNTS, (id) => {
-    requireValid(isText(id), 'Perfil inválido');
+    requireValid(isText(id), L`Perfil inválido`);
     return panels.openProfileAccounts(id);
   });
   handle(IPC_CHANNELS.CLEAR_PROFILE_SESSION, async (id) => {
-    requireValid(isText(id), 'Perfil inválido');
+    requireValid(isText(id), L`Perfil inválido`);
     await panels.clearProfileSession(id);
     void metrics.refresh(true);
   });
@@ -218,19 +220,19 @@ export function registerIpc(
     tray.refreshMenu();
   });
   state(IPC_CHANNELS.setMinimizeToTray, (enabled) => {
-    requireValid(typeof enabled === 'boolean', 'Valor inválido para bandeja');
+    requireValid(typeof enabled === 'boolean', L`Valor inválido para bandeja`);
     save({ ...config(), minimizeToTray: enabled });
   });
   state(IPC_CHANNELS.setBackgroundFps, (fps) => {
-    requireValid(fps === 0 || fps === 5 || fps === 15 || fps === 30, 'Limite de FPS inválido');
+    requireValid(fps === 0 || fps === 5 || fps === 15 || fps === 30, L`Limite de FPS inválido`);
     save({ ...config(), backgroundFps: fps });
   });
   state(IPC_CHANNELS.setAutoRecoverCrashedTabs, (enabled) => {
-    requireValid(typeof enabled === 'boolean', 'Valor inválido para auto-recuperação');
+    requireValid(typeof enabled === 'boolean', L`Valor inválido para auto-recuperação`);
     save({ ...config(), autoRecoverCrashedTabs: enabled });
   });
   state(IPC_CHANNELS.setLaunchAtLogin, (enabled, minimized) => {
-    requireValid(typeof enabled === 'boolean', 'Preferência de inicialização inválida');
+    requireValid(typeof enabled === 'boolean', L`Preferência de inicialização inválida`);
     const startMinimized = minimized !== false;
     applyLaunchAtLogin(enabled, startMinimized);
     save({ ...config(), launchAtLogin: enabled, launchAtLoginMinimized: startMinimized });
@@ -239,15 +241,23 @@ export function registerIpc(
     tray.hideToTray(true);
   });
   state(IPC_CHANNELS.setTheme, (theme) => {
-    requireValid(theme === 'dark' || theme === 'light', 'Tema inválido');
+    requireValid(theme === 'dark' || theme === 'light', L`Tema inválido`);
     save({ ...config(), theme });
   });
   state(IPC_CHANNELS.setLanguage, (language) => {
     requireValid(
       language === 'pt-BR' || language === 'en' || language === 'es',
-      'Idioma inválido',
+      L`Idioma inválido`,
     );
-    save({ ...config(), language });
+    const current = config();
+    save({
+      ...current,
+      language,
+      profiles: current.profiles.map((entry) => ({
+        ...entry,
+        label: localizeProfileLabel(entry.label, language),
+      })),
+    });
     tray.refreshMenu();
   });
   handle(IPC_CHANNELS.openPanelDevTools, panelAction((id, pid) => panels.openPanelDevTools(id, pid)));
@@ -256,13 +266,13 @@ export function registerIpc(
 
   state(IPC_CHANNELS.saveConfig, (value) => {
     requireValid(isRecord(value) && value.version === 1 && typeof value.globalMuted === 'boolean',
-      'Configuração inválida');
+      L`Configuração inválida`);
     validateProfiles(value.profiles);
     const games = value.games;
-    requireValid(Array.isArray(games) && games.length > 0 && games.every(isGame), 'Jogos inválidos');
+    requireValid(Array.isArray(games) && games.length > 0 && games.every(isGame), L`Jogos inválidos`);
     const ids = new Set(games.map(({ id }) => id.trim()));
-    requireValid(ids.size === games.length, 'IDs de jogo duplicados');
-    requireValid(isText(value.activeGameId) && ids.has(value.activeGameId.trim()), 'Jogo ativo inválido');
+    requireValid(ids.size === games.length, L`IDs de jogo duplicados`);
+    requireValid(isText(value.activeGameId) && ids.has(value.activeGameId.trim()), L`Jogo ativo inválido`);
     for (const entry of games) validateGameProfiles(entry, value.profiles);
     save(
       validateAndNormalizeConfig({
@@ -283,14 +293,14 @@ export function registerIpc(
     syncHunteraEcoProfiles();
   });
   state(IPC_CHANNELS.addGame, (value) => {
-    requireValid(isGame(value), 'Jogo inválido');
+    requireValid(isGame(value), L`Jogo inválido`);
     const current = config();
-    requireValid(!current.games.some(({ id }) => id === value.id.trim()), 'Já existe um jogo com esse ID');
+    requireValid(!current.games.some(({ id }) => id === value.id.trim()), L`Já existe um jogo com esse ID`);
     validateGameProfiles(value, current.profiles);
     save({ ...current, games: [...current.games, value] });
   });
   state(IPC_CHANNELS.updateGame, (value) => {
-    requireValid(isGame(value), 'Jogo inválido');
+    requireValid(isGame(value), L`Jogo inválido`);
     const target = game(value.id.trim());
     const current = config();
     validateGameProfiles(value, current.profiles);
@@ -300,7 +310,7 @@ export function registerIpc(
   state(IPC_CHANNELS.deleteGame, async (id, clearGameData) => {
     const target = game(id);
     const current = config();
-    requireValid(current.games.length > 1, 'Mantenha pelo menos um jogo cadastrado');
+    requireValid(current.games.length > 1, L`Mantenha pelo menos um jogo cadastrado`);
     save({ ...current, games: current.games.filter((entry) => entry !== target) });
     syncHunteraEcoProfiles();
     if (clearGameData === true) {
@@ -309,13 +319,13 @@ export function registerIpc(
     }
   });
   state(IPC_CHANNELS.reorderGames, (gameIds) => {
-    requireValid(Array.isArray(gameIds) && gameIds.every(isText), 'Ordem de jogos inválida');
+    requireValid(Array.isArray(gameIds) && gameIds.every(isText), L`Ordem de jogos inválida`);
     const current = config();
     const byId = new Map(current.games.map((g) => [g.id, g]));
     const unique = new Set(gameIds);
     requireValid(
       unique.size === current.games.length && gameIds.length === current.games.length && gameIds.every((id) => byId.has(id)),
-      'Lista de jogos para reordenação não corresponde aos jogos cadastrados',
+      L`Lista de jogos para reordenação não corresponde aos jogos cadastrados`,
     );
     save({ ...current, games: gameIds.map((id) => byId.get(id)!) });
   });
@@ -327,7 +337,7 @@ export function registerIpc(
   });
   handle(IPC_CHANNELS.exportConfig, async () => {
     const res = await dialog.showSaveDialog({
-      title: 'Exportar configuração do Idle Multi-Viewer',
+      title: L`Exportar configuração do Idle Multi-Viewer`,
       defaultPath: 'idle-multi-viewer-config.json',
       filters: [{ name: 'JSON', extensions: ['json'] }],
     });
@@ -337,12 +347,12 @@ export function registerIpc(
       await fs.writeFile(res.filePath, `${JSON.stringify(safe, null, 2)}\n`, 'utf8');
       return { ok: true, path: res.filePath };
     } catch (error) {
-      return { ok: false, error: error instanceof Error ? error.message : 'Erro ao exportar configuração.' };
+      return { ok: false, error: error instanceof Error ? error.message : L`Erro ao exportar configuração.` };
     }
   });
   handle(IPC_CHANNELS.importConfig, async () => {
     const res = await dialog.showOpenDialog({
-      title: 'Importar configuração do Idle Multi-Viewer',
+      title: L`Importar configuração do Idle Multi-Viewer`,
       properties: ['openFile'],
       filters: [{ name: 'JSON', extensions: ['json'] }],
     });
@@ -366,7 +376,7 @@ export function registerIpc(
       await extensions.syncAllProfiles();
       return { ok: true, state: getSnapshot() };
     } catch (error) {
-      return { ok: false, error: error instanceof Error ? error.message : 'Arquivo de configuração inválido.' };
+      return { ok: false, error: error instanceof Error ? error.message : L`Arquivo de configuração inválido.` };
     }
   });
 
@@ -379,27 +389,27 @@ export function registerIpc(
     return lives.loadOnlineLives(validGameId);
   });
   state(IPC_CHANNELS.livesOpenLogin, async (platform) => {
-    requireValid(isLivePlatform(platform), 'Plataforma inválida');
+    requireValid(isLivePlatform(platform), L`Plataforma inválida`);
     await lives.openPlatformLogin(platform);
   });
   state(IPC_CHANNELS.livesOpenChannel, (input, fallbackPlatform, pin) => {
-    requireValid(isText(input), 'Canal inválido');
+    requireValid(isText(input), L`Canal inválido`);
     const platform: LivePlatform = isLivePlatform(fallbackPlatform) ? fallbackPlatform : 'twitch';
     lives.openChannel(input, platform, pin === true);
   });
   state(IPC_CHANNELS.livesOpenChannelById, (channelId) => {
-    requireValid(isText(channelId), 'Canal inválido');
+    requireValid(isText(channelId), L`Canal inválido`);
     lives.openChannelById(channelId);
   });
   state(IPC_CHANNELS.livesCloseChannel, (channelId) => {
-    requireValid(isText(channelId), 'Canal inválido');
+    requireValid(isText(channelId), L`Canal inválido`);
     lives.closeChannel(channelId);
   });
   state(IPC_CHANNELS.livesCloseAll, () => {
     lives.closeAllChannels();
   });
   state(IPC_CHANNELS.livesSetLayout, (layoutMode) => {
-    requireValid(isLiveLayout(layoutMode), 'Modo de layout inválido');
+    requireValid(isLiveLayout(layoutMode), L`Modo de layout inválido`);
     lives.setLayoutMode(layoutMode);
   });
   state(IPC_CHANNELS.livesToggleLowQuality, async () => {
@@ -418,33 +428,33 @@ export function registerIpc(
     return { count, state: getSnapshot() };
   });
   state(IPC_CHANNELS.livesSetFocused, (channelId) => {
-    if (channelId !== null) requireValid(isText(channelId), 'Canal inválido');
+    if (channelId !== null) requireValid(isText(channelId), L`Canal inválido`);
     lives.setFocusedChannel(channelId);
   });
   state(IPC_CHANNELS.livesSetCatalogOpen, (open) => {
-    requireValid(typeof open === 'boolean', 'Estado do catálogo inválido');
+    requireValid(typeof open === 'boolean', L`Estado do catálogo inválido`);
     lives.setCatalogOpen(open);
   });
   state(IPC_CHANNELS.livesToggleMute, (channelId) => {
-    requireValid(isText(channelId), 'Canal inválido');
+    requireValid(isText(channelId), L`Canal inválido`);
     lives.toggleChannelMute(channelId);
   });
   state(IPC_CHANNELS.livesMuteAll, () => {
     lives.muteAllChannels();
   });
   handle(IPC_CHANNELS.livesReloadChannel, (channelId) => {
-    requireValid(isText(channelId), 'Canal inválido');
+    requireValid(isText(channelId), L`Canal inválido`);
     lives.reloadChannel(channelId);
   });
   state(IPC_CHANNELS.livesTogglePin, (channelId) => {
-    requireValid(isText(channelId), 'Canal inválido');
+    requireValid(isText(channelId), L`Canal inválido`);
     lives.togglePinChannel(channelId);
   });
   state(IPC_CHANNELS.livesSetSessionProfile, async (profileId) => {
     if (profileId !== null) {
       requireValid(
         isText(profileId) && config().profiles.some((p) => p.id === profileId),
-        'Perfil de sessão inválido',
+        L`Perfil de sessão inválido`,
       );
     }
     await lives.setSessionProfile(profileId === null ? null : profileId);
@@ -455,19 +465,19 @@ export function registerIpc(
         Number.isInteger(value) &&
         value >= 1 &&
         value <= MAX_OPEN_LIVE_STREAMS,
-      'Limite de lives inválido',
+      L`Limite de lives inválido`,
     );
     lives.setMaxOpenStreams(value);
   });
   state(IPC_CHANNELS.livesSetEnabledGames, (value) => {
     requireValid(
       value === null || (Array.isArray(value) && value.every((entry) => isText(entry))),
-      'Filtro de jogos das lives inválido',
+      L`Filtro de jogos das lives inválido`,
     );
     lives.setEnabledGames(value === null ? null : (value as string[]));
   });
   handle(IPC_CHANNELS.livesOpenExternal, (channelId) => {
-    requireValid(isText(channelId), 'Canal inválido');
+    requireValid(isText(channelId), L`Canal inválido`);
     return lives.openChannelExternal(channelId);
   });
 
@@ -478,19 +488,19 @@ export function registerIpc(
   handle(IPC_CHANNELS.extInstallArchive, () => extensions.installFromArchive());
   handle(IPC_CHANNELS.extInstallFolder, () => extensions.installFromFolder());
   state(IPC_CHANNELS.extToggle, async (slug, enabled) => {
-    requireValid(isText(slug), 'Extensão inválida');
-    requireValid(typeof enabled === 'boolean', 'Estado de extensão inválido');
+    requireValid(isText(slug), L`Extensão inválida`);
+    requireValid(typeof enabled === 'boolean', L`Estado de extensão inválido`);
     await extensions.toggleExtension(slug, enabled);
   });
   state(IPC_CHANNELS.extRemove, (slug) => {
-    requireValid(isText(slug), 'Extensão inválida');
+    requireValid(isText(slug), L`Extensão inválida`);
     extensions.removeExtension(slug);
   });
   handle(IPC_CHANNELS.extOpenPopup, (slug, profileId) => {
-    requireValid(isText(slug), 'Extensão inválida');
+    requireValid(isText(slug), L`Extensão inválida`);
     requireValid(
       isText(profileId) && config().profiles.some((p) => p.id === profileId),
-      'Perfil inválido',
+      L`Perfil inválido`,
     );
     return extensions.openExtensionPopup(slug, profileId);
   });
@@ -514,9 +524,9 @@ export function registerIpc(
   state(IPC_CHANNELS.hunteraToggleEco, async (profileId, enabled) => {
     requireValid(
       isText(profileId) && config().profiles.some((p) => p.id === profileId),
-      'Perfil inválido',
+      L`Perfil inválido`,
     );
-    requireValid(typeof enabled === 'boolean', 'Estado do Modo Economia inválido');
+    requireValid(typeof enabled === 'boolean', L`Estado do Modo Economia inválido`);
     const hunteraGame = findHunteraGame();
     if (enabled) {
       if (hunteraGame) {
@@ -532,7 +542,7 @@ export function registerIpc(
   });
 
   state(IPC_CHANNELS.hunteraToggleAllEco, async (enabled) => {
-    requireValid(typeof enabled === 'boolean', 'Estado do Modo Economia inválido');
+    requireValid(typeof enabled === 'boolean', L`Estado do Modo Economia inválido`);
     const hunteraGame = findHunteraGame();
     if (!hunteraGame) return;
     if (enabled) {
@@ -551,12 +561,12 @@ export function registerIpc(
   state(IPC_CHANNELS.hunteraSelectCharacter, async (profileId, characterId) => {
     requireValid(
       isText(profileId) && config().profiles.some((p) => p.id === profileId),
-      'Perfil inválido',
+      L`Perfil inválido`,
     );
     const validCharId =
       (typeof characterId === 'string' && characterId.trim().length > 0) ||
       (typeof characterId === 'number' && Number.isSafeInteger(characterId) && characterId > 0);
-    requireValid(validCharId, 'Personagem inválido');
+    requireValid(validCharId, L`Personagem inválido`);
     const hunteraGame = findHunteraGame();
     if (hunteraGame) {
       panels.suspendPanel(hunteraGame.id, profileId);
@@ -567,31 +577,31 @@ export function registerIpc(
   state(IPC_CHANNELS.hunteraReconnectEco, async (profileId) => {
     requireValid(
       isText(profileId) && config().profiles.some((p) => p.id === profileId),
-      'Perfil inválido',
+      L`Perfil inválido`,
     );
     await hunteraEco.reconnect(profileId);
   });
 
   state(IPC_CHANNELS.hunteraSetAlerts, (enabled) => {
-    requireValid(typeof enabled === 'boolean', 'Estado de alertas inválido');
+    requireValid(typeof enabled === 'boolean', L`Estado de alertas inválido`);
     hunteraEco.setAlertsEnabled(enabled);
   });
 
   state(IPC_CHANNELS.hunteraUpdateAlertsConfig, (patch) => {
-    requireValid(isRecord(patch), 'Configuração de alertas inválida');
+    requireValid(isRecord(patch), L`Configuração de alertas inválida`);
     hunteraEco.updateAlertsConfig(patch);
   });
 
   handle(IPC_CHANNELS.hunteraTestDiscordWebhook, (webhookUrl) => {
     requireValid(
       webhookUrl === undefined || typeof webhookUrl === 'string',
-      'URL de webhook inválida',
+      L`URL de webhook inválida`,
     );
     return hunteraEco.testDiscordWebhook(webhookUrl as string | undefined);
   });
 
   state(IPC_CHANNELS.setGameSummary, (gameId, enabled) => {
-    requireValid(typeof enabled === 'boolean', 'Estado do resumo inválido');
+    requireValid(typeof enabled === 'boolean', L`Estado do resumo inválido`);
     const target = game(gameId);
     const current = config();
     const ids = new Set(current.summaryGameIds ?? []);
@@ -607,9 +617,9 @@ export function registerIpc(
   state(IPC_CHANNELS.misterfcToggleEco, async (profileId, enabled) => {
     requireValid(
       isText(profileId) && config().profiles.some((p) => p.id === profileId),
-      'Perfil inválido',
+      L`Perfil inválido`,
     );
-    requireValid(typeof enabled === 'boolean', 'Estado do Modo Economia inválido');
+    requireValid(typeof enabled === 'boolean', L`Estado do Modo Economia inválido`);
     const mfcGame = findMisterFcGame();
     if (enabled) {
       if (mfcGame) panels.suspendPanel(mfcGame.id, profileId);
@@ -621,7 +631,7 @@ export function registerIpc(
   });
 
   state(IPC_CHANNELS.misterfcToggleAllEco, async (enabled) => {
-    requireValid(typeof enabled === 'boolean', 'Estado do Modo Economia inválido');
+    requireValid(typeof enabled === 'boolean', L`Estado do Modo Economia inválido`);
     const mfcGame = findMisterFcGame();
     if (!mfcGame) return;
     if (enabled) {
@@ -640,17 +650,17 @@ export function registerIpc(
   state(IPC_CHANNELS.misterfcReconnectEco, async (profileId) => {
     requireValid(
       isText(profileId) && config().profiles.some((p) => p.id === profileId),
-      'Perfil inválido',
+      L`Perfil inválido`,
     );
     await misterfcEco.reconnect(profileId);
   });
 
   handle(IPC_CHANNELS.getGameCatalog, () => [...GAME_CATALOG]);
   state(IPC_CHANNELS.timersAdd, (input) => {
-    requireValid(isRecord(input) && isText(input.label), 'Informe o nome do lembrete');
+    requireValid(isRecord(input) && isText(input.label), L`Informe o nome do lembrete`);
     requireValid(
       typeof input.intervalMinutes === 'number' && Number.isFinite(input.intervalMinutes) && input.intervalMinutes >= 1,
-      'Informe um tempo válido em minutos',
+      L`Informe um tempo válido em minutos`,
     );
     timers.addTimer({
       label: input.label as string,
@@ -661,11 +671,11 @@ export function registerIpc(
     });
   });
   state(IPC_CHANNELS.timersToggle, (id) => {
-    requireValid(isText(id), 'ID de lembrete inválido');
+    requireValid(isText(id), L`ID de lembrete inválido`);
     timers.toggleTimer(id as string);
   });
   state(IPC_CHANNELS.timersDelete, (id) => {
-    requireValid(isText(id), 'ID de lembrete inválido');
+    requireValid(isText(id), L`ID de lembrete inválido`);
     timers.deleteTimer(id as string);
   });
   handle(IPC_CHANNELS.getMetrics, (includeDisk) => metrics.refresh(includeDisk === true));

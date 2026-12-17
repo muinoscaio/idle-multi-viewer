@@ -5,6 +5,7 @@ import type { PokeIdleDropId, PokeIdleProfileSummary } from '../shared/pokeidle.
 import type { GameConfig, ProfileId, ViewerStateSnapshot } from '../shared/types.js';
 import type { EcoTranslations } from './eco-i18n.js';
 import type { RendererTranslations } from './i18n.js';
+import { L } from './messages.js';
 
 export interface EcoViewContext {
   state: ViewerStateSnapshot;
@@ -426,13 +427,13 @@ function hunteraRouteBanners(eco: HunteraEcoProfileSnapshot): HTMLElement[] {
   const route = eco.huntRoute;
   if (route && route.stops.length > 0) {
     const stop = route.stops[route.current] ?? route.stops[0];
-    const lap = route.lapTotal > 0 ? ` · Volta ${route.lapAt}/${route.lapTotal}` : '';
+    const lap = route.lapTotal > 0 ? L` · Volta ${route.lapAt}/${route.lapTotal}` : '';
     const tier = stop && stop.tier > 0 ? ` (T${stop.tier})` : '';
     banners.push(
       h(
         'div',
         'eco-banner',
-        `🗺 Rota de Hunt: ${route.current + 1}/${route.stops.length} · ${stop?.name ?? ''}${tier}${lap}${route.changing ? ' · trocando...' : ''}`,
+        L`🗺 Rota de Hunt: ${route.current + 1}/${route.stops.length} · ${stop?.name ?? ''}${tier}${lap}${route.changing ? L` · trocando...` : ''}`,
       ),
     );
   }
@@ -442,7 +443,7 @@ function hunteraRouteBanners(eco: HunteraEcoProfileSnapshot): HTMLElement[] {
       h(
         'div',
         'eco-banner',
-        `🐉 Boss Route: ${boss.current + 1}/${boss.itinerary.length} · ${boss.itinerary[boss.current] ?? boss.itinerary[0]}${boss.down ? ' (derrotado)' : ''}`,
+        `🐉 Boss Route: ${boss.current + 1}/${boss.itinerary.length} · ${boss.itinerary[boss.current] ?? boss.itinerary[0]}${boss.down ? L` (derrotado)` : ''}`,
       ),
     );
   }

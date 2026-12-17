@@ -1,5 +1,6 @@
 import * as path from 'node:path';
 import * as zlib from 'node:zlib';
+import { L } from './messages';
 
 export interface InstalledExtensionInfo {
   /** Local folder slug under <userData>/extensions/<slug> */
@@ -101,6 +102,9 @@ export function detectUnsupportedElectronApis(parsed: Record<string, unknown>): 
   return ELECTRON_UNSUPPORTED_PERMISSIONS.filter((api) => found.has(api));
 }
 
+/** Stored in extension records, so it must not change with the language. */
+export const UNNAMED_EXTENSION = 'Extensão Chrome';
+
 export function parseExtensionManifest(
   rawJson: string,
   messages?: ExtensionLocaleMessages,
@@ -108,7 +112,7 @@ export function parseExtensionManifest(
 ): ParsedExtensionManifest {
   const parsed = JSON.parse(rawJson) as Record<string, unknown>;
   const resolvedName = resolveManifestMessage(parsed.name, messages);
-  const name = resolvedName ?? 'Extensão Chrome';
+  const name = resolvedName ?? UNNAMED_EXTENSION;
   const version =
     typeof parsed.version === 'string' && parsed.version.trim().length > 0
       ? parsed.version.trim()
@@ -143,7 +147,7 @@ export function parseExtensionManifest(
  */
 export function unwrapCrxToZip(buffer: Buffer): Buffer {
   if (buffer.length < 22) {
-    throw new Error('Arquivo de extensão inválido ou muito pequeno.');
+    throw new Error(L`Arquivo de extensão inválido ou muito pequeno.`);
   }
 
   // Standard ZIP signature: PK\x03\x04
@@ -158,7 +162,7 @@ export function unwrapCrxToZip(buffer: Buffer): Buffer {
       const headerSize = buffer.readUInt32LE(8);
       const zipOffset = 12 + headerSize;
       if (zipOffset >= buffer.length) {
-        throw new Error('Cabeçalho CRX3 corrompido.');
+        throw new Error(L`Cabeçalho CRX3 corrompido.`);
       }
       return buffer.subarray(zipOffset);
     }
@@ -167,14 +171,14 @@ export function unwrapCrxToZip(buffer: Buffer): Buffer {
       const sigLen = buffer.readUInt32LE(12);
       const zipOffset = 16 + pubKeyLen + sigLen;
       if (zipOffset >= buffer.length) {
-        throw new Error('Cabeçalho CRX2 corrompido.');
+        throw new Error(L`Cabeçalho CRX2 corrompido.`);
       }
       return buffer.subarray(zipOffset);
     }
-    throw new Error(`Versão CRX não suportada: ${version}`);
+    throw new Error(L`Versão CRX não suportada: ${version}`);
   }
 
-  throw new Error('Formato não reconhecido. Selecione um arquivo .crx ou .zip válido.');
+  throw new Error(L`Formato não reconhecido. Selecione um arquivo .crx ou .zip válido.`);
 }
 
 /**
@@ -199,7 +203,7 @@ export function extractZipEntries(rawBuffer: Buffer, maxTotalBytes = 120 * 1024 
     }
   }
   if (eocdOffset < 0) {
-    throw new Error('Arquivo ZIP/CRX inválido (EOCD não encontrado).');
+    throw new Error(L`Arquivo ZIP/CRX inválido (EOCD não encontrado).`);
   }
 
   const totalEntries = zip.readUInt16LE(eocdOffset + 10);
@@ -211,7 +215,7 @@ export function extractZipEntries(rawBuffer: Buffer, maxTotalBytes = 120 * 1024 
 
   for (let idx = 0; idx < totalEntries; idx += 1) {
     if (cursor + 46 > zip.length) {
-      throw new Error('Diretório central do ZIP truncado.');
+      throw new Error(L`Diretório central do ZIP truncado.`);
     }
     if (
       zip[cursor] !== 0x50 ||
@@ -219,7 +223,7 @@ export function extractZipEntries(rawBuffer: Buffer, maxTotalBytes = 120 * 1024 
       zip[cursor + 2] !== 0x01 ||
       zip[cursor + 3] !== 0x02
     ) {
-      throw new Error('Entrada inválida no diretório central do ZIP.');
+      throw new Error(L`Entrada inválida no diretório central do ZIP.`);
     }
 
     const compressionMethod = zip.readUInt16LE(cursor + 10);
@@ -237,23 +241,23 @@ export function extractZipEntries(rawBuffer: Buffer, maxTotalBytes = 120 * 1024 
     if (!fileName || fileName.endsWith('/')) continue;
     const normalized = path.posix.normalize(fileName.replace(/\\/g, '/'));
     if (normalized.startsWith('/') || normalized.startsWith('..') || normalized.includes('/../')) {
-      throw new Error(`Caminho inseguro detectado no pacote: ${fileName}`);
+      throw new Error(L`Caminho inseguro detectado no pacote: ${fileName}`);
     }
 
     totalUncompressed += uncompressedSize;
     if (totalUncompressed > maxTotalBytes) {
-      throw new Error('O pacote da extensão excede o limite seguro de tamanho.');
+      throw new Error(L`O pacote da extensão excede o limite seguro de tamanho.`);
     }
 
     if (localHeaderOffset + 30 > zip.length) {
-      throw new Error('Cabeçalho local do ZIP inválido.');
+      throw new Error(L`Cabeçalho local do ZIP inválido.`);
     }
     const localNameLen = zip.readUInt16LE(localHeaderOffset + 26);
     const localExtraLen = zip.readUInt16LE(localHeaderOffset + 28);
     const dataStart = localHeaderOffset + 30 + localNameLen + localExtraLen;
     const dataEnd = dataStart + compressedSize;
     if (dataEnd > zip.length) {
-      throw new Error(`Dados truncados para ${fileName}.`);
+      throw new Error(L`Dados truncados para ${fileName}.`);
     }
 
     const compressed = zip.subarray(dataStart, dataEnd);
@@ -263,7 +267,7 @@ export function extractZipEntries(rawBuffer: Buffer, maxTotalBytes = 120 * 1024 
     } else if (compressionMethod === 8) {
       data = zlib.inflateRawSync(compressed);
     } else {
-      throw new Error(`Método de compressão ZIP não suportado (${compressionMethod}) em ${fileName}.`);
+      throw new Error(L`Método de compressão ZIP não suportado (${compressionMethod}) em ${fileName}.`);
     }
 
     entries.push({ name: normalized, data });

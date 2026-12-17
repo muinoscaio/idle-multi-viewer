@@ -1,4 +1,5 @@
 import { app } from 'electron';
+import { L } from '../shared/messages';
 import { createMainWindow } from './window';
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -18,6 +19,6 @@ app.commandLine.appendSwitch('media-cache-size', String(32 * 1024 * 1024));
 app.commandLine.appendSwitch('js-flags', '--max-old-space-size=256');
 
 void app.whenReady().then(createMainWindow).catch((error: unknown) => {
-  console.error('Falha ao iniciar o Idle Multi-Viewer', error);
+  console.error(L`Falha ao iniciar o Idle Multi-Viewer`, error);
   app.exit(1);
 });

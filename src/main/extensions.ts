@@ -5,11 +5,13 @@ import {
   extractZipEntries,
   parseExtensionManifest,
   sanitizeExtensionSlug,
+  UNNAMED_EXTENSION,
   type ExtensionLocaleMessages,
   type InstalledExtensionInfo,
 } from '../shared/extensions';
 import type { ProfileConfig } from '../shared/types';
 import { getProfileSession } from './sessions';
+import { L } from '../shared/messages';
 
 interface StoredExtensionRecord {
   slug: string;
@@ -78,7 +80,7 @@ export class ExtensionManager {
       let migrated = false;
       for (const rec of this.records) {
         if (
-          rec.name === 'Extensão Chrome' ||
+          rec.name === UNNAMED_EXTENSION ||
           !rec.description ||
           !Array.isArray(rec.unsupportedApis) ||
           rec.popupPath === null
@@ -86,7 +88,7 @@ export class ExtensionManager {
           const dir = this.resolveExtensionDir(rec.slug);
           try {
             const resolved = this.readManifestFromDir(dir);
-            if (rec.name === 'Extensão Chrome' && resolved.name !== 'Extensão Chrome') {
+            if (rec.name === UNNAMED_EXTENSION && resolved.name !== UNNAMED_EXTENSION) {
               rec.name = resolved.name;
               migrated = true;
             }
@@ -174,7 +176,7 @@ export class ExtensionManager {
   private async loadExtensionIntoProfiles(slug: string, profiles: ProfileConfig[]): Promise<void> {
     const extDir = this.resolveExtensionDir(slug);
     if (!fs.existsSync(path.join(extDir, 'manifest.json'))) {
-      this.errorsBySlug.set(slug, 'Pasta da extensão ou manifest.json ausente.');
+      this.errorsBySlug.set(slug, L`Pasta da extensão ou manifest.json ausente.`);
       return;
     }
 
@@ -244,9 +246,9 @@ export class ExtensionManager {
 
   async installFromArchive(): Promise<InstalledExtensionInfo | null> {
     const picked = await dialog.showOpenDialog(this.window, {
-      title: 'Selecionar extensão Chrome (.crx ou .zip)',
+      title: L`Selecionar extensão Chrome (.crx ou .zip)`,
       properties: ['openFile'],
-      filters: [{ name: 'Extensões Chrome', extensions: ['crx', 'zip'] }],
+      filters: [{ name: L`Extensões Chrome`, extensions: ['crx', 'zip'] }],
     });
     if (picked.canceled || picked.filePaths.length === 0) return null;
 
@@ -254,7 +256,7 @@ export class ExtensionManager {
     const rawBuffer = fs.readFileSync(filePath);
     const entries = extractZipEntries(rawBuffer);
     if (entries.length === 0) {
-      throw new Error('O arquivo selecionado está vazio.');
+      throw new Error(L`O arquivo selecionado está vazio.`);
     }
 
     const baseName = path.basename(filePath);
@@ -269,7 +271,7 @@ export class ExtensionManager {
       for (const entry of entries) {
         const target = path.resolve(stageDir, entry.name);
         if (!target.startsWith(`${resolvedStage}${path.sep}`)) {
-          throw new Error(`Caminho inválido na extensão: ${entry.name}`);
+          throw new Error(L`Caminho inválido na extensão: ${entry.name}`);
         }
         fs.mkdirSync(path.dirname(target), { recursive: true });
         fs.writeFileSync(target, entry.data);
@@ -277,7 +279,7 @@ export class ExtensionManager {
 
       const manifestRoot = this.findManifestRoot(stageDir);
       if (!manifestRoot) {
-        throw new Error('manifest.json não encontrado dentro do pacote selecionado.');
+        throw new Error(L`manifest.json não encontrado dentro do pacote selecionado.`);
       }
 
       const manifest = this.readManifestFromDir(manifestRoot);
@@ -293,7 +295,7 @@ export class ExtensionManager {
 
   async installFromFolder(): Promise<InstalledExtensionInfo | null> {
     const picked = await dialog.showOpenDialog(this.window, {
-      title: 'Selecionar pasta da extensão descompactada (com manifest.json)',
+      title: L`Selecionar pasta da extensão descompactada (com manifest.json)`,
       properties: ['openDirectory'],
     });
     if (picked.canceled || picked.filePaths.length === 0) return null;
@@ -301,7 +303,7 @@ export class ExtensionManager {
     const folderPath = picked.filePaths[0];
     const manifestRoot = this.findManifestRoot(folderPath);
     if (!manifestRoot) {
-      throw new Error('A pasta selecionada não contém um arquivo manifest.json.');
+      throw new Error(L`A pasta selecionada não contém um arquivo manifest.json.`);
     }
 
     const manifest = this.readManifestFromDir(manifestRoot);
@@ -333,13 +335,13 @@ export class ExtensionManager {
     await this.loadExtensionIntoProfiles(slug, this.getProfiles());
     this.onStateChange();
     const info = this.snapshot.find((item) => item.slug === slug);
-    if (!info) throw new Error('Falha ao registrar extensão.');
+    if (!info) throw new Error(L`Falha ao registrar extensão.`);
     return info;
   }
 
   async toggleExtension(slug: string, enabled: boolean): Promise<void> {
     const record = this.records.find((r) => r.slug === slug);
-    if (!record) throw new Error('Extensão não encontrada.');
+    if (!record) throw new Error(L`Extensão não encontrada.`);
     record.enabled = enabled;
     this.saveRegistry();
 
@@ -355,7 +357,7 @@ export class ExtensionManager {
 
   removeExtension(slug: string): void {
     const idx = this.records.findIndex((r) => r.slug === slug);
-    if (idx === -1) throw new Error('Extensão não encontrada.');
+    if (idx === -1) throw new Error(L`Extensão não encontrada.`);
 
     this.unloadExtensionFromProfiles(slug, this.getProfiles());
     this.closePopupsForSlug(slug);
@@ -374,23 +376,23 @@ export class ExtensionManager {
 
   async openExtensionPopup(slug: string, profileId: string): Promise<void> {
     const record = this.records.find((r) => r.slug === slug);
-    if (!record) throw new Error('Extensão não encontrada.');
-    if (!record.enabled) throw new Error('Ative a extensão antes de abri-la.');
+    if (!record) throw new Error(L`Extensão não encontrada.`);
+    if (!record.enabled) throw new Error(L`Ative a extensão antes de abri-la.`);
     if (!record.popupPath) {
       throw new Error(
-        'Esta extensão não declara uma janela de popup (action.default_popup / side_panel.default_path).',
+        L`Esta extensão não declara uma janela de popup (action.default_popup / side_panel.default_path).`,
       );
     }
 
     const profile = this.getProfiles().find((p) => p.id === profileId);
-    if (!profile) throw new Error('Perfil inválido.');
+    if (!profile) throw new Error(L`Perfil inválido.`);
 
     await this.loadExtensionIntoProfiles(slug, [profile]);
     const runtimeId = this.loadedIdsBySlug.get(slug)?.get(profile.partition);
     if (!runtimeId) {
       throw new Error(
         this.errorsBySlug.get(slug) ||
-          'Não foi possível carregar esta extensão no Electron (ela pode exigir APIs exclusivas do Chrome).',
+          L`Não foi possível carregar esta extensão no Electron (ela pode exigir APIs exclusivas do Chrome).`,
       );
     }
 

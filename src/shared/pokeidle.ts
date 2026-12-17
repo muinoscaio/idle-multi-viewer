@@ -1,3 +1,5 @@
+import { L } from './messages';
+
 /**
  * Read-only summary of PokeIdle panels that are already open in the hub.
  *
@@ -276,9 +278,9 @@ function resolvePlace(tracker: PokeIdleTracker): { name: string | null; inCity: 
   const bossArena = asRecord(asRecord(a.boss)?.arena);
   if (bossArena) return { name: `Boss ${asText(bossArena.key) ?? ''}`.trim(), inCity: false };
   const mystic = asRecord(a.mistico);
-  if (mystic) return { name: asText(mystic.nome) ?? 'Místico', inCity: false };
+  if (mystic) return { name: asText(mystic.nome) ?? L`Místico`, inCity: false };
   if (asRecord(a.safari)?.dentro) return { name: 'Safari', inCity: false };
-  if (a.torre) return { name: 'Torre', inCity: false };
+  if (a.torre) return { name: L`Torre`, inCity: false };
   const slug = asText(a.huntSlug);
   if (!slug || a.noCentro || asRecord(a.casa)?.dentro) return { name: null, inCity: true };
   return { name: tracker.hunts.get(slug) ?? slug, inCity: false };

@@ -1,3 +1,5 @@
+import { L } from './messages';
+
 export const GAME_NOTIFICATION_CONSOLE_PREFIX = '__IMV_GAME_NOTIF__:';
 
 export interface ParsedGameNotification {
@@ -69,7 +71,7 @@ export function parseGameNotificationConsoleMessage(message: string): ParsedGame
     const title = typeof parsed.title === 'string' ? parsed.title.trim().slice(0, 140) : '';
     const body = typeof parsed.body === 'string' ? parsed.body.trim().slice(0, 300) : '';
     if (!title && !body) return null;
-    return { title: title || 'Alerta do jogo', body };
+    return { title: title || L`Alerta do jogo`, body };
   } catch {
     return null;
   }
@@ -104,11 +106,11 @@ export function formatUniversalCrashNotice(params: {
   autoRecovering: boolean;
 }): { title: string; description: string } {
   const recoveryText = params.autoRecovering
-    ? 'Auto-recuperação agendada automaticamente.'
-    : 'Abra o hub para recarregar o painel.';
+    ? L`Auto-recuperação agendada automaticamente.`
+    : L`Abra o hub para recarregar o painel.`;
   return {
-    title: `💥 Aba travou — ${params.gameName} (${params.profileLabel})`,
-    description: `Motivo: \`${params.reason || 'crashed'}\`. ${recoveryText}`,
+    title: L`💥 Aba travou — ${params.gameName} (${params.profileLabel})`,
+    description: L`Motivo: \`${params.reason || 'crashed'}\`. ${recoveryText}`,
   };
 }
 

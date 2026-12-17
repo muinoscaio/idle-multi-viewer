@@ -7,7 +7,7 @@ import {
   formatUniversalGameNotification,
   shouldForwardUniversalAlert,
 } from '../shared/discord-bridge';
-import { detectSystemLanguage } from '../shared/i18n';
+import { detectSystemLanguage, localizeProfileLabel } from '../shared/i18n';
 import { IPC_CHANNELS } from '../shared/ipc';
 import type { ActiveSection, LivesConfig } from '../shared/lives';
 import type { AppConfig, ViewerStateSnapshot } from '../shared/types';
@@ -26,6 +26,7 @@ import { setAllowGameNotifications } from './sessions';
 import { AppTray } from './tray';
 import { AppUpdater } from './updater';
 import { PanelManager } from './views';
+import { L, setMessageLanguage } from '../shared/messages';
 
 export function createMainWindow(): BaseWindow {
   if (process.platform !== 'darwin') {
@@ -35,8 +36,14 @@ export function createMainWindow(): BaseWindow {
   const hasExistingConfig = fs.existsSync(configPath);
   const initialConfig = loadConfig(configPath);
   if (!hasExistingConfig) {
-    initialConfig.language = detectSystemLanguage(app.getLocale());
+    const language = detectSystemLanguage(app.getLocale());
+    initialConfig.language = language;
+    initialConfig.profiles = initialConfig.profiles.map((profile) => ({
+      ...profile,
+      label: localizeProfileLabel(profile.label, language),
+    }));
   }
+  setMessageLanguage(initialConfig.language);
   const windowBg = (theme?: 'dark' | 'light') => (theme === 'light' ? '#f2f5f9' : '#10141c');
   const workArea = screen.getPrimaryDisplay().workAreaSize;
   const window = new BaseWindow({
@@ -70,6 +77,7 @@ export function createMainWindow(): BaseWindow {
 
   const persistConfig = (config: AppConfig) => {
     const saved = saveConfig(configPath, config);
+    setMessageLanguage(saved.language);
     if (!window.isDestroyed()) {
       window.setBackgroundColor(windowBg(saved.theme));
     }
@@ -495,7 +503,7 @@ export function createMainWindow(): BaseWindow {
     }
   }).catch((error: unknown) => {
     if (closing) return;
-    console.error('Falha ao carregar os controles do Idle Multi-Viewer', error);
+    console.error(L`Falha ao carregar os controles do Idle Multi-Viewer`, error);
     window.destroy();
   });
   return window;

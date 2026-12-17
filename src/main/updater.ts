@@ -13,6 +13,7 @@ import {
   type GithubReleaseAsset,
   type UpdateSnapshot,
 } from '../shared/updater';
+import { L } from '../shared/messages';
 
 interface GithubReleaseResponse {
   tag_name?: string;
@@ -101,7 +102,7 @@ export class AppUpdater {
       });
 
       if (!response.ok) {
-        throw new Error(`GitHub retornou HTTP ${response.status}`);
+        throw new Error(L`GitHub retornou HTTP ${response.status}`);
       }
 
       const data = (await response.json()) as GithubReleaseResponse;
@@ -148,7 +149,7 @@ export class AppUpdater {
         error: manual
           ? error instanceof Error
             ? error.message
-            : 'Falha ao consultar atualizações no GitHub'
+            : L`Falha ao consultar atualizações no GitHub`
           : null,
       });
     }
@@ -177,24 +178,24 @@ export class AppUpdater {
       return this.snapshot;
     }
 
-    const versionLabel = this.state.latestVersion ? `v${this.state.latestVersion}` : 'nova versão';
+    const versionLabel = this.state.latestVersion ? `v${this.state.latestVersion}` : L`nova versão`;
     const isPortable = Boolean(process.env.PORTABLE_EXECUTABLE_FILE);
     const isAppImage = process.platform === 'linux' && Boolean(process.env.APPIMAGE);
 
     const confirm = await dialog.showMessageBox(this.window, {
       type: 'info',
-      title: `Atualizar para ${versionLabel}`,
-      message: `Nova versão disponível: Idle Multi-Viewer ${versionLabel}`,
+      title: L`Atualizar para ${versionLabel}`,
+      message: L`Nova versão disponível: Idle Multi-Viewer ${versionLabel}`,
       detail:
-        `Versão atual: v${this.state.currentVersion}\n` +
-        `Arquivo: ${asset.name}\n\n` +
-        'Seus perfis (P1–P4), logins, jogos cadastrados e configurações continuam 100% preservados.\n\n' +
+        L`Versão atual: v${this.state.currentVersion}\n` +
+        L`Arquivo: ${asset.name}\n\n` +
+        L`Seus perfis (P1–P4), logins, jogos cadastrados e configurações continuam 100% preservados.\n\n` +
         (isPortable
-          ? 'Modo Portátil detectado: o novo executável será baixado e aberto automaticamente.'
+          ? L`Modo Portátil detectado: o novo executável será baixado e aberto automaticamente.`
           : isAppImage
-            ? 'AppImage detectado: o app baixará a nova versão e reiniciará automaticamente.'
-            : 'O instalador será baixado do GitHub e iniciado automaticamente.'),
-      buttons: [`Baixar e atualizar (${versionLabel})`, 'Abrir no GitHub ↗', 'Agora não'],
+            ? L`AppImage detectado: o app baixará a nova versão e reiniciará automaticamente.`
+            : L`O instalador será baixado do GitHub e iniciado automaticamente.`),
+      buttons: [L`Baixar e atualizar (${versionLabel})`, L`Abrir no GitHub ↗`, L`Agora não`],
       defaultId: 0,
       cancelId: 2,
     });
@@ -223,11 +224,11 @@ export class AppUpdater {
       });
 
       if (!response.ok || !response.body) {
-        throw new Error(`Falha no download (HTTP ${response.status})`);
+        throw new Error(L`Falha no download (HTTP ${response.status})`);
       }
 
       if (!isTrustedGithubDownloadUrl(response.url)) {
-        throw new Error('URL de redirecionamento do download não reconhecida.');
+        throw new Error(L`URL de redirecionamento do download não reconhecida.`);
       }
 
       const totalBytes = Number(response.headers.get('content-length') || asset.size || 0);
@@ -272,15 +273,15 @@ export class AppUpdater {
       } catch {
         // ignore temp cleanup failure
       }
-      const message = error instanceof Error ? error.message : 'Erro ao baixar atualização';
+      const message = error instanceof Error ? error.message : L`Erro ao baixar atualização`;
       this.setState({ status: 'available', downloadPercent: 0, error: message });
       if (!this.window.isDestroyed()) {
         const retry = await dialog.showMessageBox(this.window, {
           type: 'warning',
-          title: 'Falha ao baixar atualização',
-          message: 'Não foi possível concluir o download automático.',
-          detail: `${message}\n\nVocê pode baixar manualmente direto na página da release no GitHub.`,
-          buttons: ['Abrir página no GitHub ↗', 'Fechar'],
+          title: L`Falha ao baixar atualização`,
+          message: L`Não foi possível concluir o download automático.`,
+          detail: L`${message}\n\nVocê pode baixar manualmente direto na página da release no GitHub.`,
+          buttons: [L`Abrir página no GitHub ↗`, L`Fechar`],
           defaultId: 0,
           cancelId: 1,
         });

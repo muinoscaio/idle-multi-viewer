@@ -13,6 +13,7 @@ import {
 } from '../shared/lives';
 import type { AppConfig, ProfileConfig } from '../shared/types';
 import { getProfileSession } from './sessions';
+import { L } from '../shared/messages';
 
 type DiscoveredEntry = ParsedPartnerLiveEntry;
 
@@ -346,7 +347,7 @@ export class LiveDiscoveryService {
           status: 'error',
           liveCount: 0,
           totalCount: 0,
-          message: 'Falha ao consultar canais parceiros.',
+          message: L`Falha ao consultar canais parceiros.`,
         });
       }
     });
@@ -414,8 +415,8 @@ export class LiveDiscoveryService {
           totalCount: entries.length,
           message:
             liveCount > 0
-              ? `${liveCount} ao vivo agora`
-              : `${entries.length} parceiro(s) (nenhum ao vivo agora)`,
+              ? L`${liveCount} ao vivo agora`
+              : L`${entries.length} parceiro(s) (nenhum ao vivo agora)`,
         },
       };
     }
@@ -429,7 +430,7 @@ export class LiveDiscoveryService {
           status: 'waiting-game',
           liveCount: 0,
           totalCount: 0,
-          message: 'Abra a aba PokeIdle logado para puxar os canais parceiros.',
+          message: L`Abra a aba PokeIdle logado para puxar os canais parceiros.`,
         },
       };
     }
@@ -442,7 +443,7 @@ export class LiveDiscoveryService {
         status: 'waiting-game',
         liveCount: 0,
         totalCount: 0,
-        message: 'Aguardando sincronização do PokeIdle (recarregue a aba se já estava aberta).',
+        message: L`Aguardando sincronização do PokeIdle (recarregue a aba se já estava aberta).`,
       },
     };
   }
@@ -528,8 +529,8 @@ export class LiveDiscoveryService {
               totalCount: entries.length,
               message:
                 liveCount > 0
-                  ? `${liveCount} ao vivo agora`
-                  : `${entries.length} parceiro(s) (nenhum ao vivo agora)`,
+                  ? L`${liveCount} ao vivo agora`
+                  : L`${entries.length} parceiro(s) (nenhum ao vivo agora)`,
             },
           };
         }
@@ -547,7 +548,7 @@ export class LiveDiscoveryService {
           status: 'auth-required',
           liveCount: 0,
           totalCount: 0,
-          message: 'Entre na aba Farm Ricochet para listar os canais parceiros.',
+          message: L`Entre na aba Farm Ricochet para listar os canais parceiros.`,
         },
       };
     }
@@ -561,8 +562,8 @@ export class LiveDiscoveryService {
         liveCount: 0,
         totalCount: 0,
         message: lastError
-          ? 'API do Farm Ricochet indisponível no momento.'
-          : 'Entre no Farm Ricochet para detectar parceiros.',
+          ? L`API do Farm Ricochet indisponível no momento.`
+          : L`Entre no Farm Ricochet para detectar parceiros.`,
       },
     };
   }
@@ -670,11 +671,11 @@ export class LiveDiscoveryService {
           totalCount: entries.length,
           message: twitchChecked
             ? liveCount > 0
-              ? `${liveCount} ao vivo agora`
-              : `${entries.length} canal(is) (nenhum ao vivo agora)`
+              ? L`${liveCount} ao vivo agora`
+              : L`${entries.length} canal(is) (nenhum ao vivo agora)`
             : liveCount > 0
-              ? `${liveCount} ao vivo na Kick (abra UOIdle p/ Twitch)`
-              : 'Kick offline (abra UOIdle logado p/ Twitch)',
+              ? L`${liveCount} ao vivo na Kick (abra UOIdle p/ Twitch)`
+              : L`Kick offline (abra UOIdle logado p/ Twitch)`,
         },
       };
     }
@@ -687,7 +688,7 @@ export class LiveDiscoveryService {
         status: 'error',
         liveCount: 0,
         totalCount: 0,
-        message: 'Não foi possível consultar canais do UOIdle agora.',
+        message: L`Não foi possível consultar canais do UOIdle agora.`,
       },
     };
   }
@@ -709,10 +710,10 @@ export class LiveDiscoveryService {
           totalCount: entries.length,
           message:
             liveCount > 0
-              ? `${liveCount} ao vivo agora`
+              ? L`${liveCount} ao vivo agora`
               : entries.length > 0
-                ? `${entries.length} parceiro(s) (nenhum ao vivo agora)`
-                : 'Nenhum parceiro ao vivo agora',
+                ? L`${entries.length} parceiro(s) (nenhum ao vivo agora)`
+                : L`Nenhum parceiro ao vivo agora`,
         },
       };
     }
@@ -726,7 +727,7 @@ export class LiveDiscoveryService {
           status: 'waiting-game',
           liveCount: 0,
           totalCount: 0,
-          message: 'Abra a aba Poke Away logado para puxar os canais parceiros (Twitch e Kick).',
+          message: L`Abra a aba Poke Away logado para puxar os canais parceiros (Twitch e Kick).`,
         },
       };
     }
@@ -739,7 +740,7 @@ export class LiveDiscoveryService {
         status: 'waiting-game',
         liveCount: 0,
         totalCount: 0,
-        message: 'Aguardando sincronização do Poke Away (recarregue a aba se já estava logado).',
+        message: L`Aguardando sincronização do Poke Away (recarregue a aba se já estava logado).`,
       },
     };
   }
@@ -757,7 +758,7 @@ export class LiveDiscoveryService {
           status: 'waiting-game',
           liveCount: 0,
           totalCount: 0,
-          message: 'Abra a aba MisterFC logado para listar os canais parceiros na Twitch.',
+          message: L`Abra a aba MisterFC logado para listar os canais parceiros na Twitch.`,
         },
       };
     }
@@ -789,12 +790,12 @@ export class LiveDiscoveryService {
               totalCount: parsed.entries.length,
               message:
                 liveCount > 0
-                  ? `${liveCount} ao vivo agora`
+                  ? L`${liveCount} ao vivo agora`
                   : parsed.entries.length > 0
-                    ? `${parsed.entries.length} parceiro(s) (nenhum ao vivo agora)`
+                    ? L`${parsed.entries.length} parceiro(s) (nenhum ao vivo agora)`
                     : parsed.enabled
-                      ? 'Nenhum parceiro cadastrado ainda'
-                      : 'Parceria Twitch em breve no MisterFC',
+                      ? L`Nenhum parceiro cadastrado ainda`
+                      : L`Parceria Twitch em breve no MisterFC`,
             },
           };
         }
@@ -811,7 +812,7 @@ export class LiveDiscoveryService {
         status: 'waiting-game',
         liveCount: 0,
         totalCount: 0,
-        message: 'Entre na aba MisterFC (/play) logado para detectar parceiros.',
+        message: L`Entre na aba MisterFC (/play) logado para detectar parceiros.`,
       },
     };
   }
@@ -882,8 +883,8 @@ export class LiveDiscoveryService {
         totalCount: results.length,
         message:
           liveCount > 0
-            ? `${liveCount} ao vivo agora`
-            : `${results.length} canal(is) parceiro(s) (nenhum ao vivo agora)`,
+            ? L`${liveCount} ao vivo agora`
+            : L`${results.length} canal(is) parceiro(s) (nenhum ao vivo agora)`,
       },
     };
   }

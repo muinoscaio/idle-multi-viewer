@@ -12,6 +12,7 @@ import {
   getCleanChromeUserAgent,
   isGoogleEmbeddedRejectionUrl,
 } from './sessions';
+import { L } from '../shared/messages';
 
 export { isGoogleEmbeddedRejectionUrl };
 
@@ -102,7 +103,7 @@ export class LiveAuthManager {
     const loginUrl =
       platform === 'twitch' ? 'https://www.twitch.tv/login' : 'https://kick.com/';
     const platformLabel = platform === 'twitch' ? 'Twitch' : 'Kick';
-    const title = `Entrar na ${platformLabel} — Idle Multi-Viewer`;
+    const title = L`Entrar na ${platformLabel} — Idle Multi-Viewer`;
 
     return new Promise<LiveAuthStatus>((resolve) => {
       const win = new BrowserWindow({
@@ -139,15 +140,15 @@ export class LiveAuthManager {
         void dialog
           .showMessageBox(win, {
             type: 'info',
-            title: `Login com Google na ${platformLabel}`,
-            message: 'O Google bloqueou "Continuar com Google" nesta sessão do app.',
+            title: L`Login com Google na ${platformLabel}`,
+            message: L`O Google bloqueou "Continuar com Google" nesta sessão do app.`,
             detail:
-              'Isso é uma restrição oficial do próprio Google para logins novos em apps desktop (Electron).\n\n' +
-              'Como entrar agora sem perder sua conta nem seus drops:\n' +
-              `• Na barra de Lives, selecione em "Sessão" um perfil (P1–P4) onde o Google já esteja logado; ou\n` +
-              `• Entre na ${platformLabel} com seu e-mail/usuário e senha (se criou a conta pelo Google, use "Esqueci a senha" com o mesmo Gmail uma vez só para criar uma senha — o vínculo com o Google continua igual).\n` +
-              '• Se preferir, você também pode abrir as lives direto no Chrome/Edge pelo botão ↗.',
-            buttons: [`Entrar com E-mail na ${platformLabel}`, `Abrir ${platformLabel} no Navegador`],
+              L`Isso é uma restrição oficial do próprio Google para logins novos em apps desktop (Electron).\n\n` +
+              L`Como entrar agora sem perder sua conta nem seus drops:\n` +
+              L`• Na barra de Lives, selecione em "Sessão" um perfil (P1–P4) onde o Google já esteja logado; ou\n` +
+              L`• Entre na ${platformLabel} com seu e-mail/usuário e senha (se criou a conta pelo Google, use "Esqueci a senha" com o mesmo Gmail uma vez só para criar uma senha — o vínculo com o Google continua igual).\n` +
+              L`• Se preferir, você também pode abrir as lives direto no Chrome/Edge pelo botão ↗.`,
+            buttons: [L`Entrar com E-mail na ${platformLabel}`, L`Abrir ${platformLabel} no Navegador`],
             defaultId: 0,
             cancelId: 0,
           })

@@ -32,6 +32,7 @@ import { LiveDiscoveryService, type LiveDiscoveryContext } from './live-discover
 import { computeLivePanelRects, LIVES_TOOLBAR_HEIGHT } from './live-layout';
 import { PopupManager, restrictWebNavigation } from './popups';
 import { getCleanChromeUserAgent } from './sessions';
+import { L } from '../shared/messages';
 
 interface LivePanel {
   view: WebContentsView;
@@ -334,8 +335,8 @@ export class LiveManager {
 
     const label = nextProfileId
       ? profiles.find((p) => p.id === nextProfileId)?.label ?? nextProfileId
-      : 'Isolada (Lives)';
-    this.notify(`Sessão das Lives alterada para ${label}.`, 'info');
+      : L`Isolada (Lives)`;
+    this.notify(L`Sessão das Lives alterada para ${label}.`, 'info');
   }
 
   async openChannelExternal(channelId: string): Promise<void> {
@@ -343,7 +344,7 @@ export class LiveManager {
     const discovered = this.discoveredChannels.find((c) => c.id === channelId);
     const url = openPanel?.state.url ?? discovered?.url;
     if (!url || !isAllowedLiveExternalUrl(url)) {
-      throw new Error('Canal inválido para abrir no navegador.');
+      throw new Error(L`Canal inválido para abrir no navegador.`);
     }
     await shell.openExternal(url);
   }
@@ -360,7 +361,7 @@ export class LiveManager {
       },
       () => {
         this.notify(
-          'Google bloqueou login novo no app — use e-mail/senha ou selecione um perfil já logado em "Sessão".',
+          L`Google bloqueou login novo no app — use e-mail/senha ou selecione um perfil já logado em "Sessão".`,
           'info',
         );
       },
@@ -425,7 +426,7 @@ export class LiveManager {
         openedCount: 0,
         liveFoundCount: 0,
         authPrompted: [],
-        message: 'Nenhum jogo marcado para carregar lives neste perfil. Marque ao menos 1 jogo em "Jogos das lives".',
+        message: L`Nenhum jogo marcado para carregar lives neste perfil. Marque ao menos 1 jogo em "Jogos das lives".`,
       };
     }
     const scopedChannels = filterGameId
@@ -447,14 +448,14 @@ export class LiveManager {
         : null;
       const filteredNotice =
         !filterGameId && enabledGameIds.length < supportedGameIds.length
-          ? 'Nenhuma live parceira ao vivo nos jogos selecionados para este perfil.'
-          : 'Nenhuma live parceira ao vivo agora. Adicione um canal manual ou abra um dos parceiros abaixo.';
+          ? L`Nenhuma live parceira ao vivo nos jogos selecionados para este perfil.`
+          : L`Nenhuma live parceira ao vivo agora. Adicione um canal manual ou abra um dos parceiros abaixo.`;
       return {
         openedCount: 0,
         liveFoundCount: 0,
         authPrompted: [],
         message: gameLabel
-          ? `Nenhuma live parceira de ${gameLabel} ao vivo agora.`
+          ? L`Nenhuma live parceira de ${gameLabel} ao vivo agora.`
           : filteredNotice,
       };
     }
@@ -512,7 +513,7 @@ export class LiveManager {
     if (liveCandidates.length > 0) {
       const skippedHint =
         skippedUnauthenticatedPlatforms.length > 0
-          ? ` (Entre na ${skippedUnauthenticatedPlatforms
+          ? L` (Entre na ${skippedUnauthenticatedPlatforms
               .map((p) => (p === 'twitch' ? 'Twitch' : 'Kick'))
               .join(' / ')} se quiser abrir lives de lá também.)`
           : '';
@@ -521,7 +522,7 @@ export class LiveManager {
           openedCount,
           liveFoundCount: liveCandidates.length,
           authPrompted,
-          message: `${openedCount} live(s) ao vivo aberta(s) com áudio mutado no app.${skippedHint}`,
+          message: L`${openedCount} live(s) ao vivo aberta(s) com áudio mutado no app.${skippedHint}`,
         };
       }
       if (alreadyOpenCount > 0) {
@@ -529,14 +530,14 @@ export class LiveManager {
           openedCount: 0,
           liveFoundCount: liveCandidates.length,
           authPrompted,
-          message: `As ${alreadyOpenCount} live(s) ao vivo encontradas já estão abertas.${skippedHint}`,
+          message: L`As ${alreadyOpenCount} live(s) ao vivo encontradas já estão abertas.${skippedHint}`,
         };
       }
       return {
         openedCount: 0,
         liveFoundCount: liveCandidates.length,
         authPrompted,
-        message: 'Faça login na Twitch ou Kick para abrir as lives encontradas.',
+        message: L`Faça login na Twitch ou Kick para abrir as lives encontradas.`,
       };
     }
 
@@ -546,10 +547,10 @@ export class LiveManager {
       authPrompted,
       message:
         openedCount > 0
-          ? `Nenhum parceiro ao vivo agora — abertos ${openedCount} canal(is) fixado(s).`
+          ? L`Nenhum parceiro ao vivo agora — abertos ${openedCount} canal(is) fixado(s).`
           : alreadyOpenCount > 0
-            ? 'Os canais fixados já estão abertos.'
-            : 'Nenhuma live aberta.',
+            ? L`Os canais fixados já estão abertos.`
+            : L`Nenhuma live aberta.`,
     };
   }
 
@@ -600,8 +601,8 @@ export class LiveManager {
 
     this.notify(
       openedNow
-        ? `Live ${channel.name} aberta na aba Lives (mudo no app).`
-        : `Live ${channel.name} já está rodando na aba Lives.`,
+        ? L`Live ${channel.name} aberta na aba Lives (mudo no app).`
+        : L`Live ${channel.name} já está rodando na aba Lives.`,
       'info',
     );
     return true;
@@ -614,7 +615,7 @@ export class LiveManager {
   ): LiveChannel {
     const parsed = parseLiveChannelInput(input, fallbackPlatform);
     if (!parsed) {
-      throw new Error('Canal inválido. Use um nome de canal ou link da Twitch/Kick.');
+      throw new Error(L`Canal inválido. Use um nome de canal ou link da Twitch/Kick.`);
     }
     const id = buildLiveChannelId(parsed.platform, parsed.slug);
     const existing = this.discoveredChannels.find((c) => c.id === id);
@@ -650,7 +651,7 @@ export class LiveManager {
 
   openChannelById(channelId: string): void {
     const channel = this.discoveredChannels.find((c) => c.id === channelId);
-    if (!channel) throw new Error('Canal não encontrado');
+    if (!channel) throw new Error(L`Canal não encontrado`);
     this.ensureVisibleModeForLoading();
     this.openChannelInternal(channel);
     this.catalogOpen = false;
@@ -729,7 +730,7 @@ export class LiveManager {
     this.applyZoomForMode();
     this.layout();
     this.notify(
-      `${saved.length} live(s) hibernada(s) (0 MB de RAM). Clique em Restaurar para reabrir todas.`,
+      L`${saved.length} live(s) hibernada(s) (0 MB de RAM). Clique em Restaurar para reabrir todas.`,
       'info',
     );
     return saved.length;
@@ -764,8 +765,8 @@ export class LiveManager {
     }
     this.notify(
       nextEco
-        ? 'Modo Eco das Lives ativado: bloqueia chat/emotes/avatares e limita FPS oculto mantendo drops ativos.'
-        : 'Modo Eco das Lives desativado: páginas completas restauradas.',
+        ? L`Modo Eco das Lives ativado: bloqueia chat/emotes/avatares e limita FPS oculto mantendo drops ativos.`
+        : L`Modo Eco das Lives desativado: páginas completas restauradas.`,
       'info',
     );
     this.onStateChange();
@@ -862,7 +863,7 @@ export class LiveManager {
 
   toggleChannelMute(channelId: string): void {
     const panel = this.panels.get(channelId);
-    if (!panel) throw new Error('Live não encontrada');
+    if (!panel) throw new Error(L`Live não encontrada`);
     panel.state.isMuted = !panel.state.isMuted;
     panel.view.webContents.setAudioMuted(panel.state.isMuted);
     this.onStateChange();
@@ -880,7 +881,7 @@ export class LiveManager {
 
   reloadChannel(channelId: string): void {
     const panel = this.panels.get(channelId);
-    if (!panel) throw new Error('Live não encontrada');
+    if (!panel) throw new Error(L`Live não encontrada`);
     panel.view.webContents.reload();
   }
 
@@ -890,7 +891,7 @@ export class LiveManager {
     const platform = panel?.state.platform ?? disc?.platform;
     const slug = panel?.state.slug ?? disc?.slug;
     const name = panel?.state.name ?? disc?.name ?? slug;
-    if (!platform || !slug) throw new Error('Canal não encontrado');
+    if (!platform || !slug) throw new Error(L`Canal não encontrado`);
 
     const alreadyPinned = this.livesConfig.pinnedChannels.some(
       (c) => buildLiveChannelId(c.platform, c.slug) === channelId,

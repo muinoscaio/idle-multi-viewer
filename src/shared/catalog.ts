@@ -134,8 +134,9 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     url: 'https://elementalidle.com/?convite=ELEM-FG63B',
     accentColor: '#06b6d4',
     category: 'br-idle',
-    description: 'RPG idle elemental de navegador com progressão passiva e combate.',
-    tags: ['RPG', 'Elemental', 'Idle'],
+    description:
+      'RPG idle elemental de navegador com progressão passiva e combate. Em pré-registro: ainda não abriu.',
+    tags: ['Pré-registro', 'RPG', 'Idle'],
   },
   {
     id: 'pokeidle',

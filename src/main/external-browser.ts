@@ -13,6 +13,7 @@ import {
   type ExternalBrowserBounds,
   type ExternalBrowserId,
 } from '../shared/external-browser';
+import { L } from '../shared/messages';
 
 export interface ExternalBrowserLaunchResult {
   browserName: string;
@@ -226,14 +227,14 @@ export async function openProfileInExternalBrowser(options: {
   normalWindow?: boolean;
 }): Promise<ExternalBrowserLaunchResult> {
   if (!isValidHttpUrl(options.url)) {
-    throw new Error('URL inválida para abrir no navegador externo.');
+    throw new Error(L`URL inválida para abrir no navegador externo.`);
   }
 
   const parsedSpec = parseBrowserProfileSpec(options.browserProfileSpec);
   const browser = findInstalledChromiumBrowser(parsedSpec?.browserId ?? null);
   if (!browser) {
     await shell.openExternal(options.url);
-    return { browserName: 'navegador padrão', isolated: false, usedExistingProfile: false };
+    return { browserName: L`navegador padrão`, isolated: false, usedExistingProfile: false };
   }
 
   let args: string[];
@@ -267,7 +268,7 @@ export async function openProfileInExternalBrowser(options: {
   const spawned = await spawnDetachedSafe(browser.executablePath, args);
   if (!spawned) {
     await shell.openExternal(options.url);
-    return { browserName: 'navegador padrão', isolated: false, usedExistingProfile: false };
+    return { browserName: L`navegador padrão`, isolated: false, usedExistingProfile: false };
   }
 
   return {

@@ -37,6 +37,7 @@ import {
   getTranslations,
   type RendererTranslations,
 } from './i18n.js';
+import { L, setMessageLanguage, StaticTexts } from './messages.js';
 
 function isHunteraGame(game: { id: string; url: string } | undefined | null): boolean {
   if (!game) return false;
@@ -122,7 +123,7 @@ interface GameDraft {
 function getRequiredElement<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id);
   if (!el) {
-    throw new Error(`Elemento obrigatório não encontrado: #${id}`);
+    throw new Error(L`Elemento obrigatório não encontrado: #${id}`);
   }
   return el as T;
 }
@@ -265,6 +266,8 @@ class IdleViewerController {
   private activeModalTab: 'games' | 'profiles' | 'extensions' = 'games';
   private draggedGameId: string | null = null;
   private readonly catalogView: CatalogView;
+  /** Captured before anything renders, while the document still holds its Portuguese source. */
+  private readonly staticTexts = new StaticTexts(document.body);
   private gameDraft: GameDraft | null = null;
   private profileDrafts: ProfileConfig[] = [];
   private detectedBrowserProfiles: DetectedBrowserProfile[] = [];
@@ -802,7 +805,7 @@ class IdleViewerController {
 
   private getActiveLivesProfileLabel(state: ViewerStateSnapshot): string {
     const pid = state.lives.sessionProfileId;
-    if (!pid) return 'Isolada (Lives)';
+    if (!pid) return L`Isolada (Lives)`;
     return state.config.profiles.find((p) => p.id === pid)?.label ?? pid;
   }
 
@@ -829,11 +832,11 @@ class IdleViewerController {
     const isFiltered = supported.length > 0 && enabledSet.size < supported.length;
     this.btnLivesGamesFilter.classList.toggle('ctrl-btn--accent', isFiltered);
     this.livesGamesFilterLabelEl.textContent = isFiltered
-      ? `Jogos (${enabledSet.size}/${supported.length})`
-      : 'Jogos';
+      ? L`Jogos (${enabledSet.size}/${supported.length})`
+      : L`Jogos`;
 
-    this.livesGamesFilterHeadingEl.textContent = `🎯 Carregar lives de quais jogos (salvo em ${profileLabel}):`;
-    this.livesGamesModalDescEl.textContent = `Escolha de quais jogos "Carregar Lives Online" vai buscar e abrir lives. Salvo automaticamente em: ${profileLabel}.`;
+    this.livesGamesFilterHeadingEl.textContent = L`🎯 Carregar lives de quais jogos (salvo em ${profileLabel}):`;
+    this.livesGamesModalDescEl.textContent = L`Escolha de quais jogos "Carregar Lives Online" vai buscar e abrir lives. Salvo automaticamente em: ${profileLabel}.`;
 
     this.livesGamesFilterChipsEl.textContent = '';
     for (const gid of supported) {
@@ -875,7 +878,7 @@ class IdleViewerController {
         const src = lives.sources.find((s) => s.gameId === gid);
         const meta = document.createElement('span');
         meta.className = 'live-source-badge';
-        meta.textContent = src && src.liveCount > 0 ? `${src.liveCount} ao vivo` : selected ? 'Ativo' : 'Ignorado';
+        meta.textContent = src && src.liveCount > 0 ? L`${src.liveCount} ao vivo` : selected ? L`Ativo` : L`Ignorado`;
         row.append(left, meta);
         this.livesGamesModalListEl.appendChild(row);
       }
@@ -887,7 +890,7 @@ class IdleViewerController {
     this.timerGameSelect.textContent = '';
     const noneOpt = document.createElement('option');
     noneOpt.value = '';
-    noneOpt.textContent = 'Geral (sem jogo vinculado)';
+    noneOpt.textContent = L`Geral (sem jogo vinculado)`;
     this.timerGameSelect.appendChild(noneOpt);
     for (const g of state.config.games) {
       const opt = document.createElement('option');
@@ -919,7 +922,7 @@ class IdleViewerController {
     if (items.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'huntera-empty';
-      empty.textContent = 'Nenhum lembrete criado ainda. Use os atalhos acima pra criar alertas de boss, colheita ou drops.';
+      empty.textContent = L`Nenhum lembrete criado ainda. Use os atalhos acima pra criar alertas de boss, colheita ou drops.`;
       this.timersListEl.appendChild(empty);
       return;
     }
@@ -939,12 +942,12 @@ class IdleViewerController {
       if (timer.gameId && gameNameById.has(timer.gameId)) {
         parts.push(gameNameById.get(timer.gameId)!);
       }
-      parts.push(timer.recurring ? `a cada ${timer.intervalMinutes}m` : `${timer.intervalMinutes}m`);
+      parts.push(timer.recurring ? L`a cada ${timer.intervalMinutes}m` : `${timer.intervalMinutes}m`);
       if (timer.sendToDiscord) parts.push('Discord');
       if (timer.enabled) {
-        parts.push(`faltam ${formatDuration(Math.max(0, timer.nextFireAt - now))}`);
+        parts.push(L`faltam ${formatDuration(Math.max(0, timer.nextFireAt - now))}`);
       } else {
-        parts.push('pausado / concluído');
+        parts.push(L`pausado / concluído`);
       }
       meta.textContent = parts.join(' · ');
       info.append(title, meta);
@@ -955,7 +958,7 @@ class IdleViewerController {
       toggleBtn.type = 'button';
       toggleBtn.className = 'btn btn-ghost btn-sm';
       toggleBtn.textContent = timer.enabled ? '⏸' : '▶';
-      toggleBtn.title = timer.enabled ? 'Pausar' : 'Reiniciar contagem';
+      toggleBtn.title = timer.enabled ? L`Pausar` : L`Reiniciar contagem`;
       toggleBtn.addEventListener('click', () => {
         this.runAction(this.api.timersToggle(timer.id));
       });
@@ -963,7 +966,7 @@ class IdleViewerController {
       delBtn.type = 'button';
       delBtn.className = 'btn btn-ghost btn-sm';
       delBtn.textContent = '✕';
-      delBtn.title = 'Remover lembrete';
+      delBtn.title = L`Remover lembrete`;
       delBtn.addEventListener('click', () => {
         this.runAction(this.api.timersDelete(timer.id));
       });
@@ -1193,7 +1196,7 @@ class IdleViewerController {
     }
   }
 
-  private runAction(promise: Promise<unknown>, fallbackMessage = 'Erro ao executar ação.'): void {
+  private runAction(promise: Promise<unknown>, fallbackMessage = L`Erro ao executar ação.`): void {
     void promise.catch((error: unknown) => {
       const message =
         error instanceof Error && error.message.trim().length > 0
@@ -1226,7 +1229,7 @@ class IdleViewerController {
 
     this.toastEl.classList.toggle('action-toast--info', kind === 'info');
     this.toastEl.textContent = kind === 'info' ? `✓ ${message}` : `⚠ ${message}`;
-    this.toastEl.title = `${message} (clique para dispensar)`;
+    this.toastEl.title = L`${message} (clique para dispensar)`;
     this.toastEl.classList.remove('hidden');
 
     this.toastTimer = window.setTimeout(() => {
@@ -1357,7 +1360,7 @@ class IdleViewerController {
       const label = this.timerLabelInput.value.trim();
       const mins = Number(this.timerMinutesInput.value);
       if (!label || !Number.isFinite(mins) || mins < 1) {
-        this.showToast('Informe o nome e os minutos do lembrete.', 'error');
+        this.showToast(L`Informe o nome e os minutos do lembrete.`, 'error');
         return;
       }
       this.runAction(
@@ -1372,7 +1375,7 @@ class IdleViewerController {
           .then((next) => {
             this.timerLabelInput.value = '';
             this.render(next);
-            this.showToast(`Lembrete "${label}" criado (${mins} min).`, 'info');
+            this.showToast(L`Lembrete "${label}" criado (${mins} min).`, 'info');
           }),
       );
     });
@@ -1435,9 +1438,9 @@ class IdleViewerController {
           .hunteraTestDiscordWebhook(url)
           .then((res) => {
             if (res.ok) {
-              this.showToast('Mensagem de teste enviada pro Discord!', 'info');
+              this.showToast(L`Mensagem de teste enviada pro Discord!`, 'info');
             } else {
-              this.haFormErrorEl.textContent = res.error ?? 'Falha ao testar Webhook.';
+              this.haFormErrorEl.textContent = res.error ?? L`Falha ao testar Webhook.`;
               this.haFormErrorEl.classList.remove('hidden');
             }
           })
@@ -1452,7 +1455,7 @@ class IdleViewerController {
       const discordUrl = this.haDiscordUrlInput.value.trim();
       const discordEnabled = this.haDiscordEnabledInput.checked;
       if (discordEnabled && !discordUrl) {
-        this.haFormErrorEl.textContent = 'Cole a URL do Webhook do Discord antes de ativar.';
+        this.haFormErrorEl.textContent = L`Cole a URL do Webhook do Discord antes de ativar.`;
         this.haFormErrorEl.classList.remove('hidden');
         return;
       }
@@ -1475,18 +1478,18 @@ class IdleViewerController {
           .then(async (next) => {
             this.render(next);
             await this.closeHunteraAlertsModal();
-            this.showToast('Alertas do Huntera salvos.', 'info');
+            this.showToast(L`Alertas do Huntera salvos.`, 'info');
           })
           .catch((err) => {
             this.haFormErrorEl.textContent =
-              err instanceof Error ? err.message : 'Erro ao salvar alertas.';
+              err instanceof Error ? err.message : L`Erro ao salvar alertas.`;
             this.haFormErrorEl.classList.remove('hidden');
           }),
       );
     });
 
     this.btnHideTray.addEventListener('click', () => {
-      this.runAction(this.api.hideToTray(), 'Erro ao minimizar para a bandeja.');
+      this.runAction(this.api.hideToTray(), L`Erro ao minimizar para a bandeja.`);
     });
 
     this.toggleMinimizeTray.addEventListener('change', () => {
@@ -1494,8 +1497,8 @@ class IdleViewerController {
         this.api.setMinimizeToTray(this.toggleMinimizeTray.checked).then(() => {
           this.showToast(
             this.toggleMinimizeTray.checked
-              ? 'Fechar janela (X) agora minimiza para a bandeja.'
-              : 'Fechar janela (X) agora encerra o aplicativo.',
+              ? L`Fechar janela (X) agora minimiza para a bandeja.`
+              : L`Fechar janela (X) agora encerra o aplicativo.`,
             'info',
           );
         }),
@@ -1506,8 +1509,8 @@ class IdleViewerController {
         this.api.setLaunchAtLogin(this.toggleLaunchLogin.checked, true).then(() => {
           this.showToast(
             this.toggleLaunchLogin.checked
-              ? 'Hub configurado para iniciar com o sistema (minimizado na bandeja).'
-              : 'Inicialização automática com o sistema desativada.',
+              ? L`Hub configurado para iniciar com o sistema (minimizado na bandeja).`
+              : L`Inicialização automática com o sistema desativada.`,
             'info',
           );
         }),
@@ -1518,8 +1521,8 @@ class IdleViewerController {
         this.api.setAutoRecoverCrashedTabs(this.toggleAutoRecover.checked).then(() => {
           this.showToast(
             this.toggleAutoRecover.checked
-              ? 'Auto-recuperação de abas crashadas ativada.'
-              : 'Auto-recuperação de abas crashadas desativada.',
+              ? L`Auto-recuperação de abas crashadas ativada.`
+              : L`Auto-recuperação de abas crashadas desativada.`,
             'info',
           );
         }),
@@ -1531,8 +1534,8 @@ class IdleViewerController {
         this.api.setBackgroundFps(fps).then(() => {
           this.showToast(
             fps === 0
-              ? 'FPS em segundo plano: padrão.'
-              : `Modo Leve ativado: ${fps} FPS nas abas em segundo plano.`,
+              ? L`FPS em segundo plano: padrão.`
+              : L`Modo Leve ativado: ${fps} FPS nas abas em segundo plano.`,
             'info',
           );
         }),
@@ -1543,10 +1546,10 @@ class IdleViewerController {
       this.runAction(
         this.api.installExtensionArchive().then((installed) => {
           if (installed) {
-            this.showToast(`Extensão "${installed.name}" instalada nos perfis!`, 'info');
+            this.showToast(L`Extensão "${installed.name}" instalada nos perfis!`, 'info');
           }
         }),
-        'Erro ao instalar extensão (.crx / .zip).',
+        L`Erro ao instalar extensão (.crx / .zip).`,
       );
     });
 
@@ -1554,59 +1557,59 @@ class IdleViewerController {
       this.runAction(
         this.api.installExtensionFolder().then((installed) => {
           if (installed) {
-            this.showToast(`Extensão "${installed.name}" instalada nos perfis!`, 'info');
+            this.showToast(L`Extensão "${installed.name}" instalada nos perfis!`, 'info');
           }
         }),
-        'Erro ao instalar pasta de extensão.',
+        L`Erro ao instalar pasta de extensão.`,
       );
     });
 
     this.btnTopUpdate.addEventListener('click', () => {
-      this.runAction(this.api.installUpdate(), 'Erro ao iniciar atualização.');
+      this.runAction(this.api.installUpdate(), L`Erro ao iniciar atualização.`);
     });
 
     this.btnUpdateApp.addEventListener('click', () => {
       const st = this.state?.update.status;
       if (st === 'available' || st === 'ready') {
-        this.runAction(this.api.installUpdate(), 'Erro ao iniciar atualização.');
+        this.runAction(this.api.installUpdate(), L`Erro ao iniciar atualização.`);
         return;
       }
       this.runAction(
         this.api.checkForUpdates(true).then((info) => {
           if (info.status === 'available' && info.latestVersion) {
             this.showToast(
-              `Nova versão v${info.latestVersion} disponível! Clique novamente para baixar e atualizar.`,
+              L`Nova versão v${info.latestVersion} disponível! Clique novamente para baixar e atualizar.`,
               'info',
             );
           } else if (info.status === 'up-to-date') {
-            this.showToast(`Você já está na última versão (v${info.currentVersion}).`, 'info');
+            this.showToast(L`Você já está na última versão (v${info.currentVersion}).`, 'info');
           } else if (info.status === 'error' && info.error) {
             this.showToast(info.error, 'error');
           }
         }),
-        'Erro ao verificar atualizações.',
+        L`Erro ao verificar atualizações.`,
       );
     });
 
     this.btnCheckUpdates.addEventListener('click', () => {
       if (this.state?.update.status === 'available' || this.state?.update.status === 'ready') {
-        this.runAction(this.api.installUpdate(), 'Erro ao iniciar atualização.');
+        this.runAction(this.api.installUpdate(), L`Erro ao iniciar atualização.`);
         return;
       }
       this.runAction(
         this.api.checkForUpdates(true).then((info) => {
           if (info.status === 'available' && info.latestVersion) {
             this.showToast(
-              `Nova versão v${info.latestVersion} disponível! Clique em ⬇ Atualizar na barra inferior.`,
+              L`Nova versão v${info.latestVersion} disponível! Clique em ⬇ Atualizar na barra inferior.`,
               'info',
             );
           } else if (info.status === 'up-to-date') {
-            this.showToast(`Você já está na última versão (v${info.currentVersion}).`, 'info');
+            this.showToast(L`Você já está na última versão (v${info.currentVersion}).`, 'info');
           } else if (info.status === 'error' && info.error) {
             this.showToast(info.error, 'error');
           }
         }),
-        'Erro ao verificar atualizações.',
+        L`Erro ao verificar atualizações.`,
       );
     });
 
@@ -1736,7 +1739,7 @@ class IdleViewerController {
             this.isLoadingOnlineLives = false;
             this.updateLivesLoadButtonState();
           }),
-        'Erro ao carregar lives online.',
+        L`Erro ao carregar lives online.`,
       );
     };
 
@@ -1762,19 +1765,19 @@ class IdleViewerController {
             this.isLoadingOnlineLives = false;
             this.updateLivesLoadButtonState();
           }),
-        'Erro ao buscar lives online deste jogo.',
+        L`Erro ao buscar lives online deste jogo.`,
       );
     });
     this.btnLivesHeroRefresh.addEventListener('click', () => {
-      this.runAction(this.api.livesDiscover(true), 'Erro ao atualizar lista de lives.');
+      this.runAction(this.api.livesDiscover(true), L`Erro ao atualizar lista de lives.`);
     });
 
     this.btnLivesAuthTwitch.addEventListener('click', () => {
-      this.runAction(this.api.livesOpenLogin('twitch'), 'Erro ao abrir login da Twitch.');
+      this.runAction(this.api.livesOpenLogin('twitch'), L`Erro ao abrir login da Twitch.`);
     });
 
     this.btnLivesAuthKick.addEventListener('click', () => {
-      this.runAction(this.api.livesOpenLogin('kick'), 'Erro ao abrir login da Kick.');
+      this.runAction(this.api.livesOpenLogin('kick'), L`Erro ao abrir login da Kick.`);
     });
 
     this.livesSessionSelect.addEventListener('change', () => {
@@ -1782,7 +1785,7 @@ class IdleViewerController {
       const nextProfileId = value === '__isolated__' ? null : value;
       this.runAction(
         this.api.livesSetSessionProfile(nextProfileId),
-        'Erro ao trocar a sessão das lives.',
+        L`Erro ao trocar a sessão das lives.`,
       );
     });
 
@@ -1791,9 +1794,9 @@ class IdleViewerController {
       if (!Number.isInteger(parsed) || parsed < 1) return;
       this.runAction(
         this.api.livesSetMaxOpenStreams(parsed).then(() => {
-          this.showToast(`Limite de lives ajustado para até ${parsed} simultâneas.`, 'info');
+          this.showToast(L`Limite de lives ajustado para até ${parsed} simultâneas.`, 'info');
         }),
-        'Erro ao alterar limite de lives.',
+        L`Erro ao alterar limite de lives.`,
       );
     });
 
@@ -1806,7 +1809,7 @@ class IdleViewerController {
         this.api.livesOpenChannel(raw, platform, false).then(() => {
           this.livesAddInput.value = '';
         }),
-        'Canal inválido. Informe o nome ou link da Twitch/Kick.',
+        L`Canal inválido. Informe o nome ou link da Twitch/Kick.`,
       );
     });
 
@@ -1873,8 +1876,8 @@ class IdleViewerController {
         this.api.livesToggleLowQuality().then((next) => {
           this.showToast(
             next.lives.lowQualityTwitch
-              ? 'Qualidade econômica 160p ativada para Twitch.'
-              : 'Qualidade automática da Twitch restaurada.',
+              ? L`Qualidade econômica 160p ativada para Twitch.`
+              : L`Qualidade automática da Twitch restaurada.`,
             'info',
           );
         }),
@@ -1884,7 +1887,7 @@ class IdleViewerController {
     this.btnLivesMuteAll.addEventListener('click', () => {
       this.runAction(
         this.api.livesMuteAll().then(() => {
-          this.showToast('Todas as lives silenciadas no navegador (players ativos).', 'info');
+          this.showToast(L`Todas as lives silenciadas no navegador (players ativos).`, 'info');
         }),
       );
     });
@@ -1983,7 +1986,7 @@ class IdleViewerController {
 
     this.btnAddProfile.addEventListener('click', () => {
       if (this.profileDrafts.length >= 8) {
-        this.showToast('Limite máximo de 8 perfis atingido.', 'info');
+        this.showToast(L`Limite máximo de 8 perfis atingido.`, 'info');
         return;
       }
       let nextNum = this.profileDrafts.length + 1;
@@ -1991,7 +1994,7 @@ class IdleViewerController {
       while (usedIds.has(`profile-${nextNum}`)) nextNum += 1;
       this.profileDrafts.push({
         id: `profile-${nextNum}`,
-        label: `Perfil ${nextNum}`,
+        label: L`Perfil ${nextNum}`,
         partition: `persist:profile-${nextNum}`,
       });
       this.renderProfilesEditor();
@@ -2002,9 +2005,9 @@ class IdleViewerController {
         this.api.exportConfig().then((res) => {
           if (res.canceled) return;
           if (res.ok) {
-            this.showToast('Configuração exportada com sucesso (sem cookies/webhook).', 'info');
+            this.showToast(L`Configuração exportada com sucesso (sem cookies/webhook).`, 'info');
           } else {
-            this.showToast(res.error ?? 'Erro ao exportar configuração.', 'error');
+            this.showToast(res.error ?? L`Erro ao exportar configuração.`, 'error');
           }
         }),
       );
@@ -2017,9 +2020,9 @@ class IdleViewerController {
           if (res.ok && res.state) {
             this.render(res.state);
             this.initModalDrafts(res.state);
-            this.showToast('Configuração importada e aplicada!', 'info');
+            this.showToast(L`Configuração importada e aplicada!`, 'info');
           } else {
-            this.showToast(res.error ?? 'Arquivo de configuração inválido.', 'error');
+            this.showToast(res.error ?? L`Arquivo de configuração inválido.`, 'error');
           }
         }),
       );
@@ -2293,8 +2296,10 @@ class IdleViewerController {
     document.documentElement.dataset.theme = activeTheme;
 
     const activeLang = this.currentLanguage;
+    setMessageLanguage(activeLang);
     if (this.lastAppliedLang !== activeLang) {
       this.lastAppliedLang = activeLang;
+      this.staticTexts.apply();
       applyStaticTranslations(document, activeLang);
       if (this.lastMetrics) {
         this.renderMetrics(this.lastMetrics);
@@ -2674,7 +2679,7 @@ class IdleViewerController {
       if (mfcConnected.length >= 2) {
         const totalCoins = mfcConnected.reduce((s, p) => s + p.wallet.coins, 0);
         const totalTrain = mfcConnected.reduce((s, p) => s + p.training.used, 0);
-        this.hunteraMultiSummaryEl.textContent = `⚡ ${mfcConnected.length}× Eco · ${formatCompactNumber(totalCoins)} Coins · ${totalTrain} em treino`;
+        this.hunteraMultiSummaryEl.textContent = `⚡ ${mfcConnected.length}× Eco · ${formatCompactNumber(totalCoins)} Coins · ${L`${totalTrain} em treino`}`;
         this.hunteraMultiSummaryEl.classList.remove('hidden');
       } else {
         this.hunteraMultiSummaryEl.classList.add('hidden');
@@ -2893,7 +2898,7 @@ class IdleViewerController {
     this.btnLivesHibernate.disabled = !canRestore && lives.openChannelIds.length === 0;
     this.btnLivesHibernate.classList.toggle('ctrl-btn--accent', canRestore);
     this.livesHibernateLabelEl.textContent = canRestore
-      ? `▶ Restaurar (${hibernatedCount})`
+      ? L`▶ Restaurar (${hibernatedCount})`
       : '💤 0 MB';
 
     this.btnLivesCloseAll.disabled = lives.openChannelIds.length === 0;
@@ -3030,27 +3035,27 @@ class IdleViewerController {
 
       const muteBtn = createPanelButton(
         panel.isMuted ? '🔇' : '🔊',
-        panel.isMuted ? 'Ativar áudio no app' : 'Silenciar no navegador',
+        panel.isMuted ? L`Ativar áudio no app` : L`Silenciar no navegador`,
         panel.isMuted ? 'panel-btn--muted' : null,
         () => this.runAction(this.api.livesToggleMute(channelId)),
       );
 
       const pinBtn = createPanelButton(
         '📌',
-        panel.pinned ? 'Desafixar' : 'Fixar favorito',
+        panel.pinned ? L`Desafixar` : L`Fixar favorito`,
         panel.pinned ? 'panel-btn--pin is-pinned' : 'panel-btn--pin',
         () => this.runAction(this.api.livesTogglePin(channelId)),
       );
 
-      const reloadBtn = createPanelButton('↻', 'Recarregar', null, () =>
+      const reloadBtn = createPanelButton('↻', L`Recarregar`, null, () =>
         this.runAction(this.api.livesReloadChannel(channelId)),
       );
 
-      const externalBtn = createPanelButton('↗', 'Abrir no navegador padrão (Chrome/Edge)', null, () =>
-        this.runAction(this.api.livesOpenExternal(channelId), 'Erro ao abrir no navegador.'),
+      const externalBtn = createPanelButton('↗', L`Abrir no navegador padrão (Chrome/Edge)`, null, () =>
+        this.runAction(this.api.livesOpenExternal(channelId), L`Erro ao abrir no navegador.`),
       );
 
-      const closeBtn = createPanelButton('✕', 'Fechar live', 'panel-btn--close', () =>
+      const closeBtn = createPanelButton('✕', L`Fechar live`, 'panel-btn--close', () =>
         this.runAction(this.api.livesCloseChannel(channelId)),
       );
 
@@ -3065,12 +3070,12 @@ class IdleViewerController {
     if (lives.sources.length === 0) {
       const activeIds = new Set((this.state?.config.games ?? []).map((g) => g.id));
       const defaults = [
-        { id: 'pokeidle', name: 'PokeIdle', msg: 'Clique em "Carregar Lives Online" para detectar parceiros ao vivo.' },
-        { id: 'farmricochet', name: 'Farm Ricochet', msg: 'Usa sua sessão logada do jogo para listar canais da Twitch e Kick.' },
-        { id: 'uoidle', name: 'UOIdle', msg: 'Detecta lives oficiais na Kick e na Twitch.' },
-        { id: 'pokeaway', name: 'Poke Away', msg: 'Detecta parceiros ao vivo na Twitch e na Kick pela aba aberta do jogo.' },
-        { id: 'misterfc', name: 'MisterFC', msg: 'Detecta streamers parceiros oficiais na Twitch pela aba aberta do jogo.' },
-        { id: 'mineidle', name: 'MineIdle', msg: 'Monitora os canais parceiros oficiais na Twitch e na Kick.' },
+        { id: 'pokeidle', name: 'PokeIdle', msg: L`Clique em "Carregar Lives Online" para detectar parceiros ao vivo.` },
+        { id: 'farmricochet', name: 'Farm Ricochet', msg: L`Usa sua sessão logada do jogo para listar canais da Twitch e Kick.` },
+        { id: 'uoidle', name: 'UOIdle', msg: L`Detecta lives oficiais na Kick e na Twitch.` },
+        { id: 'pokeaway', name: 'Poke Away', msg: L`Detecta parceiros ao vivo na Twitch e na Kick pela aba aberta do jogo.` },
+        { id: 'misterfc', name: 'MisterFC', msg: L`Detecta streamers parceiros oficiais na Twitch pela aba aberta do jogo.` },
+        { id: 'mineidle', name: 'MineIdle', msg: L`Monitora os canais parceiros oficiais na Twitch e na Kick.` },
       ].filter((item) => activeIds.size === 0 || activeIds.has(item.id));
       for (const item of defaults) {
         const card = document.createElement('div');
@@ -3082,7 +3087,7 @@ class IdleViewerController {
         name.textContent = item.name;
         const badge = document.createElement('span');
         badge.className = 'live-source-badge';
-        badge.textContent = 'Pronto';
+        badge.textContent = L`Pronto`;
         top.append(name, badge);
         const msg = document.createElement('div');
         msg.className = 'live-source-msg';
@@ -3108,14 +3113,14 @@ class IdleViewerController {
               : 'live-source-badge is-warn';
         badge.textContent =
           src.liveCount > 0
-            ? `${src.liveCount} ao vivo`
+            ? L`${src.liveCount} ao vivo`
             : src.status === 'ok'
-              ? `${src.totalCount} parceiro(s)`
+              ? L`${src.totalCount} parceiro(s)`
               : src.status === 'auth-required'
-                ? 'Login no jogo'
+                ? L`Login no jogo`
                 : src.status === 'waiting-game'
-                  ? 'Abrir jogo'
-                  : 'Indisponível';
+                  ? L`Abrir jogo`
+                  : L`Indisponível`;
         top.append(name, badge);
         const msg = document.createElement('div');
         msg.className = 'live-source-msg';
@@ -3126,11 +3131,11 @@ class IdleViewerController {
     }
 
     if (lives.lastDiscoveredAt) {
-      const timeStr = new Date(lives.lastDiscoveredAt).toLocaleTimeString('pt-BR', {
+      const timeStr = new Date(lives.lastDiscoveredAt).toLocaleTimeString(this.currentLanguage, {
         hour: '2-digit',
         minute: '2-digit',
       });
-      this.livesLastUpdatedEl.textContent = `Última verificação: ${timeStr}`;
+      this.livesLastUpdatedEl.textContent = L`Última verificação: ${timeStr}`;
     } else {
       this.livesLastUpdatedEl.textContent = '';
     }
@@ -3140,7 +3145,7 @@ class IdleViewerController {
       const note = document.createElement('div');
       note.className = 'live-empty-note';
       note.textContent =
-        'Nenhum canal carregado ainda. Clique em "Carregar Lives Online" acima ou adicione qualquer canal da Twitch/Kick na barra superior.';
+        L`Nenhum canal carregado ainda. Clique em "Carregar Lives Online" acima ou adicione qualquer canal da Twitch/Kick na barra superior.`;
       this.livesChannelsGridEl.appendChild(note);
       return;
     }
@@ -3179,7 +3184,7 @@ class IdleViewerController {
       const livePill = document.createElement('span');
       livePill.className = 'live-status-pill live-status-pill--online';
       livePill.textContent =
-        typeof channel.viewers === 'number' ? `AO VIVO · ${channel.viewers}` : 'AO VIVO';
+        typeof channel.viewers === 'number' ? L`AO VIVO · ${channel.viewers}` : L`AO VIVO`;
       meta.appendChild(livePill);
     } else if (channel.live === false) {
       const offPill = document.createElement('span');
@@ -3191,8 +3196,8 @@ class IdleViewerController {
     if (isMultiGame) {
       const multiPill = document.createElement('span');
       multiPill.className = 'live-multi-game-pill';
-      multiPill.textContent = `★ ${realGames.length} jogos`;
-      multiPill.title = `Parceiro em ${realGames.length} jogos ao mesmo tempo`;
+      multiPill.textContent = L`★ ${realGames.length} jogos`;
+      multiPill.title = L`Parceiro em ${realGames.length} jogos ao mesmo tempo`;
       meta.appendChild(multiPill);
     }
 
@@ -3206,7 +3211,7 @@ class IdleViewerController {
     const openBtn = document.createElement('button');
     openBtn.type = 'button';
     openBtn.className = channel.live === true ? 'btn btn-live-cta' : 'btn btn-secondary';
-    openBtn.textContent = 'Abrir Live';
+    openBtn.textContent = L`Abrir Live`;
     openBtn.addEventListener('click', () => {
       this.runAction(this.api.livesOpenChannelById(channel.id));
     });
@@ -3215,16 +3220,16 @@ class IdleViewerController {
     externalBtn.type = 'button';
     externalBtn.className = 'panel-btn';
     externalBtn.textContent = '↗';
-    externalBtn.title = 'Abrir no navegador padrão (Chrome/Edge)';
+    externalBtn.title = L`Abrir no navegador padrão (Chrome/Edge)`;
     externalBtn.addEventListener('click', () => {
-      this.runAction(this.api.livesOpenExternal(channel.id), 'Erro ao abrir no navegador.');
+      this.runAction(this.api.livesOpenExternal(channel.id), L`Erro ao abrir no navegador.`);
     });
 
     const pinBtn = document.createElement('button');
     pinBtn.type = 'button';
     pinBtn.className = channel.pinned ? 'panel-btn panel-btn--pin is-pinned' : 'panel-btn panel-btn--pin';
     pinBtn.textContent = '📌';
-    pinBtn.title = channel.pinned ? 'Remover dos favoritos' : 'Fixar nos favoritos';
+    pinBtn.title = channel.pinned ? L`Remover dos favoritos` : L`Fixar nos favoritos`;
     pinBtn.addEventListener('click', () => {
       this.runAction(this.api.livesTogglePin(channel.id));
     });
@@ -3277,15 +3282,15 @@ class IdleViewerController {
       const warnPill = document.createElement('span');
       warnPill.className = 'panel-muted-pill';
       warnPill.textContent =
-        panel.playerStatus === 'paused' ? '⚠ Pausado' : '⚠ Mudo no site';
-      warnPill.title = 'Clique em ⛶ para verificar ou despausar o player';
+        panel.playerStatus === 'paused' ? L`⚠ Pausado` : L`⚠ Mudo no site`;
+      warnPill.title = L`Clique em ⛶ para verificar ou despausar o player`;
       left.appendChild(warnPill);
     } else if (panel?.isMuted) {
       const mutedPill = document.createElement('span');
       mutedPill.className = 'panel-muted-pill';
       mutedPill.textContent =
-        panel.playerStatus === 'playing' ? '🟢 Mudo no app' : '🔇 App mudo';
-      mutedPill.title = 'Silenciado no navegador (o player continua rodando sem mutar o site)';
+        panel.playerStatus === 'playing' ? L`🟢 Mudo no app` : L`🔇 App mudo`;
+      mutedPill.title = L`Silenciado no navegador (o player continua rodando sem mutar o site)`;
       left.appendChild(mutedPill);
     }
 
@@ -3304,7 +3309,7 @@ class IdleViewerController {
     actions.appendChild(
       createPanelButton(
         '📌',
-        panel?.pinned ? 'Desafixar canal' : 'Fixar canal nos favoritos',
+        panel?.pinned ? L`Desafixar canal` : L`Fixar canal nos favoritos`,
         panel?.pinned ? 'panel-btn--pin panel-btn--secondary is-pinned' : 'panel-btn--pin panel-btn--secondary',
         () => {
           this.runAction(this.api.livesTogglePin(rect.channelId));
@@ -3316,8 +3321,8 @@ class IdleViewerController {
       createPanelButton(
         panel?.isMuted ? '🔇' : '🔊',
         panel?.isMuted
-          ? 'Ativar áudio desta live no app'
-          : 'Silenciar esta live no navegador (mantém o player rodando)',
+          ? L`Ativar áudio desta live no app`
+          : L`Silenciar esta live no navegador (mantém o player rodando)`,
         panel?.isMuted ? 'panel-btn--muted' : null,
         () => {
           this.runAction(this.api.livesToggleMute(rect.channelId));
@@ -3326,21 +3331,21 @@ class IdleViewerController {
     );
 
     actions.appendChild(
-      createPanelButton('↻', 'Recarregar esta live', 'panel-btn--secondary', () => {
+      createPanelButton('↻', L`Recarregar esta live`, 'panel-btn--secondary', () => {
         this.runAction(this.api.livesReloadChannel(rect.channelId));
       }),
     );
 
     actions.appendChild(
-      createPanelButton('↗', 'Abrir no navegador padrão (Chrome/Edge)', 'panel-btn--secondary', () => {
-        this.runAction(this.api.livesOpenExternal(rect.channelId), 'Erro ao abrir no navegador.');
+      createPanelButton('↗', L`Abrir no navegador padrão (Chrome/Edge)`, 'panel-btn--secondary', () => {
+        this.runAction(this.api.livesOpenExternal(rect.channelId), L`Erro ao abrir no navegador.`);
       }),
     );
 
     actions.appendChild(
       createPanelButton(
         isFocused ? '⤢' : '⛶',
-        isFocused ? 'Sair da Tela Cheia (Esc)' : 'Assistir em Tela Cheia / Interagir no chat',
+        isFocused ? L`Sair da Tela Cheia (Esc)` : L`Assistir em Tela Cheia / Interagir no chat`,
         isFocused ? 'panel-btn--active' : null,
         () => {
           this.runAction(this.api.livesSetFocused(isFocused ? null : rect.channelId));
@@ -3349,7 +3354,7 @@ class IdleViewerController {
     );
 
     actions.appendChild(
-      createPanelButton('✕', 'Fechar esta live e liberar RAM', 'panel-btn--close', () => {
+      createPanelButton('✕', L`Fechar esta live e liberar RAM`, 'panel-btn--close', () => {
         this.runAction(this.api.livesCloseChannel(rect.channelId));
       }),
     );
@@ -3603,7 +3608,7 @@ class IdleViewerController {
       } else {
         parts.push('MisterFC Eco');
       }
-      if (mfcEco.trial.active && mfcEco.trial.area) parts.push(`Várzea: ${mfcEco.trial.area}`);
+      if (mfcEco.trial.active && mfcEco.trial.area) parts.push(L`Várzea: ${mfcEco.trial.area}`);
       if (mfcEco.latencyMs !== null) parts.push(`${mfcEco.latencyMs}ms`);
       title.textContent = parts.join(' · ');
       title.title = title.textContent;
@@ -3647,8 +3652,8 @@ class IdleViewerController {
         createPanelButton(
           isEcoActive ? tr.hunteraEcoExitBtn : tr.hunteraEcoBtn,
           isEcoActive
-            ? 'Sair do Modo Economia e reabrir o navegador completo do MisterFC'
-            : 'Modo Economia (0 MB): fecha o Chromium e acompanha clube, CT, várzea, obras e liga via WebSocket somente leitura',
+            ? L`Sair do Modo Economia e reabrir o navegador completo do MisterFC`
+            : L`Modo Economia (0 MB): fecha o Chromium e acompanha clube, CT, várzea, obras e liga via WebSocket somente leitura`,
           isEcoActive ? 'panel-btn--eco-on' : 'panel-btn--eco',
           () => {
             this.runAction(this.api.misterfcToggleEco(rect.profileId, !isEcoActive));
@@ -4256,7 +4261,7 @@ class IdleViewerController {
         const removeBtn = document.createElement('button');
         removeBtn.type = 'button';
         removeBtn.className = 'btn btn-sm btn-ghost';
-        removeBtn.textContent = 'Remover';
+        removeBtn.textContent = L`Remover`;
         removeBtn.addEventListener('click', () => {
           if (this.profileDrafts.length <= 1) return;
           this.profileDrafts = this.profileDrafts.filter((p) => p.id !== profile.id);
@@ -4409,7 +4414,7 @@ async function bootstrap(): Promise<void> {
       msg.className = 'form-error';
       msg.style.margin = '60px auto';
       msg.style.maxWidth = '460px';
-      msg.textContent = 'API preload (window.idleViewer) não disponível.';
+      msg.textContent = L`API preload (window.idleViewer) não disponível.`;
       layer.appendChild(msg);
     }
     return;

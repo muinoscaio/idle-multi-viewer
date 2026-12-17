@@ -7,6 +7,7 @@ import {
   type CreateReminderTimerInput,
   type ReminderTimer,
 } from '../shared/timers';
+import { L } from '../shared/messages';
 
 export class TimerManager {
   private timers: ReminderTimer[];
@@ -36,10 +37,10 @@ export class TimerManager {
 
   addTimer(input: CreateReminderTimerInput): ReminderTimer {
     if (this.timers.length >= MAX_REMINDER_TIMERS) {
-      throw new Error(`Limite máximo de ${MAX_REMINDER_TIMERS} lembretes atingido.`);
+      throw new Error(L`Limite máximo de ${MAX_REMINDER_TIMERS} lembretes atingido.`);
     }
     const label = input.label.trim().slice(0, 80);
-    if (!label) throw new Error('Informe o nome do lembrete.');
+    if (!label) throw new Error(L`Informe o nome do lembrete.`);
     const intervalMinutes = Math.max(1, Math.min(1440, Math.round(input.intervalMinutes)));
     const now = Date.now();
     const timer: ReminderTimer = {
@@ -70,7 +71,7 @@ export class TimerManager {
         nextFireAt: nextEnabled ? now + t.intervalMinutes * 60_000 : t.nextFireAt,
       };
     });
-    if (!found) throw new Error('Lembrete não encontrado.');
+    if (!found) throw new Error(L`Lembrete não encontrado.`);
     this.persistAndEmit();
   }
 
@@ -104,8 +105,8 @@ export class TimerManager {
     const gameName = timer.gameId ? this.getGameName?.(timer.gameId) : undefined;
     const title = gameName ? `⏰ ${gameName} · ${timer.label}` : `⏰ ${timer.label}`;
     const body = timer.recurring
-      ? `Lembrete recorrente (${timer.intervalMinutes} min) disparado.`
-      : `Timer de ${timer.intervalMinutes} min concluído.`;
+      ? L`Lembrete recorrente (${timer.intervalMinutes} min) disparado.`
+      : L`Timer de ${timer.intervalMinutes} min concluído.`;
 
     if (!this.window.isDestroyed() && !this.window.isFocused()) {
       try {

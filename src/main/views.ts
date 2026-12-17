@@ -27,6 +27,7 @@ import {
   getProfileSession,
   isGoogleEmbeddedRejectionUrl,
 } from './sessions';
+import { L } from '../shared/messages';
 
 interface Panel {
   view: WebContentsView;
@@ -273,7 +274,7 @@ export class PanelManager {
 
   beginControl(view: WebContentsView, restorePlacement = false): () => void {
     const panel = [...this.panels.values()].find((entry) => entry.view === view);
-    if (!panel) throw new Error('Painel indisponível');
+    if (!panel) throw new Error(L`Painel indisponível`);
     const releaseParking = restorePlacement && !panel.parking;
     panel.controlled = true;
     this.placePanel(panel);
@@ -454,7 +455,7 @@ export class PanelManager {
     const activeGame =
       this.config.games.find((g) => g.id === this.config.activeGameId) ?? this.config.games[0];
     if (!activeGame) {
-      throw new Error('Nenhum jogo configurado.');
+      throw new Error(L`Nenhum jogo configurado.`);
     }
     return this.openGameInExternalBrowser(activeGame.id, profile.id, false);
   }
@@ -465,11 +466,11 @@ export class PanelManager {
     normalWindow = false,
   ): Promise<ExternalBrowserLaunchSummary> {
     const game = this.config.games.find((g) => g.id === gameId);
-    if (!game) throw new Error('Jogo inválido');
+    if (!game) throw new Error(L`Jogo inválido`);
 
     const targetProfileIds = profileId ? [this.requireProfile(profileId).id] : [...game.profileIds];
     if (targetProfileIds.length === 0) {
-      throw new Error('Selecione ao menos um perfil para abrir no Chrome/Edge.');
+      throw new Error(L`Selecione ao menos um perfil para abrir no Chrome/Edge.`);
     }
 
     const display = screen.getDisplayMatching(this.window.getBounds());
@@ -532,15 +533,15 @@ export class PanelManager {
 
     const modeHint =
       existingProfilesUsed === launched
-        ? 'perfil existente do navegador'
+        ? L`perfil existente do navegador`
         : existingProfilesUsed > 0
-          ? 'perfis do navegador + isolados'
-          : 'perfis isolados';
+          ? L`perfis do navegador + isolados`
+          : L`perfis isolados`;
     const message = isolated
       ? launched === 1
-        ? `${game.name} aberto no ${browserName} (${modeHint}).`
-        : `${launched} perfis de ${game.name} abertos em grade no ${browserName} (${modeHint}).`
-      : `Chrome/Edge não detectado — ${game.name} aberto no navegador padrão (sem isolamento automático de perfis).`;
+        ? L`${game.name} aberto no ${browserName} (${modeHint}).`
+        : L`${launched} perfis de ${game.name} abertos em grade no ${browserName} (${modeHint}).`
+      : L`Chrome/Edge não detectado — ${game.name} aberto no navegador padrão (sem isolamento automático de perfis).`;
 
     return { launched, browserName, isolated, message };
   }
@@ -551,19 +552,19 @@ export class PanelManager {
 
     const isFarmRicochet = game.id === 'farmricochet';
     const detail = isFarmRicochet
-      ? 'O Google bloqueia "Fazer Login com o Google" dentro de apps Electron — isso é política oficial do próprio Google, não problema de segurança do Idle Multi-Viewer.\n\n' +
-        `O ${game.name} usa Google ou Ronin Wallet. Clique em "Abrir no Chrome/Edge" para rodar o ${profile.label} em uma janela limpa e isolada do Chrome/Edge oficial do seu PC, onde o login Google e a Ronin Wallet funcionam nativamente.`
-      : 'O Google bloqueia "Continuar com Google" dentro de apps Electron — isso é política oficial do próprio Google, não problema de segurança do Idle Multi-Viewer.\n\n' +
-        `• Se o ${game.name} oferecer login por E-mail/Senha ou Discord, você pode entrar normalmente aqui dentro.\n` +
-        `• Se preferir usar Conta Google, clique em "Abrir no Chrome/Edge" para rodar o ${profile.label} em uma janela limpa e isolada do Chrome/Edge oficial do seu PC.`;
+      ? L`O Google bloqueia "Fazer Login com o Google" dentro de apps Electron — isso é política oficial do próprio Google, não problema de segurança do Idle Multi-Viewer.\n\n` +
+        L`O ${game.name} usa Google ou Ronin Wallet. Clique em "Abrir no Chrome/Edge" para rodar o ${profile.label} em uma janela limpa e isolada do Chrome/Edge oficial do seu PC, onde o login Google e a Ronin Wallet funcionam nativamente.`
+      : L`O Google bloqueia "Continuar com Google" dentro de apps Electron — isso é política oficial do próprio Google, não problema de segurança do Idle Multi-Viewer.\n\n` +
+        L`• Se o ${game.name} oferecer login por E-mail/Senha ou Discord, você pode entrar normalmente aqui dentro.\n` +
+        L`• Se preferir usar Conta Google, clique em "Abrir no Chrome/Edge" para rodar o ${profile.label} em uma janela limpa e isolada do Chrome/Edge oficial do seu PC.`;
 
     void dialog
       .showMessageBox(this.window, {
         type: 'info',
-        title: `Login com Google — ${game.name} (${profile.label})`,
-        message: `Entrar no ${game.name} com Conta Google`,
+        title: L`Login com Google — ${game.name} (${profile.label})`,
+        message: L`Entrar no ${game.name} com Conta Google`,
         detail,
-        buttons: [`Abrir no Chrome/Edge (${profile.label})`, 'Voltar ao jogo'],
+        buttons: [L`Abrir no Chrome/Edge (${profile.label})`, L`Voltar ao jogo`],
         defaultId: 0,
         cancelId: 1,
       })
@@ -667,7 +668,7 @@ export class PanelManager {
     const panel = this.requirePanel(gameId, profileId);
     const game = this.config.games.find(({ id }) => id === gameId);
     const profile = this.config.profiles.find(({ id }) => id === profileId);
-    if (!game || !profile) throw new Error('Painel inválido');
+    if (!game || !profile) throw new Error(L`Painel inválido`);
     this.removePanel(this.key(gameId, profileId), panel);
     this.createPanel(game, profile, panel.state);
     this.layout();
@@ -687,7 +688,7 @@ export class PanelManager {
 
   private requireProfile(profileId: string): ProfileConfig {
     const profile = this.config.profiles.find(({ id }) => id === profileId);
-    if (!profile) throw new Error('Perfil inválido');
+    if (!profile) throw new Error(L`Perfil inválido`);
     return profile;
   }
 
@@ -697,7 +698,7 @@ export class PanelManager {
 
   private requirePanel(gameId: string, profileId: string): Panel {
     const panel = this.panels.get(this.key(gameId, profileId));
-    if (!panel) throw new Error('Painel indisponível');
+    if (!panel) throw new Error(L`Painel indisponível`);
     return panel;
   }
 
