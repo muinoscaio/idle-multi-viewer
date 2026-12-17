@@ -90,7 +90,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
   {
     id: 'sunflowerland',
     name: 'Sunflower Land',
-    url: 'https://sunflower-land.com/play/',
+    url: 'https://sunflower-land.com/play/?ref=2227165626335136',
     accentColor: '#84cc16',
     category: 'web3',
     description: 'Simulador de fazenda e crafting Web3 na Polygon com comércio entre jogadores.',
