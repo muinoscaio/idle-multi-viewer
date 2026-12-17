@@ -26,7 +26,7 @@ export interface EcoTranslations {
   backpack: string;
   levelXp: string;
   wallet: string;
-  capacity: string;
+  freeCapacity: (oz: string) => string;
   lootAll: string;
   alertsAll: string;
   noLoot: string;
@@ -121,7 +121,7 @@ const PT: EcoTranslations = {
   backpack: 'Mochila',
   levelXp: 'Próximo level',
   wallet: 'Gold',
-  capacity: 'Cap',
+  freeCapacity: (oz) => `${oz} oz livres`,
   lootAll: 'Loot de todos os perfis',
   alertsAll: 'Alertas de todos os perfis',
   noLoot: 'Nenhum loot contado ainda.',
@@ -235,7 +235,7 @@ const EN: EcoTranslations = {
   backpack: 'Backpack',
   levelXp: 'Next level',
   wallet: 'Gold',
-  capacity: 'Cap',
+  freeCapacity: (oz) => `${oz} oz free`,
   lootAll: 'Loot from all profiles',
   alertsAll: 'Alerts from all profiles',
   noLoot: 'No loot counted yet.',
@@ -349,7 +349,7 @@ const ES: EcoTranslations = {
   backpack: 'Mochila',
   levelXp: 'Próximo nivel',
   wallet: 'Gold',
-  capacity: 'Cap',
+  freeCapacity: (oz) => `${oz} oz libres`,
   lootAll: 'Loot de todos los perfiles',
   alertsAll: 'Alertas de todos los perfiles',
   noLoot: 'Todavía no hay loot contado.',

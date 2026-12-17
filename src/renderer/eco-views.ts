@@ -281,7 +281,7 @@ function hunteraVitals(ctx: EcoViewContext, eco: HunteraEcoProfileSnapshot): HTM
     el.append(
       bar(
         t.backpack,
-        `${eco.backpack.usedSlots}/${eco.backpack.totalSlots}${eco.capacity !== null ? ` · ${t.capacity} ${formatCompactNumber(Math.round(eco.capacity / 100))} oz` : ''}`,
+        `${eco.backpack.usedSlots}/${eco.backpack.totalSlots}${eco.freeCapacity !== null ? ` · ${t.freeCapacity(formatCompactNumber(Math.round(eco.freeCapacity / 100)))}` : ''}`,
         pct,
         pct >= 90 ? 'hp' : pct >= 75 ? 'warn' : 'stamina',
       ),

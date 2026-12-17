@@ -92,6 +92,7 @@ export const MESSAGES: Readonly<Record<string, readonly [en: string, es: string]
   "📊 Huntera Eco · Resumo Periódico": ["📊 Huntera Eco · Periodic Summary", "📊 Huntera Eco · Resumen periódico"],
   "Supply baixo: {0} ({1} restantes).": ["Low supply: {0} ({1} left).", "Supply bajo: {0} (quedan {1})."],
   "Mochila quase cheia: {0}/{1} slots ocupados.": ["Backpack almost full: {0}/{1} slots used.", "Mochila casi llena: {0}/{1} espacios ocupados."],
+  "Peso quase no limite: só {0} oz livres.": ["Almost out of capacity: only {0} oz free.", "Casi sin capacidad: solo {0} oz libres."],
   "saiu da hunt": ["left the hunt", "salió de la caza"],
   "morreu": ["died", "murió"],
   "stamina acabou": ["out of stamina", "se acabó la stamina"],

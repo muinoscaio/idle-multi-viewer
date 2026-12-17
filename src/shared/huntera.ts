@@ -231,7 +231,10 @@ export interface HunteraEcoProfileSnapshot {
   experience: number;
   experienceNeeded: number;
   timeToLevelMs: number | null;
+  /** Total capacity in 1/100 oz. */
   capacity: number | null;
+  /** What can still be carried, in 1/100 oz: total minus backpack, satchel and equipment. */
+  freeCapacity: number | null;
   gold: number | null;
   coins: number | null;
   staminaMs: number | null;
@@ -337,6 +340,7 @@ export interface HunteraReducerContext {
   equipmentBySlot: Map<string, HunteraEquipmentEntry>;
   backpackSlots: Array<HunteraSlotItem | null>;
   satchelSlots: Array<HunteraSlotItem | null>;
+  equipmentWeights: Map<string, number>;
   seenInitialStats: boolean;
   seenInitialAnalyzer: boolean;
   seenLootCounts: Map<number, number>;
@@ -546,6 +550,7 @@ export function createEmptyHunteraProfileSnapshot(
     experienceNeeded: 0,
     timeToLevelMs: null,
     capacity: null,
+    freeCapacity: null,
     gold: null,
     coins: null,
     staminaMs: null,
@@ -619,6 +624,7 @@ export function createHunteraReducerContext(): HunteraReducerContext {
     equipmentBySlot: new Map(),
     backpackSlots: [],
     satchelSlots: [],
+    equipmentWeights: new Map(),
     seenInitialStats: false,
     seenInitialAnalyzer: false,
     seenLootCounts: new Map(),
@@ -864,6 +870,20 @@ function parseSlotItem(raw: unknown): HunteraSlotItem | null {
   return { itemId, name, count, weight };
 }
 
+function refreshFreeCapacity(state: HunteraEcoProfileSnapshot, ctx: HunteraReducerContext): void {
+  if (state.capacity === null || ctx.backpackSlots.length === 0) return;
+  let worn = 0;
+  for (const weight of ctx.equipmentWeights.values()) worn += weight;
+  state.freeCapacity = Math.max(0, Math.round(state.capacity - state.backpack.carriedWeight - worn));
+}
+
+/** Weight of one equipped item, or nothing when the slot is empty. */
+function setEquipmentWeight(ctx: HunteraReducerContext, slot: string, raw: unknown): void {
+  const item = parseSlotItem(raw);
+  if (item) ctx.equipmentWeights.set(slot, item.weight * Math.max(1, item.count));
+  else ctx.equipmentWeights.delete(slot);
+}
+
 function rebuildInventorySummary(
   state: HunteraEcoProfileSnapshot,
   ctx: HunteraReducerContext,
@@ -893,6 +913,7 @@ function rebuildInventorySummary(
     totalSlots: ctx.backpackSlots.length,
     carriedWeight: Math.round(carriedWeight * 10) / 10,
   };
+  refreshFreeCapacity(state, ctx);
   state.satchelSupplies = supplies.slice(0, 12);
 }
 
@@ -924,6 +945,24 @@ function checkInventoryAlerts(
       } else if (sup.count > alertsConfig.lowSupplyThreshold + 10) {
         ctx.firedAlertKeys.delete(key);
       }
+    }
+  }
+
+  if (state.freeCapacity !== null) {
+    if (state.freeCapacity < LOW_CAPACITY) {
+      const free = (state.freeCapacity / 100).toFixed(1);
+      pushAlert(
+        state,
+        ctx,
+        triggered,
+        'capacity-low',
+        'backpack-full',
+        `Huntera · ${charLabel}`,
+        L`Peso quase no limite: só ${free} oz livres.`,
+        now,
+      );
+    } else if (state.freeCapacity > LOW_CAPACITY * 2) {
+      ctx.firedAlertKeys.delete('capacity-low');
     }
   }
 
@@ -1012,6 +1051,9 @@ function describeHuntEndReason(reason: HunteraHuntEndReason): string {
   }
 }
 
+/** 20 oz: below this almost any drop is too heavy to pick up. */
+const LOW_CAPACITY = 2_000;
+
 /** Best guess from the last hunting telemetry, for accounts that get no server hunt report. */
 function inferHuntEndReason(
   state: HunteraEcoProfileSnapshot,
@@ -1021,7 +1063,7 @@ function inferHuntEndReason(
   if (state.huntSessionRemainingMs !== null && state.huntSessionRemainingMs <= 5_000) return 'session';
   const { usedSlots, totalSlots } = state.backpack;
   const packFull = totalSlots > 0 && usedSlots >= totalSlots;
-  const noCapacity = state.capacity !== null && state.capacity < 1_000;
+  const noCapacity = state.freeCapacity !== null && state.freeCapacity < LOW_CAPACITY;
   if (ctx.exitOnCapacity && (packFull || noCapacity)) return 'capacity';
   return null;
 }
@@ -1125,6 +1167,7 @@ export function applyHunteraServerMessage(
       );
       if (typeof msg.capacity === 'number' && Number.isFinite(msg.capacity)) {
         state.capacity = Math.max(0, Math.round(msg.capacity));
+        refreshFreeCapacity(state, ctx);
       }
       if (typeof msg.vocation === 'string' || msg.vocation === null) {
         state.vocation = msg.vocation;
@@ -1644,9 +1687,11 @@ export function applyHunteraServerMessage(
 
     case 'player-inventory': {
       ctx.equipmentBySlot.clear();
+      ctx.equipmentWeights.clear();
       if (msg.equipment && typeof msg.equipment === 'object') {
         for (const [slot, item] of Object.entries(msg.equipment as Record<string, unknown>)) {
           const parsedItem = parseEquipmentImbuements(item, slot);
+          setEquipmentWeight(ctx, slot, item);
           if (parsedItem) ctx.equipmentBySlot.set(slot, parsedItem);
         }
       }
@@ -1694,6 +1739,7 @@ export function applyHunteraServerMessage(
             if (!slot) continue;
             eqChanged = true;
             const parsedItem = parseEquipmentImbuements(rec.item, slot);
+            setEquipmentWeight(ctx, slot, rec.item);
             if (parsedItem) ctx.equipmentBySlot.set(slot, parsedItem);
             else ctx.equipmentBySlot.delete(slot);
           } else if (rec.container === 'backpack') {
@@ -1713,6 +1759,7 @@ export function applyHunteraServerMessage(
           }
         }
         if (eqChanged) {
+          refreshFreeCapacity(state, ctx);
           state.imbuements = rebuildImbuementsList(ctx);
           checkImbuementAlerts(state, ctx, triggered, alertsConfig, now);
         }

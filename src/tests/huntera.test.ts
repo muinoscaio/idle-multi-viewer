@@ -733,6 +733,24 @@ describe('huntera idle detection and local analyzer', () => {
     assert.equal(send(city, 7000).length, 1);
   });
 
+  it('computes free capacity like the game and blames it for the return', () => {
+    const { state, send } = setup();
+    send({ type: 'hunt-exit-rules', rules: { outOfCapacity: true } });
+    send(hunt);
+    send({ type: 'player-stats', level: 36, capacity: 196_000 });
+    const gear = (weight: number): Record<string, unknown> => ({ itemId: 1, name: 'armor', count: 1, weight });
+    const alerts = send({
+      type: 'player-inventory',
+      equipment: { armor: gear(20_000) },
+      slots: [gear(150_000), null, null],
+      satchel: [gear(25_523)],
+    });
+    assert.equal(state.freeCapacity, 477);
+    assert.match(alerts.find((a) => a.kind === 'backpack-full')?.message ?? '', /4\.8 oz/);
+    send(city, 5000);
+    assert.equal(state.idle?.reason, 'capacity');
+  });
+
   it('keeps the local tally when the server moves the character within the same hunt', () => {
     const { state, send } = setup();
     send(hunt);
