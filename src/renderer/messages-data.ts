@@ -308,7 +308,6 @@ export const MESSAGES: Readonly<Record<string, readonly [en: string, es: string]
   "Até 4 contas por pessoa e por rede ao mesmo tempo.": ["Up to 4 accounts per person, and per network at the same time.", "Hasta 4 cuentas por persona, y por red al mismo tiempo."],
   "Até 4 contas por pessoa. Todas precisam ser vinculadas no Perfil do jogo.": ["Up to 4 accounts per person. All of them must be linked in the game's Profile page.", "Hasta 4 cuentas por persona. Todas deben vincularse en el Perfil del juego."],
   "Várias contas são permitidas, sem limite definido. É proibido usar uma para alimentar outra.": ["Several accounts are allowed, with no set limit. Using one to feed another is forbidden.", "Se permiten varias cuentas, sin límite definido. Está prohibido usar una para alimentar a otra."],
-  "As regras não definem um limite, mas proíbem usar contas para alimentar outra.": ["The rules set no limit, but forbid using accounts to feed another one.", "Las reglas no definen un límite, pero prohíben usar cuentas para alimentar a otra."],
   "Não encontramos uma regra sobre várias contas. Confirme no jogo antes de usar mais de uma.": ["We found no rule about several accounts. Check with the game before using more than one.", "No encontramos una regla sobre varias cuentas. Confírmalo en el juego antes de usar más de una."],
 
   // Game catalog tags

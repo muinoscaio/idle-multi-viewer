@@ -160,8 +160,8 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     launchMode: 'external',
     keepBackgroundFps: true,
     accounts: {
-      limit: null,
-      note: 'As regras não definem um limite, mas proíbem usar contas para alimentar outra.',
+      limit: 1,
+      note: 'Cada pessoa só pode ter 1 conta.',
     },
   },
 

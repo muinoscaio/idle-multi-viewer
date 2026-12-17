@@ -263,6 +263,7 @@ describe('config store', () => {
   it('keeps the account limit of a catalog game when profiles change later', () => {
     const byId = new Map(GAME_CATALOG.map((g) => [g.id, g.accounts.limit]));
     assert.equal(byId.get('idlemmo'), 1);
+    assert.equal(byId.get('farmricochet'), 1);
     assert.equal(byId.get('uoidle'), 3);
     assert.equal(byId.get('pokeidle'), 4);
     assert.equal(byId.get('huntera'), null);
