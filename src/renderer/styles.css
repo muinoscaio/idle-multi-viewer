@@ -4135,12 +4135,6 @@ select:focus-visible {
   }
 }
 
-.tray-setting-row--select {
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-}
-
 /* Tab drag-and-drop visual feedback & profiles toolbar */
 .game-tab.is-dragging {
   opacity: 0.45;

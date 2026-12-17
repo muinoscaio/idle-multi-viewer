@@ -193,7 +193,7 @@ export const MESSAGES: Readonly<Record<string, readonly [en: string, es: string]
   "Canal inválido. Use um nome de canal ou link da Twitch/Kick.": ["Invalid channel. Use a channel name or a Twitch/Kick link.", "Canal no válido. Usa un nombre de canal o un enlace de Twitch/Kick."],
   "Canal não encontrado": ["Channel not found", "Canal no encontrado"],
   "{0} live(s) hibernada(s) (0 MB de RAM). Clique em Restaurar para reabrir todas.": ["{0} stream(s) hibernated (0 MB of RAM). Click Restore to reopen them all.", "{0} directo(s) hibernado(s) (0 MB de RAM). Haz clic en Restaurar para reabrirlos todos."],
-  "Modo Eco das Lives ativado: bloqueia chat/emotes/avatares e limita FPS oculto mantendo drops ativos.": ["Streams Eco Mode on: blocks chat/emotes/avatars and limits hidden FPS while keeping drops active.", "Modo Eco de Directos activado: bloquea chat/emotes/avatares y limita los FPS ocultos manteniendo los drops activos."],
+  "Modo Eco das Lives ativado: bloqueia chat/emotes/avatares mantendo drops ativos.": ["Streams Eco Mode on: blocks chat/emotes/avatars while keeping drops active.", "Modo Eco de Directos activado: bloquea chat/emotes/avatares manteniendo los drops activos."],
   "Modo Eco das Lives desativado: páginas completas restauradas.": ["Streams Eco Mode off: full pages restored.", "Modo Eco de Directos desactivado: páginas completas restauradas."],
   "Live não encontrada": ["Stream not found", "Directo no encontrado"],
 
@@ -248,7 +248,6 @@ export const MESSAGES: Readonly<Record<string, readonly [en: string, es: string]
   "Perfil inválido": ["Invalid profile", "Perfil no válido"],
   "Perfil inválido.": ["Invalid profile.", "Perfil no válido."],
   "Valor inválido para bandeja": ["Invalid tray value", "Valor no válido para la bandeja"],
-  "Limite de FPS inválido": ["Invalid FPS limit", "Límite de FPS no válido"],
   "Valor inválido para auto-recuperação": ["Invalid auto-recovery value", "Valor no válido para la recuperación automática"],
   "Preferência de inicialização inválida": ["Invalid startup preference", "Preferencia de inicio no válida"],
   "Tema inválido": ["Invalid theme", "Tema no válido"],

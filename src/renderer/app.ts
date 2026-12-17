@@ -474,7 +474,6 @@ class IdleViewerController {
   private readonly toggleMinimizeTray = getRequiredElement<HTMLInputElement>('toggle-minimize-tray');
   private readonly toggleLaunchLogin = getRequiredElement<HTMLInputElement>('toggle-launch-login');
   private readonly toggleAutoRecover = getRequiredElement<HTMLInputElement>('toggle-auto-recover');
-  private readonly selectBgFps = getRequiredElement<HTMLSelectElement>('select-bg-fps');
   private readonly btnExtInstallArchive = getRequiredElement<HTMLButtonElement>('btn-ext-install-archive');
   private readonly btnExtInstallFolder = getRequiredElement<HTMLButtonElement>('btn-ext-install-folder');
   private readonly extensionsListEl = getRequiredElement<HTMLElement>('extensions-list');
@@ -1551,19 +1550,6 @@ class IdleViewerController {
         }),
       );
     });
-    this.selectBgFps.addEventListener('change', () => {
-      const fps = Number(this.selectBgFps.value) as 0 | 5 | 15 | 30;
-      this.runAction(
-        this.api.setBackgroundFps(fps).then(() => {
-          this.showToast(
-            fps === 0
-              ? L`FPS em segundo plano: padrão.`
-              : L`Modo Leve ativado: ${fps} FPS nas abas em segundo plano.`,
-            'info',
-          );
-        }),
-      );
-    });
 
     this.btnExtInstallArchive.addEventListener('click', () => {
       this.runAction(
@@ -2392,7 +2378,6 @@ class IdleViewerController {
     this.toggleMinimizeTray.checked = nextState.config.minimizeToTray !== false;
     this.toggleLaunchLogin.checked = nextState.config.launchAtLogin === true;
     this.toggleAutoRecover.checked = nextState.config.autoRecoverCrashedTabs !== false;
-    this.selectBgFps.value = String(nextState.config.backgroundFps ?? 0);
     const showSettingsModal =
       nextState.modalOpen &&
       !this.pendingDeleteGame &&

@@ -29,7 +29,7 @@ export interface LivesConfig {
   layoutMode: LiveLayoutMode;
   muteByDefault: boolean;
   lowQualityTwitch?: boolean;
-  /** Eco mode for live streams: blocks chat WS/emotes/avatars and caps hidden FPS to 1 while keeping drops/video alive. */
+  /** Eco mode for live streams: blocks chat WS/emotes/avatars while keeping drops/video alive. */
   ecoMode?: boolean;
   maxOpenStreams: number;
   /** Profile ID whose Electron partition is shared by Lives (`null` = isolated `persist:lives`). */

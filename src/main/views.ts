@@ -735,7 +735,6 @@ export class PanelManager {
 
     view.setBounds(bounds);
     view.setVisible(displayed);
-    this.applyBackgroundFrameRate(panel);
     if (parking) {
       parking.contentView.removeChildView(view);
       const children = this.window.contentView.children;
@@ -897,25 +896,6 @@ export class PanelManager {
         update({ isLoading: false, errorText: error.message });
       }
     });
-  }
-
-  private applyBackgroundFrameRate(panel: Panel): void {
-    const wc = panel.view.webContents;
-    if (wc.isDestroyed()) return;
-    const isHidden =
-      !panel.displayed || this.window.isMinimized() || !this.window.isVisible();
-    const bgFps = this.config.backgroundFps ?? 0;
-    const game = this.config.games.find((g) => g.id === panel.state.gameId);
-    let targetFps = 60;
-    if (isHidden && bgFps > 0) {
-      targetFps = game?.keepBackgroundFps ? Math.max(30, bgFps) : bgFps;
-    }
-    try {
-      wc.setFrameRate(targetFps);
-      wc.setBackgroundThrottling(false);
-    } catch {
-      // Ignore if webContents is not ready or platform restricts setFrameRate
-    }
   }
 
   private scheduleCrashAutoRecover(gameId: string, profileId: string): void {

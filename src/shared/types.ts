@@ -65,8 +65,6 @@ export interface GameConfig {
   autoOpenOnStart?: boolean;
 }
 
-export type BackgroundFpsLimit = 0 | 5 | 15 | 30;
-
 export interface AppConfig {
   version: 1;
   activeGameId: string;
@@ -78,7 +76,6 @@ export interface AppConfig {
   language?: AppLanguage;
   lives?: LivesConfig;
   hunteraAlerts?: HunteraEcoAlertsConfig;
-  backgroundFps?: BackgroundFpsLimit;
   autoRecoverCrashedTabs?: boolean;
   launchAtLogin?: boolean;
   launchAtLoginMinimized?: boolean;

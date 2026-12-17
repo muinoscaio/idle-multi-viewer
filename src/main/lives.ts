@@ -765,7 +765,7 @@ export class LiveManager {
     }
     this.notify(
       nextEco
-        ? L`Modo Eco das Lives ativado: bloqueia chat/emotes/avatares e limita FPS oculto mantendo drops ativos.`
+        ? L`Modo Eco das Lives ativado: bloqueia chat/emotes/avatares mantendo drops ativos.`
         : L`Modo Eco das Lives desativado: páginas completas restauradas.`,
       'info',
     );
@@ -942,8 +942,6 @@ export class LiveManager {
 
   private readonly syncLiveEcoRuntime = (): void => {
     const ecoEnabled = this.livesConfig.ecoMode ?? true;
-    const windowHidden =
-      !this.window.isDestroyed() && (this.window.isMinimized() || !this.window.isVisible());
 
     for (const [id, panel] of this.panels) {
       const wc = panel.view.webContents;
@@ -958,13 +956,10 @@ export class LiveManager {
         blockedSet.delete(wc.id);
       }
 
-      const isHidden = !panel.displayed || windowHidden;
-      const targetFps = ecoEnabled && isHidden ? 1 : isFocusedFull ? 60 : 30;
       try {
-        wc.setFrameRate(targetFps);
         wc.setBackgroundThrottling(false);
       } catch {
-        // ignore if platform restricts setFrameRate
+        // ignore if the webContents is not ready
       }
     }
   };

@@ -173,7 +173,7 @@
           id="btn-lives-eco"
           type="button"
           class="ctrl-btn"
-          title="Modo Eco das Lives: bloqueia chat/emotes/avatares na rede e limita FPS oculto para economizar RAM mantendo drops ativos"
+          title="Modo Eco das Lives: bloqueia chat/emotes/avatares na rede para economizar RAM mantendo drops ativos"
         >
           <span class="btn-label" id="lives-eco-label">⚡ Eco ✓</span>
         </button>
@@ -873,18 +873,6 @@
                   <strong>Mostrar a aba Lives</strong> — ao desligar, as lives abertas são fechadas e param de usar memória. Seus logins e canais fixados continuam salvos.
                 </span>
               </label>
-
-              <div class="tray-setting-row tray-setting-row--select">
-                <span>
-                  <strong>🌿 Modo Leve (FPS em abas de fundo)</strong> — limita a renderização das abas ocultas sem pausar timers nem WebSockets, reduzindo CPU e GPU.
-                </span>
-                <select id="select-bg-fps" class="lives-select" aria-label="Limite de FPS em segundo plano">
-                  <option value="0">Padrão (sem limite)</option>
-                  <option value="30">30 FPS em fundo</option>
-                  <option value="15">15 FPS (recomendado)</option>
-                  <option value="5">5 FPS (economia máxima)</option>
-                </select>
-              </div>
 
               <div class="profiles-toolbar-row">
                 <button id="btn-add-profile" type="button" class="btn btn-secondary btn-sm">
