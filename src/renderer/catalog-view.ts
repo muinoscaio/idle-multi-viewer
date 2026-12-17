@@ -21,6 +21,8 @@ interface CatalogStrings {
   opensOutside: string;
   accountsChip: (limit: number | null) => string;
   accountsTitle: (limit: number | null) => string;
+  accountsUnknownChip: string;
+  accountsUnknownTitle: string;
   accountsChecked: (date: string) => string;
   overLimit: (used: number, limit: number) => string;
   added: (game: string) => string;
@@ -53,6 +55,8 @@ const STRINGS: Record<AppLanguage, CatalogStrings> = {
     accountsChip: (limit) => (limit === null ? 'sem limite definido' : limit === 1 ? '1 conta' : `até ${limit} contas`),
     accountsTitle: (limit) =>
       limit === null ? 'Contas: sem limite definido' : limit === 1 ? 'Só 1 conta' : `Até ${limit} contas`,
+    accountsUnknownChip: 'contas: confirme no jogo',
+    accountsUnknownTitle: 'Contas: confirme no jogo',
     accountsChecked: (date) => `Regra do jogo conferida em ${date}. Ela pode mudar.`,
     overLimit: (used, limit) =>
       `Você usa ${used} perfis neste jogo, mas o limite é ${limit}. Desligue os extras na barra de baixo.`,
@@ -84,6 +88,8 @@ const STRINGS: Record<AppLanguage, CatalogStrings> = {
     accountsChip: (limit) => (limit === null ? 'no set limit' : limit === 1 ? '1 account' : `up to ${limit} accounts`),
     accountsTitle: (limit) =>
       limit === null ? 'Accounts: no set limit' : limit === 1 ? 'Only 1 account' : `Up to ${limit} accounts`,
+    accountsUnknownChip: 'accounts: check the game',
+    accountsUnknownTitle: 'Accounts: check with the game',
     accountsChecked: (date) => `Game rule checked on ${date}. It may change.`,
     overLimit: (used, limit) =>
       `You use ${used} profiles in this game, but the limit is ${limit}. Turn the extra ones off in the bottom bar.`,
@@ -115,6 +121,8 @@ const STRINGS: Record<AppLanguage, CatalogStrings> = {
     accountsChip: (limit) => (limit === null ? 'sin límite definido' : limit === 1 ? '1 cuenta' : `hasta ${limit} cuentas`),
     accountsTitle: (limit) =>
       limit === null ? 'Cuentas: sin límite definido' : limit === 1 ? 'Solo 1 cuenta' : `Hasta ${limit} cuentas`,
+    accountsUnknownChip: 'cuentas: confirma en el juego',
+    accountsUnknownTitle: 'Cuentas: confirma en el juego',
     accountsChecked: (date) => `Regla del juego revisada el ${date}. Puede cambiar.`,
     overLimit: (used, limit) =>
       `Usas ${used} perfiles en este juego, pero el límite es ${limit}. Desactiva los extras en la barra inferior.`,
@@ -335,7 +343,15 @@ export class CatalogView {
         game
           ? el('span', 'is-installed', `✓ ${this.strings.inHub}`)
           : el('span', '', entry.tags.map((tag) => translate(tag)).join(' · ')),
-        el('span', 'cat-accounts', `👥 ${this.strings.accountsChip(entry.accounts.limit)}`),
+        el(
+          'span',
+          'cat-accounts',
+          `👥 ${
+            entry.accounts.unconfirmed
+              ? this.strings.accountsUnknownChip
+              : this.strings.accountsChip(entry.accounts.limit)
+          }`,
+        ),
       ),
     );
     main.type = 'button';
@@ -388,9 +404,15 @@ export class CatalogView {
       el(
         'div',
         'cat-rule',
-        el('strong', '', `👥 ${t.accountsTitle(limit)}`),
+        el(
+          'strong',
+          '',
+          `👥 ${entry.accounts.unconfirmed ? t.accountsUnknownTitle : t.accountsTitle(limit)}`,
+        ),
         el('p', '', translate(entry.accounts.note)),
-        el('small', '', t.accountsChecked(this.formatDate(this.rulesCheckedAt))),
+        entry.accounts.unconfirmed
+          ? null
+          : el('small', '', t.accountsChecked(this.formatDate(this.rulesCheckedAt))),
       ),
       game && limit !== null && game.profileIds.length > limit
         ? el('p', 'cat-note', t.overLimit(game.profileIds.length, limit))
