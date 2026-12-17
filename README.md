@@ -24,6 +24,9 @@ Hub desktop multi-perfil em **Electron + TypeScript** para rodar, organizar e al
 
 ## Principais recursos
 
+- **🔍 Zoom salvo e CraftIdle no catálogo (`v1.4.6`):**
+  - O zoom de cada jogo e de cada tela fica salvo e volta igual ao reabrir o hub.
+  - **CraftIdle** no catálogo, que agora tem 22 jogos.
 - **🎮 Catálogo de jogos, Resumo de todas as contas e Modo Eco no MisterFC (`v1.4.5`):**
   - **Aba `Catálogo` com 21 jogos:** capa, busca e filtros (Idle, MMO global, Web3). Escolha os perfis e o jogo vira uma aba. Cada jogo mostra **quantas contas a regra dele permite**, e o hub respeita esse limite ao adicionar. Dá para ocultar as abas Catálogo e Lives em **⚙ Configurar**.
   - **`📊 Resumo` no Huntera e no PokeIdle:** todas as contas em uma tela só, com situação, XP/h, ganhos e alertas.
