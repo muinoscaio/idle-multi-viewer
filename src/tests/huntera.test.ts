@@ -691,3 +691,101 @@ describe('huntera helpers and formatters', () => {
     assert.equal(anAlerts2.some((a) => a.kind === 'rare-loot'), true);
   });
 });
+
+describe('huntera idle detection and local analyzer', () => {
+  const t0 = 1_750_000_000_000;
+  const setup = () => {
+    const state = createEmptyHunteraProfileSnapshot('profile-1', true);
+    state.characterName = 'Muinos';
+    const ctx = createHunteraReducerContext();
+    const cfg = createDefaultHunteraAlertsConfig();
+    const send = (msg: Record<string, unknown>, at = 0) =>
+      applyHunteraServerMessage(state, msg, ctx, cfg, t0 + at);
+    send({ type: 'welcome', playerId: 42 });
+    return { state, send };
+  };
+  const hunt = { type: 'instance-enter', instanceId: 'mummy-hunt-1', scenarioId: 'mummy-hunt' };
+  const city = { type: 'instance-enter', instanceId: 'main-city-1', scenarioId: 'main-city' };
+
+  it('warns once when Eco connects to a character already in the city', () => {
+    const { state, send } = setup();
+    assert.equal(send(city).length, 1);
+    assert.equal(state.idle?.place, 'city');
+    assert.equal(send(city, 1000).length, 0);
+  });
+
+  it('alerts on every return to the city, with the likely reason', () => {
+    const { state, send } = setup();
+    send(hunt);
+    send({ type: 'player-stats', level: 30, staminaMs: 0 });
+    const [first] = send(city, 5000);
+    assert.equal(first?.kind, 'hunt-stopped');
+    assert.match(first?.message ?? '', /provável: stamina acabou/);
+    assert.deepEqual(state.idle, {
+      place: 'city',
+      since: t0 + 5000,
+      huntName: 'Mummy Hunt',
+      reason: 'stamina',
+      reasonConfirmed: false,
+    });
+    send({ ...hunt, instanceId: 'mummy-hunt-2' }, 6000);
+    assert.equal(state.idle, null);
+    assert.equal(send(city, 7000).length, 1);
+  });
+
+  it('uses the official hunt report in either order and tolerates a locked one', () => {
+    const report = { type: 'hunt-report', atExit: true, locked: false, report: { reason: 'session' } };
+    for (const order of [[report, city], [city, report]]) {
+      const { state, send } = setup();
+      send(hunt);
+      for (const msg of order) send(msg, 1000);
+      assert.equal(state.idle?.reason, 'session');
+      assert.equal(state.idle?.reasonConfirmed, true);
+    }
+    const { state, send } = setup();
+    send(hunt);
+    send({ type: 'hunt-report', atExit: true, locked: true, report: null });
+    assert.equal(state.isHunting, true);
+  });
+
+  it('stops showing the hunt after a death, without a second alert on revive', () => {
+    const { state, send } = setup();
+    send(hunt);
+    assert.equal(send({ type: 'player-died', killer: 'Mummy', reviveDelayMs: 0 }, 1000).length, 1);
+    assert.equal(state.isHunting, false);
+    assert.equal(state.idle?.place, 'dead');
+    assert.equal(send({ type: 'player-died', reviveDelayMs: 0 }, 60_000).length, 0);
+    assert.equal(send(city, 61_000).length, 0);
+    assert.equal(state.idle?.place, 'city');
+    assert.equal(state.idle?.reason, 'died');
+  });
+
+  it('tallies kills, XP and loot locally until the server analyzer shows up', () => {
+    const { state, send } = setup();
+    send({ type: 'item-values', npc: [[3429, 800]] });
+    send({ type: 'bestiary-progress', kills: { mummy: 263, rat: 10 }, total: 270, killsRequired: 2500 });
+    send(hunt);
+    send({ type: 'experience-gain', playerId: 42, value: 392 }, 30_000);
+    send({ type: 'experience-gain', playerId: 7, value: 9999 }, 30_000);
+    send({ type: 'loot-drop', item: { itemId: 3031, name: 'gold coin', count: 80 } }, 30_000);
+    send({ type: 'loot-drop', item: { itemId: 3429, name: 'black shield', count: 1 } }, 30_000);
+    send({ type: 'bestiary-progress', kills: { mummy: 264 }, total: 270 }, 60_000);
+    assert.equal(state.analyzer.source, 'local');
+    assert.equal(state.analyzer.kills, 1);
+    assert.equal(state.analyzer.experience, 392);
+    assert.equal(state.analyzer.xpPerHour, 392 * 60);
+    assert.equal(state.analyzer.lootValue, 880);
+    assert.equal(state.analyzer.topLoot[0]?.name, 'black shield');
+
+    // Reconnecting into the same instance keeps the tally.
+    send({ type: 'welcome', playerId: 42 }, 61_000);
+    send(hunt, 61_000);
+    send({ type: 'experience-gain', playerId: 42, value: 8 }, 62_000);
+    assert.equal(state.analyzer.experience, 400);
+
+    send({ type: 'hunt-analyzer-update', startedAt: t0, durationMs: 3_600_000, kills: 5, experience: 1000 }, 63_000);
+    send({ type: 'experience-gain', playerId: 42, value: 392 }, 64_000);
+    assert.equal(state.analyzer.source, 'server');
+    assert.equal(state.analyzer.experience, 1000);
+  });
+});

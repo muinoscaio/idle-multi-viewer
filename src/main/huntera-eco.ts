@@ -31,6 +31,9 @@ const RECONNECT_BASE_MS = 3_500;
 const RECONNECT_MAX_MS = 30_000;
 const SUPERSEDED_CLOSE_CODES = new Set([4000, 4001, 4002]);
 const EMIT_THROTTLE_MS = 650;
+/** The server answers every 5s ping; silence this long means a dead socket. */
+const SILENT_SOCKET_MS = 25_000;
+const CONNECTION_LOST_ALERT_MS = 60_000;
 
 interface EcoSession {
   profileId: string;
@@ -40,6 +43,8 @@ interface EcoSession {
   pingTimer: NodeJS.Timeout | null;
   reconnectTimer: NodeJS.Timeout | null;
   reconnectAttempts: number;
+  lostTimer: NodeJS.Timeout | null;
+  everConnected: boolean;
   generation: number;
   disposed: boolean;
 }
@@ -96,6 +101,7 @@ function resolveHunteraWsUrl(rawUrl: string): string {
 const DISCORD_COLORS: Record<HunteraAlertKind, number> = {
   death: 0xef4444,
   'hunt-stopped': 0xf97316,
+  'connection-lost': 0xef4444,
   'low-stamina': 0xf59e0b,
   'prey-ending': 0xeab308,
   'imbuement-ending': 0xeab308,
@@ -131,6 +137,7 @@ export class HunteraEcoManager {
     for (const [profileId, session] of this.sessions) {
       profiles[profileId] = {
         ...session.state,
+        idle: session.state.idle ? { ...session.state.idle } : null,
         skills: [...session.state.skills],
         backpack: { ...session.state.backpack },
         satchelSupplies: [...session.state.satchelSupplies],
@@ -334,6 +341,8 @@ export class HunteraEcoManager {
         pingTimer: null,
         reconnectTimer: null,
         reconnectAttempts: 0,
+        lostTimer: null,
+        everConnected: false,
         generation: 0,
         disposed: false,
       };
@@ -442,6 +451,10 @@ export class HunteraEcoManager {
       }
 
       if (!charsRes.ok) {
+        if (session.everConnected) {
+          this.scheduleReconnect(session, gen, `Falha ao listar personagens (HTTP ${charsRes.status}).`);
+          return;
+        }
         session.state.status = 'error';
         session.state.errorMessage = `Falha ao listar personagens (HTTP ${charsRes.status}).`;
         this.emitNow();
@@ -553,6 +566,10 @@ export class HunteraEcoManager {
           continue;
         }
 
+        if (session.everConnected) {
+          this.scheduleReconnect(session, gen, `Ticket recusado (HTTP ${ticketRes.status}).`);
+          return;
+        }
         session.state.status = 'error';
         session.state.errorMessage =
           typeof body.error === 'string' && body.error.trim()
@@ -563,6 +580,10 @@ export class HunteraEcoManager {
       }
 
       if (!ticketData?.ticket || !ticketData.websocketUrl) {
+        if (session.everConnected) {
+          this.scheduleReconnect(session, gen, 'Servidor ocupado ao salvar o personagem.');
+          return;
+        }
         session.state.status = 'error';
         session.state.errorMessage = 'Servidor ocupado ao salvar o personagem. Tente reconectar.';
         this.emitNow();
@@ -608,6 +629,8 @@ export class HunteraEcoManager {
 
       const ticket = ticketData.ticket;
       let lastPingSentAt = 0;
+      let lastFrameAt = Date.now();
+      let closed = false;
       let loggedFirstFrame = false;
 
       ws.addEventListener('open', () => {
@@ -616,7 +639,7 @@ export class HunteraEcoManager {
           return;
         }
         console.warn('[huntera-eco] ws open:', wsTargetLog, 'profile:', profile.id);
-        session.reconnectAttempts = 0;
+        lastFrameAt = Date.now();
         session.state.status = 'connected';
         session.state.errorMessage = null;
         session.state.updatedAt = Date.now();
@@ -641,6 +664,11 @@ export class HunteraEcoManager {
 
         session.pingTimer = setInterval(() => {
           if (session.socket !== ws || ws.readyState !== WebSocket.OPEN) return;
+          if (Date.now() - lastFrameAt > SILENT_SOCKET_MS) {
+            handleClose(1006, 'sem resposta do servidor');
+            ws.close();
+            return;
+          }
           lastPingSentAt = Date.now();
           try {
             ws.send(encodeHunteraClientFrame('ping', { t: lastPingSentAt }));
@@ -661,7 +689,13 @@ export class HunteraEcoManager {
         if (!(data instanceof ArrayBuffer) && !(data instanceof Uint8Array)) return;
 
         const frames = decodeHunteraServerFrames(data, inflateRaw);
+        lastFrameAt = Date.now();
         if (frames.length === 0) return;
+        if (!session.everConnected || session.reconnectAttempts > 0 || session.lostTimer) {
+          session.everConnected = true;
+          session.reconnectAttempts = 0;
+          this.clearLostTimer(session);
+        }
 
         if (!loggedFirstFrame) {
           loggedFirstFrame = true;
@@ -719,61 +753,84 @@ export class HunteraEcoManager {
         );
       });
 
-      ws.addEventListener('close', (event) => {
-        console.warn(
-          '[huntera-eco] ws close:',
-          wsTargetLog,
-          'code=',
-          event.code,
-          'reason=',
-          event.reason || '(none)',
-        );
+      const handleClose = (code: number, reason: string): void => {
+        if (closed) return;
+        closed = true;
+        console.warn('[huntera-eco] ws close:', wsTargetLog, 'code=', code, 'reason=', reason || '(none)');
+        // Only this socket's resources: a newer connection may already own the session.
+        if (session.socket !== ws) return;
         if (session.pingTimer) {
           clearInterval(session.pingTimer);
           session.pingTimer = null;
         }
-        if (session.socket === ws) {
-          session.socket = null;
-        }
-        if (session.generation !== gen || session.disposed || !session.state.enabled) {
-          return;
-        }
+        session.socket = null;
+        if (session.generation !== gen || session.disposed || !session.state.enabled) return;
 
-        session.state.latencyMs = null;
-
-        if (SUPERSEDED_CLOSE_CODES.has(event.code)) {
+        if (SUPERSEDED_CLOSE_CODES.has(code)) {
+          this.clearLostTimer(session);
+          session.state.latencyMs = null;
           session.state.status = 'superseded';
-          session.state.errorMessage =
-            'Esta conta conectou em outro lugar (código ' + event.code + ').';
+          session.state.errorMessage = `Esta conta conectou em outro lugar (código ${code}).`;
           this.emitNow();
           return;
         }
-
-        session.state.status = 'connecting';
-        session.state.errorMessage = event.reason || `Reconectando (código ${event.code})...`;
-        this.emitNow();
-
-        const delay = Math.min(
-          RECONNECT_MAX_MS,
-          RECONNECT_BASE_MS * Math.pow(1.6, session.reconnectAttempts),
-        );
-        session.reconnectAttempts += 1;
-        session.reconnectTimer = setTimeout(() => {
-          session.reconnectTimer = null;
-          if (session.generation !== gen || session.disposed || !session.state.enabled) return;
-          const currentProfile = this.getProfiles().find((p) => p.id === session.profileId);
-          if (currentProfile) {
-            void this.connectSession(session, currentProfile, gen);
-          }
-        }, delay);
-      });
+        this.scheduleReconnect(session, gen, reason || `Reconectando (código ${code})...`);
+      };
+      ws.addEventListener('close', (event) => handleClose(event.code, event.reason));
     } catch (error) {
       if (session.generation !== gen || session.disposed) return;
+      const message = error instanceof Error ? error.message : 'Erro ao conectar no Huntera.';
+      if (session.everConnected) {
+        this.scheduleReconnect(session, gen, message);
+        return;
+      }
       session.state.status = 'error';
-      session.state.errorMessage =
-        error instanceof Error ? error.message : 'Erro ao conectar no Huntera.';
+      session.state.errorMessage = message;
       this.emitNow();
     }
+  }
+
+  private scheduleReconnect(session: EcoSession, gen: number, message: string): void {
+    session.state.latencyMs = null;
+    session.state.status = 'connecting';
+    session.state.errorMessage = message;
+    this.emitNow();
+
+    if (session.everConnected && !session.lostTimer) {
+      session.lostTimer = setTimeout(() => {
+        if (session.generation !== gen || session.disposed || !session.state.enabled) return;
+        const now = Date.now();
+        const alert: HunteraAlertItem = {
+          id: `connection-lost-${now}`,
+          kind: 'connection-lost',
+          title: `🔌 Huntera · ${session.state.characterName ?? session.profileId} sem conexão`,
+          message: 'O Eco está sem conexão há mais de 1 min. O personagem pode ter voltado para a cidade.',
+          timestamp: now,
+        };
+        if (!this.alertsConfig.enabled) return;
+        session.state.recentAlerts = [alert, ...session.state.recentAlerts].slice(0, 8);
+        this.dispatchOsAlerts(session.profileId, [alert], session.state);
+        this.emitNow();
+      }, CONNECTION_LOST_ALERT_MS);
+    }
+
+    const delay = Math.min(
+      RECONNECT_MAX_MS,
+      RECONNECT_BASE_MS * Math.pow(1.6, session.reconnectAttempts),
+    );
+    session.reconnectAttempts += 1;
+    if (session.reconnectTimer) clearTimeout(session.reconnectTimer);
+    session.reconnectTimer = setTimeout(() => {
+      session.reconnectTimer = null;
+      if (session.generation !== gen || session.disposed || !session.state.enabled) return;
+      const profile = this.getProfiles().find((p) => p.id === session.profileId);
+      if (profile) void this.connectSession(session, profile, gen);
+    }, delay);
+  }
+
+  private clearLostTimer(session: EcoSession): void {
+    if (session.lostTimer) clearTimeout(session.lostTimer);
+    session.lostTimer = null;
   }
 
   private dispatchOsAlerts(
@@ -886,6 +943,7 @@ export class HunteraEcoManager {
   }
 
   private closeSocketOnly(session: EcoSession): void {
+    this.clearLostTimer(session);
     if (session.pingTimer) {
       clearInterval(session.pingTimer);
       session.pingTimer = null;

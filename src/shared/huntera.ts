@@ -29,11 +29,14 @@ export const HUNTERA_SERVER_OPCODE_TO_TYPE: ReadonlyMap<number, string> = new Ma
   [40, 'hunt-analyzer-session'],
   [41, 'hunt-analyzer-update'],
   [42, 'hunt-catalog'],
+  [43, 'hunt-exit-rules'],
   [46, 'hunt-leave-pending'],
   [47, 'hunt-pending'],
   [54, 'instance-enter'],
   [55, 'inventory-delta'],
+  [57, 'item-values'],
   [58, 'login-queued'],
+  [60, 'loot-drop'],
   [72, 'party-update'],
   [73, 'player-died'],
   [74, 'player-inventory'],
@@ -46,6 +49,7 @@ export const HUNTERA_SERVER_OPCODE_TO_TYPE: ReadonlyMap<number, string> = new Ma
   [167, 'dps-breakdown'],
   [184, 'player-vitals'],
   [191, 'boss-route'],
+  [199, 'hunt-report'],
   [208, 'twitch-state'],
   [216, 'hunt-route-run'],
 ]);
@@ -63,6 +67,7 @@ export type HunteraEcoStatus =
 export type HunteraAlertKind =
   | 'death'
   | 'hunt-stopped'
+  | 'connection-lost'
   | 'low-stamina'
   | 'prey-ending'
   | 'imbuement-ending'
@@ -182,6 +187,26 @@ export interface HunteraEcoAlertsConfig {
   universalNotificationsDiscord: boolean;
 }
 
+export type HunteraHuntEndReason =
+  | 'left'
+  | 'died'
+  | 'stamina'
+  | 'session'
+  | 'gold'
+  | 'capacity'
+  | 'party'
+  | 'loggedOut';
+
+/** Why/where the character is standing still (null while hunting or before the first snapshot). */
+export interface HunteraIdleSummary {
+  place: 'city' | 'training' | 'dead';
+  since: number;
+  huntName: string | null;
+  reason: HunteraHuntEndReason | null;
+  /** True when the server stated the reason; false when inferred from the last telemetry. */
+  reasonConfirmed: boolean;
+}
+
 export interface HunteraEcoProfileSnapshot {
   profileId: string;
   enabled: boolean;
@@ -216,6 +241,7 @@ export interface HunteraEcoProfileSnapshot {
   huntName: string | null;
   ambience: string | null;
   isHunting: boolean;
+  idle: HunteraIdleSummary | null;
   skills: HunteraSkillSummary[];
   backpack: {
     usedSlots: number;
@@ -224,6 +250,8 @@ export interface HunteraEcoProfileSnapshot {
   };
   satchelSupplies: HunteraSupplySummary[];
   analyzer: {
+    /** 'local' = tallied here from kill/XP/loot events since Eco connected (no server analyzer). */
+    source: 'server' | 'local';
     startedAt: number | null;
     durationMs: number;
     kills: number;
@@ -311,6 +339,22 @@ export interface HunteraReducerContext {
   seenInitialAnalyzer: boolean;
   seenLootCounts: Map<number, number>;
   firedAlertKeys: Set<string>;
+  seenInstance: boolean;
+  instanceId: string | null;
+  /** Official reason received before the city instance itself. */
+  pendingEndReason: HunteraHuntEndReason | null;
+  bestiaryBaselineSeen: boolean;
+  exitOnCapacity: boolean;
+  npcValues: Map<number, number>;
+  serverAnalyzer: boolean;
+  localAnalyzer: HunteraLocalAnalyzer;
+}
+
+export interface HunteraLocalAnalyzer {
+  startedAt: number | null;
+  kills: number;
+  experience: number;
+  loot: Map<number, HunteraAnalyzerItem>;
 }
 
 const DISCORD_WEBHOOK_RE =
@@ -442,7 +486,13 @@ export function buildHunteraDigestEmbed(
     totalProfitH += p.analyzer.profitPerHour;
     const sign = p.analyzer.profitPerHour >= 0 ? '+' : '';
     const charTitle = `${p.characterName ?? p.profileId}${p.level !== null ? ` (Lv ${p.level})` : ''}`;
-    const loc = p.isHunting ? `⚔ ${p.huntName ?? 'Hunt'}` : '🏠 Cidade';
+    const loc = p.isHunting
+      ? `⚔ ${p.huntName ?? 'Hunt'}`
+      : p.idle?.place === 'dead'
+        ? '☠ Morto'
+        : p.idle?.place === 'training'
+          ? '🎯 Treinando'
+          : '🏠 Cidade';
     const stam = p.staminaMs !== null ? formatHunteraDurationMs(p.staminaMs) : '—';
     const ttl = p.timeToLevelMs !== null ? ` · Próx. Lv ~${formatHunteraDurationMs(p.timeToLevelMs)}` : '';
     fields.push({
@@ -506,6 +556,7 @@ export function createEmptyHunteraProfileSnapshot(
     huntName: null,
     ambience: null,
     isHunting: false,
+    idle: null,
     skills: [],
     backpack: {
       usedSlots: 0,
@@ -514,6 +565,7 @@ export function createEmptyHunteraProfileSnapshot(
     },
     satchelSupplies: [],
     analyzer: {
+      source: 'local',
       startedAt: null,
       durationMs: 0,
       kills: 0,
@@ -554,6 +606,10 @@ export function createEmptyHunteraProfileSnapshot(
   };
 }
 
+function createLocalAnalyzer(startedAt: number | null = null): HunteraLocalAnalyzer {
+  return { startedAt, kills: 0, experience: 0, loot: new Map() };
+}
+
 export function createHunteraReducerContext(): HunteraReducerContext {
   return {
     catalogById: new Map(),
@@ -566,6 +622,14 @@ export function createHunteraReducerContext(): HunteraReducerContext {
     seenInitialAnalyzer: false,
     seenLootCounts: new Map(),
     firedAlertKeys: new Set(),
+    seenInstance: false,
+    instanceId: null,
+    pendingEndReason: null,
+    bestiaryBaselineSeen: false,
+    exitOnCapacity: false,
+    npcValues: new Map(),
+    serverAnalyzer: false,
+    localAnalyzer: createLocalAnalyzer(),
   };
 }
 
@@ -916,6 +980,72 @@ function pushAlert(
   state.recentAlerts = [item, ...state.recentAlerts].slice(0, 8);
 }
 
+const HUNT_END_REASON_PT: Record<HunteraHuntEndReason, string> = {
+  left: 'saiu da hunt',
+  died: 'morreu',
+  stamina: 'stamina acabou',
+  session: 'sessão grátis acabou',
+  gold: 'gold acabando',
+  capacity: 'capacidade/mochila cheia',
+  party: 'party voltou',
+  loggedOut: 'conexão caiu',
+};
+
+const HUNT_END_REASONS = new Set<string>(Object.keys(HUNT_END_REASON_PT));
+
+/** Best guess from the last hunting telemetry, for accounts that get no server hunt report. */
+function inferHuntEndReason(
+  state: HunteraEcoProfileSnapshot,
+  ctx: HunteraReducerContext,
+): HunteraHuntEndReason | null {
+  if (state.staminaMs !== null && state.staminaMs <= 5_000) return 'stamina';
+  if (state.huntSessionRemainingMs !== null && state.huntSessionRemainingMs <= 5_000) return 'session';
+  const { usedSlots, totalSlots } = state.backpack;
+  const packFull = totalSlots > 0 && usedSlots >= totalSlots;
+  const noCapacity = state.capacity !== null && state.capacity < 1_000;
+  if (ctx.exitOnCapacity && (packFull || noCapacity)) return 'capacity';
+  return null;
+}
+
+/** Recomputes the analyzer from locally tallied events when the server sends no analyzer. */
+function refreshLocalAnalyzer(
+  state: HunteraEcoProfileSnapshot,
+  ctx: HunteraReducerContext,
+  now: number,
+): void {
+  const local = ctx.localAnalyzer;
+  if (ctx.serverAnalyzer || !state.isHunting || local.startedAt === null) return;
+  const durationMs = Math.max(0, now - local.startedAt);
+  // Rates over a few seconds are meaningless; wait for a minute of data.
+  const hours = durationMs >= 60_000 ? durationMs / 3_600_000 : 0;
+  const items = [...local.loot.values()].sort((a, b) => b.value - a.value);
+  const lootValue = items.reduce((sum, item) => sum + item.value, 0);
+  const xpPerHour = hours > 0 ? Math.round(local.experience / hours) : 0;
+  state.analyzer = {
+    source: 'local',
+    startedAt: local.startedAt,
+    durationMs,
+    kills: local.kills,
+    experience: local.experience,
+    rawExperience: 0,
+    xpPerHour,
+    rawXpPerHour: 0,
+    lootValue,
+    waste: 0,
+    balance: lootValue,
+    profitPerHour: hours > 0 ? Math.round(lootValue / hours) : 0,
+    topLoot: items.slice(0, 8).map((item) => ({ ...item })),
+    topSupplies: [],
+  };
+  state.timeToLevelMs = computeTimeToLevelMs(state.experience, state.experienceNeeded, xpPerHour);
+}
+
+const COIN_VALUES: ReadonlyMap<number, number> = new Map([
+  [3031, 1],
+  [3035, 100],
+  [3043, 10_000],
+]);
+
 /**
  * Pure state reducer applying a decoded Huntera server message to a profile's
  * Eco Mode telemetry snapshot, returning any newly triggered alerts.
@@ -934,8 +1064,19 @@ export function applyHunteraServerMessage(
   switch (type) {
     case 'welcome': {
       if (typeof msg.playerId === 'number') {
+        if (state.playerId !== null && state.playerId !== msg.playerId) {
+          // Another character: nothing from the previous one may leak into its alerts.
+          state.isHunting = false;
+          state.idle = null;
+          ctx.seenInstance = false;
+          ctx.instanceId = null;
+          ctx.seenInitialStats = false;
+          ctx.firedAlertKeys.clear();
+        }
         state.playerId = msg.playerId;
       }
+      // A fresh login resends the full bestiary as a new baseline.
+      ctx.bestiaryBaselineSeen = false;
       state.updatedAt = now;
       break;
     }
@@ -1078,6 +1219,7 @@ export function applyHunteraServerMessage(
         );
       }
       ctx.seenInitialStats = true;
+      refreshLocalAnalyzer(state, ctx, now);
 
       if (alertsConfig.enabled && state.staminaMs !== null && state.isHunting) {
         const thresholdMs = alertsConfig.staminaThresholdMin * 60_000;
@@ -1154,7 +1296,14 @@ export function applyHunteraServerMessage(
     case 'instance-enter': {
       const prevHunting = state.isHunting;
       const prevHuntName = state.huntName;
+      const prevIdle = state.idle;
+      const firstInstance = !ctx.seenInstance;
+      ctx.seenInstance = true;
       const scenarioId = asNonEmptyString(msg.scenarioId);
+      const instanceId = asNonEmptyString(msg.instanceId);
+      const sameInstance =
+        instanceId !== null && instanceId === ctx.instanceId && scenarioId === state.scenarioId;
+      ctx.instanceId = instanceId;
       state.scenarioId = scenarioId;
       state.ambience = asNonEmptyString(msg.ambience);
       state.isHunting = Boolean(scenarioId && !NON_HUNT_SCENARIOS.has(scenarioId));
@@ -1167,23 +1316,129 @@ export function applyHunteraServerMessage(
       state.bestiary.currentHuntMonsters = rebuildCurrentHuntMonsters(state, ctx);
       state.updatedAt = now;
 
-      if (alertsConfig.enabled && prevHunting && !state.isHunting) {
+      const officialReason = ctx.pendingEndReason;
+      ctx.pendingEndReason = null;
+
+      if (state.isHunting) {
+        state.idle = null;
+        ctx.firedAlertKeys.delete('idle');
+        if (!sameInstance || ctx.localAnalyzer.startedAt === null) {
+          ctx.localAnalyzer = createLocalAnalyzer(now);
+          refreshLocalAnalyzer(state, ctx, now);
+        }
+        break;
+      }
+
+      const place = scenarioId === 'training-ground' ? 'training' : 'city';
+      if (!prevHunting && prevIdle) {
+        // Revived after a death, or walked between city and training: keep the original story.
+        state.idle = { ...prevIdle, place };
+        break;
+      }
+      const reason = prevHunting ? (officialReason ?? inferHuntEndReason(state, ctx)) : null;
+      state.idle = {
+        place,
+        since: now,
+        huntName: prevHunting ? prevHuntName : null,
+        reason,
+        reasonConfirmed: reason !== null && officialReason !== null,
+      };
+      if (alertsConfig.enabled && (prevHunting || firstInstance)) {
+        const where = place === 'training' ? 'está treinando' : 'voltou para a cidade';
+        const why = reason ? ` Motivo${officialReason ? '' : ' provável'}: ${HUNT_END_REASON_PT[reason]}.` : '';
         pushAlert(
           state,
           ctx,
           triggered,
-          `hunt-stopped:${prevHuntName ?? 'hunt'}`,
+          'idle',
           'hunt-stopped',
-          `Huntera · ${charLabel}`,
-          prevHuntName
-            ? `Caçada encerrada (${prevHuntName}) — personagem voltou para a cidade.`
-            : 'Caçada encerrada — personagem voltou para a cidade.',
+          `🏠 Huntera · ${charLabel} parou de caçar`,
+          prevHunting
+            ? `Caçada encerrada${prevHuntName ? ` (${prevHuntName})` : ''} — personagem ${where}.${why}`
+            : place === 'training'
+              ? 'Personagem está treinando, fora de hunt.'
+              : 'Personagem está parado na cidade, fora de hunt.',
           now,
         );
-      } else if (state.isHunting) {
-        for (const k of [...ctx.firedAlertKeys]) {
-          if (k.startsWith('hunt-stopped:')) ctx.firedAlertKeys.delete(k);
+      }
+      break;
+    }
+
+    case 'hunt-report': {
+      // Sent at the end of a hunt (atExit) with the official reason; null for non-premium accounts.
+      const report = msg.report as Record<string, unknown> | null | undefined;
+      if (msg.atExit !== true || !report || typeof report !== 'object') break;
+      const reason = asNonEmptyString(report.reason);
+      // 'changed' / 'routed' go straight into another hunt.
+      if (!reason || !HUNT_END_REASONS.has(reason)) break;
+      if (state.idle) {
+        state.idle.reason = reason as HunteraHuntEndReason;
+        state.idle.reasonConfirmed = true;
+        state.updatedAt = now;
+      } else {
+        ctx.pendingEndReason = reason as HunteraHuntEndReason;
+      }
+      break;
+    }
+
+    case 'hunt-exit-rules': {
+      const rules = msg.rules as Record<string, unknown> | null | undefined;
+      ctx.exitOnCapacity = rules?.outOfCapacity === true;
+      break;
+    }
+
+    case 'item-values': {
+      if (!Array.isArray(msg.npc)) break;
+      ctx.npcValues.clear();
+      for (const pair of msg.npc) {
+        if (!Array.isArray(pair)) continue;
+        const [itemId, value] = pair as unknown[];
+        if (typeof itemId === 'number' && typeof value === 'number' && value >= 0) {
+          ctx.npcValues.set(itemId, value);
         }
+      }
+      break;
+    }
+
+    case 'experience-gain': {
+      if (msg.playerId !== state.playerId || !state.isHunting) break;
+      ctx.localAnalyzer.experience += Math.max(0, asFiniteNumber(msg.value, 0));
+      refreshLocalAnalyzer(state, ctx, now);
+      state.updatedAt = now;
+      break;
+    }
+
+    case 'loot-drop': {
+      const item = parseSlotItem(msg.item);
+      if (!item || item.count <= 0 || !state.isHunting) break;
+      const unitValue = COIN_VALUES.get(item.itemId) ?? ctx.npcValues.get(item.itemId) ?? 0;
+      const entry = ctx.localAnalyzer.loot.get(item.itemId) ?? {
+        itemId: item.itemId,
+        name: item.name,
+        count: 0,
+        value: 0,
+      };
+      entry.count += item.count;
+      entry.value += item.count * unitValue;
+      ctx.localAnalyzer.loot.set(item.itemId, entry);
+      refreshLocalAnalyzer(state, ctx, now);
+      state.updatedAt = now;
+      if (
+        !ctx.serverAnalyzer &&
+        alertsConfig.enabled &&
+        alertsConfig.rareLootMinValue > 0 &&
+        unitValue >= alertsConfig.rareLootMinValue
+      ) {
+        pushAlert(
+          state,
+          ctx,
+          triggered,
+          `rare-loot:${item.itemId}:${entry.count}`,
+          'rare-loot',
+          `💎 Loot raro · ${charLabel}`,
+          `${item.count}× ${item.name} (${formatHunteraCompactNumber(unitValue)} gp/un.)`,
+          now,
+        );
       }
       break;
     }
@@ -1258,8 +1513,10 @@ export function applyHunteraServerMessage(
         ctx.seenLootCounts.set(item.itemId, item.count);
       }
       ctx.seenInitialAnalyzer = true;
+      ctx.serverAnalyzer = true;
 
       state.analyzer = {
+        source: 'server',
         startedAt: asFiniteNumber(msg.startedAt, state.analyzer.startedAt ?? now),
         durationMs,
         kills: Math.max(0, asFiniteNumber(msg.kills, 0)),
@@ -1287,7 +1544,17 @@ export function applyHunteraServerMessage(
       const killer = asNonEmptyString(msg.killer);
       state.health = 0;
       state.updatedAt = now;
-      if (alertsConfig.enabled) {
+      const alreadyDead = state.idle?.place === 'dead';
+      // The server waits for a manual "revive" and sends no city instance until then.
+      state.idle = {
+        place: 'dead',
+        since: alreadyDead && state.idle ? state.idle.since : now,
+        huntName: state.isHunting ? state.huntName : (state.idle?.huntName ?? null),
+        reason: 'died',
+        reasonConfirmed: true,
+      };
+      state.isHunting = false;
+      if (alertsConfig.enabled && !alreadyDead) {
         pushAlert(
           state,
           ctx,
@@ -1295,7 +1562,7 @@ export function applyHunteraServerMessage(
           `death:${Math.floor(now / 15_000)}`,
           'death',
           `☠ Huntera · ${charLabel} morreu!`,
-          killer ? `Morto por ${killer}.` : 'Seu personagem morreu durante a caçada.',
+          `${killer ? `Morto por ${killer}.` : 'Seu personagem morreu durante a caçada.'} Abra o jogo para reviver e voltar a caçar.`,
           now,
         );
       }
@@ -1435,18 +1702,28 @@ export function applyHunteraServerMessage(
     }
 
     case 'bestiary-progress': {
-      if (msg.kills && typeof msg.kills === 'object') {
+      // First message after login is the full list; later ones carry only what changed.
+      const isBaseline = !ctx.bestiaryBaselineSeen;
+      if (isBaseline) {
         ctx.bestiaryKills = {};
+        ctx.bestiaryStages = {};
+        ctx.bestiaryBaselineSeen = true;
+      }
+      if (msg.kills && typeof msg.kills === 'object') {
         for (const [k, v] of Object.entries(msg.kills as Record<string, unknown>)) {
-          if (typeof v === 'number' && Number.isFinite(v)) ctx.bestiaryKills[k] = v;
+          if (typeof v !== 'number' || !Number.isFinite(v)) continue;
+          if (!isBaseline && state.isHunting) {
+            ctx.localAnalyzer.kills += Math.max(0, v - (ctx.bestiaryKills[k] ?? 0));
+          }
+          ctx.bestiaryKills[k] = v;
         }
       }
       if (msg.stages && typeof msg.stages === 'object') {
-        ctx.bestiaryStages = {};
         for (const [k, v] of Object.entries(msg.stages as Record<string, unknown>)) {
           if (typeof v === 'number' && Number.isFinite(v)) ctx.bestiaryStages[k] = v;
         }
       }
+      refreshLocalAnalyzer(state, ctx, now);
       state.bestiary = {
         completed: Math.max(0, asFiniteNumber(msg.completed, state.bestiary.completed)),
         total: Math.max(0, asFiniteNumber(msg.total, state.bestiary.total)),

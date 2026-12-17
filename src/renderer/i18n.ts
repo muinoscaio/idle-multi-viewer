@@ -1,3 +1,4 @@
+import type { HunteraHuntEndReason } from '../shared/huntera.js';
 import type { AppLanguage, LayoutMode } from '../shared/types.js';
 
 function escapeHtml(text: string): string {
@@ -261,6 +262,13 @@ export interface RendererTranslations {
   hunteraEcoAllExitBtn: string;
   hunteraEcoAlertsCfgBtn: string;
   hunteraEcoCity: string;
+  hunteraEcoDead: string;
+  hunteraEcoTraining: string;
+  hunteraEcoLastHunt: string;
+  hunteraEcoReason: string;
+  hunteraEcoLikelyReason: string;
+  hunteraEcoLocalAnalyzer: string;
+  hunteraEcoEndReasons: Record<HunteraHuntEndReason, string>;
   hunteraEcoHunting: string;
   hunteraEcoRamSaved: string;
 
@@ -587,6 +595,22 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
     hunteraEcoAllExitBtn: '▶ Abrir todos',
     hunteraEcoAlertsCfgBtn: '🔔 Alertas & Discord',
     hunteraEcoCity: 'Cidade / Fora de hunt',
+    hunteraEcoDead: 'Morto — abra o jogo para reviver',
+    hunteraEcoTraining: 'Treinando / Fora de hunt',
+    hunteraEcoLastHunt: 'Última hunt',
+    hunteraEcoReason: 'Motivo',
+    hunteraEcoLikelyReason: 'Motivo provável',
+    hunteraEcoLocalAnalyzer: 'Contagem local desde que o Eco conectou (loot a preço de NPC, sem descontar supplies).',
+    hunteraEcoEndReasons: {
+      left: 'saiu da hunt',
+      died: 'morreu',
+      stamina: 'stamina acabou',
+      session: 'sessão grátis acabou',
+      gold: 'gold acabando',
+      capacity: 'capacidade/mochila cheia',
+      party: 'party voltou',
+      loggedOut: 'conexão caiu',
+    },
     hunteraEcoHunting: 'Caçando',
     hunteraEcoRamSaved: 'Navegador suspenso · somente leitura',
 
@@ -910,6 +934,22 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
     hunteraEcoAllExitBtn: '▶ Open all',
     hunteraEcoAlertsCfgBtn: '🔔 Alerts & Discord',
     hunteraEcoCity: 'City / Idle',
+    hunteraEcoDead: 'Dead — open the game to revive',
+    hunteraEcoTraining: 'Training / Not hunting',
+    hunteraEcoLastHunt: 'Last hunt',
+    hunteraEcoReason: 'Reason',
+    hunteraEcoLikelyReason: 'Likely reason',
+    hunteraEcoLocalAnalyzer: 'Counted locally since Eco connected (loot at NPC price, supplies not deducted).',
+    hunteraEcoEndReasons: {
+      left: 'left the hunt',
+      died: 'died',
+      stamina: 'stamina ran out',
+      session: 'free session ended',
+      gold: 'gold running low',
+      capacity: 'capacity/backpack full',
+      party: 'party went back',
+      loggedOut: 'connection dropped',
+    },
     hunteraEcoHunting: 'Hunting',
     hunteraEcoRamSaved: 'Browser suspended · read-only',
 
@@ -1233,6 +1273,22 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
     hunteraEcoAllExitBtn: '▶ Abrir todos',
     hunteraEcoAlertsCfgBtn: '🔔 Alertas y Discord',
     hunteraEcoCity: 'Ciudad / Fuera de caza',
+    hunteraEcoDead: 'Muerto — abre el juego para revivir',
+    hunteraEcoTraining: 'Entrenando / Fuera de caza',
+    hunteraEcoLastHunt: 'Última caza',
+    hunteraEcoReason: 'Motivo',
+    hunteraEcoLikelyReason: 'Motivo probable',
+    hunteraEcoLocalAnalyzer: 'Conteo local desde que Eco se conectó (loot a precio de NPC, sin descontar supplies).',
+    hunteraEcoEndReasons: {
+      left: 'salió de la caza',
+      died: 'murió',
+      stamina: 'se acabó la stamina',
+      session: 'terminó la sesión gratis',
+      gold: 'poco oro',
+      capacity: 'capacidad/mochila llena',
+      party: 'la party volvió',
+      loggedOut: 'se cayó la conexión',
+    },
     hunteraEcoHunting: 'Cazando',
     hunteraEcoRamSaved: 'Navegador suspendido · solo lectura',
 

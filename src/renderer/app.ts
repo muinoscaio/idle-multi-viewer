@@ -4223,7 +4223,17 @@ class IdleViewerController {
       statusBadge.classList.add('huntera-eco-badge--ok');
       statusBadge.textContent = eco.isHunting
         ? `⚡ ${tr.hunteraEcoHunting}: ${eco.huntName ?? 'Hunt'}`
-        : `⚡ ${tr.hunteraEcoCity}`;
+        : eco.idle?.place === 'dead'
+          ? `☠ ${tr.hunteraEcoDead}`
+          : eco.idle?.place === 'training'
+            ? `🎯 ${tr.hunteraEcoTraining}`
+            : `🏠 ${tr.hunteraEcoCity}`;
+      if (eco.idle) {
+        statusBadge.classList.remove('huntera-eco-badge--ok');
+        statusBadge.classList.add(
+          eco.idle.place === 'dead' ? 'huntera-eco-badge--err' : 'huntera-eco-badge--warn',
+        );
+      }
     } else if (eco.status === 'connecting') {
       statusBadge.classList.add('huntera-eco-badge--warn');
       statusBadge.textContent = `⏳ ${tr.hunteraEcoConnecting}`;
@@ -4282,6 +4292,41 @@ class IdleViewerController {
     toolsRight.append(tvBadge, alertsBtn, cfgAlertsBtn);
     toolbar.append(statusBadge, ramTag, toolsRight);
     body.appendChild(toolbar);
+
+    // Character stopped hunting: where, why and for how long
+    if (eco.idle && eco.status === 'connected') {
+      const idleBox = document.createElement('div');
+      idleBox.className = 'huntera-eco-notice huntera-eco-notice--err huntera-eco-idle';
+      const idleMsg = document.createElement('p');
+      const placeText =
+        eco.idle.place === 'dead'
+          ? `☠ ${tr.hunteraEcoDead}`
+          : eco.idle.place === 'training'
+            ? `🎯 ${tr.hunteraEcoTraining}`
+            : `🏠 ${tr.hunteraEcoCity}`;
+      const strong = document.createElement('strong');
+      strong.textContent = `${placeText} · ${formatHunteraDurationMs(Date.now() - eco.idle.since)}`;
+      idleMsg.appendChild(strong);
+      const details: string[] = [];
+      if (eco.idle.huntName) details.push(`${tr.hunteraEcoLastHunt}: ${eco.idle.huntName}`);
+      if (eco.idle.reason && eco.idle.place !== 'dead') {
+        const label = eco.idle.reasonConfirmed ? tr.hunteraEcoReason : tr.hunteraEcoLikelyReason;
+        details.push(`${label}: ${tr.hunteraEcoEndReasons[eco.idle.reason]}`);
+      }
+      if (details.length > 0) idleMsg.append(` — ${details.join(' · ')}`);
+      const idleBtns = document.createElement('div');
+      idleBtns.className = 'huntera-eco-notice-actions';
+      const openBtn = document.createElement('button');
+      openBtn.type = 'button';
+      openBtn.className = 'btn btn-primary btn-sm';
+      openBtn.textContent = tr.hunteraEcoOpenGameBtn;
+      openBtn.addEventListener('click', () => {
+        this.runAction(this.api.hunteraToggleEco(eco.profileId, false));
+      });
+      idleBtns.appendChild(openBtn);
+      idleBox.append(idleMsg, idleBtns);
+      body.appendChild(idleBox);
+    }
 
     // Character selection or error banner
     if (
@@ -4519,26 +4564,53 @@ class IdleViewerController {
     anDur.textContent = `${formatHunteraDurationMs(eco.analyzer.durationMs)} · ${formatHunteraCompactNumber(eco.analyzer.kills)} kills`;
     anHead.append(anTitle, anDur);
     analyzerCard.appendChild(anHead);
+    const localAnalyzer = eco.analyzer.source === 'local';
+    if (localAnalyzer) anDur.title = tr.hunteraEcoLocalAnalyzer;
 
     const kpiGrid = document.createElement('div');
     kpiGrid.className = 'huntera-kpi-grid';
-    kpiGrid.append(
-      this.buildHunteraKpi('XP / h', formatHunteraCompactNumber(eco.analyzer.xpPerHour), 'accent'),
-      this.buildHunteraKpi(
-        'Profit / h',
-        `${eco.analyzer.profitPerHour >= 0 ? '+' : ''}${formatHunteraCompactNumber(eco.analyzer.profitPerHour)}`,
-        eco.analyzer.profitPerHour >= 0 ? 'ok' : 'danger',
-      ),
-      this.buildHunteraKpi('Raw XP / h', formatHunteraCompactNumber(eco.analyzer.rawXpPerHour), 'muted'),
-      this.buildHunteraKpi(
-        'Balance',
-        `${eco.analyzer.balance >= 0 ? '+' : ''}${formatHunteraCompactNumber(eco.analyzer.balance)}`,
-        eco.analyzer.balance >= 0 ? 'ok' : 'danger',
-      ),
-      this.buildHunteraKpi('Loot', formatHunteraCompactNumber(eco.analyzer.lootValue), 'muted'),
-      this.buildHunteraKpi('Waste', formatHunteraCompactNumber(eco.analyzer.waste), 'muted'),
+    const xpKpi = this.buildHunteraKpi(
+      'XP / h',
+      formatHunteraCompactNumber(eco.analyzer.xpPerHour),
+      'accent',
     );
+    if (localAnalyzer) {
+      // Supplies spent are not tracked locally, so show loot instead of a fake profit/balance.
+      kpiGrid.append(
+        xpKpi,
+        this.buildHunteraKpi(
+          'Loot / h',
+          formatHunteraCompactNumber(eco.analyzer.profitPerHour),
+          'ok',
+        ),
+        this.buildHunteraKpi('XP', formatHunteraCompactNumber(eco.analyzer.experience), 'muted'),
+        this.buildHunteraKpi('Loot', formatHunteraCompactNumber(eco.analyzer.lootValue), 'muted'),
+      );
+    } else {
+      kpiGrid.append(
+        xpKpi,
+        this.buildHunteraKpi(
+          'Profit / h',
+          `${eco.analyzer.profitPerHour >= 0 ? '+' : ''}${formatHunteraCompactNumber(eco.analyzer.profitPerHour)}`,
+          eco.analyzer.profitPerHour >= 0 ? 'ok' : 'danger',
+        ),
+        this.buildHunteraKpi('Raw XP / h', formatHunteraCompactNumber(eco.analyzer.rawXpPerHour), 'muted'),
+        this.buildHunteraKpi(
+          'Balance',
+          `${eco.analyzer.balance >= 0 ? '+' : ''}${formatHunteraCompactNumber(eco.analyzer.balance)}`,
+          eco.analyzer.balance >= 0 ? 'ok' : 'danger',
+        ),
+        this.buildHunteraKpi('Loot', formatHunteraCompactNumber(eco.analyzer.lootValue), 'muted'),
+        this.buildHunteraKpi('Waste', formatHunteraCompactNumber(eco.analyzer.waste), 'muted'),
+      );
+    }
     analyzerCard.appendChild(kpiGrid);
+    if (localAnalyzer) {
+      const note = document.createElement('div');
+      note.className = 'huntera-empty';
+      note.textContent = tr.hunteraEcoLocalAnalyzer;
+      analyzerCard.appendChild(note);
+    }
 
     if (eco.analyzer.topLoot.length > 0) {
       const lootTitle = document.createElement('div');
