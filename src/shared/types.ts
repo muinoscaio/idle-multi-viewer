@@ -63,6 +63,10 @@ export interface GameConfig {
   launchMode?: GameLaunchMode;
   /** Automatically load this game in the background when the hub starts. */
   autoOpenOnStart?: boolean;
+  /** Zoom chosen for all screens of this game. */
+  zoomFactor?: number;
+  /** Zoom of individual screens, when it differs from the whole game's. */
+  zoomByProfile?: Record<string, number>;
 }
 
 export interface AppConfig {

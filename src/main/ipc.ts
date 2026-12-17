@@ -35,6 +35,7 @@ import type { AppUpdater } from './updater';
 import type { PanelManager } from './views';
 import { localizeProfileLabel } from '../shared/i18n';
 import { L } from '../shared/messages';
+import { isValidZoom } from '../shared/zoom';
 
 function requireValid(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -96,8 +97,7 @@ function validateProfiles(value: unknown): asserts value is ProfileConfig[] {
 }
 
 function zoom(value: unknown): number {
-  requireValid(typeof value === 'number' && Number.isFinite(value) && value >= 0.25 && value <= 5,
-    L`O zoom deve ficar entre 0,25 e 5`);
+  requireValid(isValidZoom(value), L`O zoom deve ficar entre 0,25 e 5`);
   return value;
 }
 
@@ -313,7 +313,10 @@ export function registerIpc(
     const current = config();
     validateGameProfiles(value, current.profiles);
     validateAccountLimit(value, target.profileIds.length);
-    save({ ...current, games: current.games.map((entry) => entry === target ? value : entry) });
+    // The edit form doesn't know about zoom, so saving it must not reset the zoom.
+    const { zoomFactor, zoomByProfile } = target;
+    const updated = { ...value, zoomFactor, zoomByProfile };
+    save({ ...current, games: current.games.map((entry) => entry === target ? updated : entry) });
     syncHunteraEcoProfiles();
   });
   state(IPC_CHANNELS.deleteGame, async (id, clearGameData) => {

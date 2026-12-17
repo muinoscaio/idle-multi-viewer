@@ -28,6 +28,7 @@ import {
   isGoogleEmbeddedRejectionUrl,
 } from './sessions';
 import { L } from '../shared/messages';
+import { savedZoomFor, withGameZoom, withPanelZoom } from '../shared/zoom';
 
 interface Panel {
   view: WebContentsView;
@@ -75,7 +76,6 @@ export class PanelManager {
   private readonly crashHistory = new Map<string, number[]>();
   private readonly crashTimers = new Map<string, NodeJS.Timeout>();
   private readonly visitedGames = new Set<string>();
-  private readonly gameZoom = new Map<string, number>();
   private readonly controlInput = new Set<WebContents>();
   private readonly accountWindows = new Map<string, BrowserWindow>();
   private readonly popups: PopupManager;
@@ -303,9 +303,6 @@ export class PanelManager {
 
     const games = new Map(config.games.map((game) => [game.id, game]));
     const profiles = new Map(config.profiles.map((profile) => [profile.id, profile]));
-    for (const id of this.gameZoom.keys()) {
-      if (!games.has(id)) this.gameZoom.delete(id);
-    }
     const activeGame = games.get(config.activeGameId);
     if (this.focusedProfileId !== null && !activeGame?.profileIds.includes(this.focusedProfileId)) {
       this.focusedProfileId = null;
@@ -634,14 +631,15 @@ export class PanelManager {
 
   setPanelZoom(gameId: string, profileId: string, zoomFactor: number): void {
     this.applyZoom(this.requirePanel(gameId, profileId), zoomFactor);
+    this.saveZoom(gameId, (game) => withPanelZoom(game, profileId, zoomFactor));
     this.onStateChange();
   }
 
   setGameZoom(gameId: string, zoomFactor: number): void {
-    this.gameZoom.set(gameId, zoomFactor);
     for (const panel of this.panels.values()) {
       if (panel.state.gameId === gameId) this.applyZoom(panel, zoomFactor);
     }
+    this.saveZoom(gameId, (game) => withGameZoom(game, zoomFactor));
     this.onStateChange();
   }
 
@@ -711,6 +709,15 @@ export class PanelManager {
     panel.state.zoomFactor = zoomFactor;
   }
 
+  /** Keeps the zoom for the next start. Nothing else changes, so no new layout is needed. */
+  private saveZoom(gameId: string, change: (game: GameConfig) => GameConfig): void {
+    const next = {
+      ...this.config,
+      games: this.config.games.map((game) => (game.id === gameId ? change(game) : game)),
+    };
+    this.config = this.persistConfig ? this.persistConfig(next) : next;
+  }
+
   private readonly placePanels = (): void => {
     for (const panel of this.panels.values()) this.placePanel(panel);
   };
@@ -767,7 +774,7 @@ export class PanelManager {
       isCrashed: false,
       errorText: null,
       isMuted: previous?.isMuted ?? false,
-      zoomFactor: previous?.zoomFactor ?? this.gameZoom.get(game.id) ?? 1,
+      zoomFactor: previous?.zoomFactor ?? savedZoomFor(game, profile.id),
       hasPopup: false,
     };
     const panel: Panel = {

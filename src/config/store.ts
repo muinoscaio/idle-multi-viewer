@@ -32,6 +32,7 @@ import {
   DEFAULT_PROFILES,
 } from './defaults';
 import { accountLimitFor } from '../shared/catalog';
+import { isValidZoom } from '../shared/zoom';
 
 const MAX_GAME_PROFILES = 8;
 const VALID_LAYOUT_MODES = new Set<string>(LAYOUT_MODES);
@@ -298,6 +299,15 @@ function normalizeGame(
   }
   if (typeof rawGame.autoOpenOnStart === 'boolean') {
     game.autoOpenOnStart = rawGame.autoOpenOnStart;
+  }
+  if (isValidZoom(rawGame.zoomFactor)) {
+    game.zoomFactor = rawGame.zoomFactor;
+  }
+  if (isPlainObject(rawGame.zoomByProfile)) {
+    const entries = Object.entries(rawGame.zoomByProfile).filter(
+      (entry): entry is [string, number] => validProfileIds.has(entry[0]) && isValidZoom(entry[1]),
+    );
+    if (entries.length > 0) game.zoomByProfile = Object.fromEntries(entries);
   }
 
   return game;

@@ -12,8 +12,35 @@ import {
   validateAndNormalizeConfig,
 } from '../config/store';
 import type { AppConfig } from '../shared/types';
+import { savedZoomFor, withGameZoom, withPanelZoom } from '../shared/zoom';
 
 describe('config store', () => {
+  it('keeps the zoom of each game and screen after closing the app', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'idle-zoom-'));
+    const file = path.join(dir, 'config.json');
+    const base = createDefaultConfig();
+    const change = (config: AppConfig, edit: (game: AppConfig['games'][number]) => AppConfig['games'][number]) => ({
+      ...config,
+      games: config.games.map((game) => (game.id === 'pokeidle' ? edit(game) : game)),
+    });
+    const pokeidle = () => loadConfig(file).games.find((game) => game.id === 'pokeidle')!;
+
+    saveConfig(file, change(base, (game) => withPanelZoom(withGameZoom(game, 0.8), 'profile-2', 1.3)));
+    assert.equal(savedZoomFor(pokeidle(), 'profile-1'), 0.8);
+    assert.equal(savedZoomFor(pokeidle(), 'profile-2'), 1.3);
+    assert.equal(savedZoomFor(loadConfig(file).games.find((game) => game.id === 'uoidle')!, 'profile-1'), 1);
+
+    saveConfig(file, change(loadConfig(file), (game) => withGameZoom(game, 1)));
+    assert.equal(savedZoomFor(pokeidle(), 'profile-2'), 1);
+
+    saveConfig(file, change(base, (game) => ({
+      ...game, zoomFactor: 99, zoomByProfile: { 'profile-1': 'x', ghost: 1.2 } as never,
+    })));
+    assert.equal(savedZoomFor(pokeidle(), 'profile-1'), 1);
+    assert.equal(pokeidle().zoomByProfile, undefined);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
   it('never switches off profiles of someone already over an account limit', () => {
     const base = createDefaultConfig();
     const defaultFarm = base.games.find((g) => g.id === 'farmricochet');
