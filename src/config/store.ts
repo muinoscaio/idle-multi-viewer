@@ -10,6 +10,7 @@ import {
   LIVES_ISOLATED_PROFILE_KEY,
   LIVES_PARTITION,
   MAX_OPEN_LIVE_STREAMS,
+  OPTIONAL_TABS,
   type LiveLayoutMode,
   type LivePlatform,
   type LivesConfig,
@@ -512,6 +513,10 @@ export function validateAndNormalizeConfig(raw: unknown): AppConfig {
   if (Array.isArray(raw.summaryGameIds)) {
     const requested = new Set<unknown>(raw.summaryGameIds);
     result.summaryGameIds = games.map((g) => g.id).filter((id) => requested.has(id));
+  }
+  if (Array.isArray(raw.hiddenTabs)) {
+    const hidden = new Set<unknown>(raw.hiddenTabs);
+    result.hiddenTabs = OPTIONAL_TABS.filter((tab) => hidden.has(tab));
   }
   return result;
 }

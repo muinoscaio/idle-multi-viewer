@@ -1,5 +1,10 @@
 export type ActiveSection = 'games' | 'lives' | 'catalog';
 
+/** Tabs people can switch off in Settings. */
+export type OptionalTab = Exclude<ActiveSection, 'games'>;
+
+export const OPTIONAL_TABS: readonly OptionalTab[] = ['catalog', 'lives'];
+
 export type LivePlatform = 'twitch' | 'kick';
 
 export type LiveLayoutMode = 'hidden' | 'mini' | 'grid';

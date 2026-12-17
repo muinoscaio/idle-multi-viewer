@@ -9,7 +9,9 @@ import { IPC_CHANNELS, type IpcChannel } from '../shared/ipc';
 import {
   LIVES_PARTITION,
   MAX_OPEN_LIVE_STREAMS,
+  OPTIONAL_TABS,
   type ActiveSection,
+  type OptionalTab,
   type LiveLayoutMode,
   type LivePlatform,
 } from '../shared/lives';
@@ -297,6 +299,7 @@ export function registerIpc(
         launchAtLoginMinimized: value.launchAtLoginMinimized ?? config().launchAtLoginMinimized,
         timers: value.timers ?? config().timers,
         summaryGameIds: value.summaryGameIds ?? config().summaryGameIds,
+        hiddenTabs: value.hiddenTabs ?? config().hiddenTabs,
       }),
     );
     syncHunteraEcoProfiles();
@@ -609,6 +612,19 @@ export function registerIpc(
       L`URL de webhook inválida`,
     );
     return hunteraEco.testDiscordWebhook(webhookUrl as string | undefined);
+  });
+
+  state(IPC_CHANNELS.setTabHidden, (tab, hidden) => {
+    requireValid(OPTIONAL_TABS.includes(tab as OptionalTab), L`Seção inválida`);
+    requireValid(typeof hidden === 'boolean', L`Seção inválida`);
+    const target = tab as OptionalTab;
+    const current = config();
+    const tabs = new Set(current.hiddenTabs ?? []);
+    if (hidden) tabs.add(target);
+    else tabs.delete(target);
+    if (hidden && getSnapshot().activeSection === target) setActiveSection('games');
+    if (hidden && target === 'lives') lives.closeAllChannels();
+    save({ ...current, hiddenTabs: [...tabs] });
   });
 
   state(IPC_CHANNELS.setGameSummary, (gameId, enabled) => {

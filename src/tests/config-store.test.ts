@@ -302,6 +302,23 @@ describe('config store', () => {
     }
   });
 
+  it('keeps only known tabs in the hidden list and shows every tab by default', () => {
+    assert.equal(validateAndNormalizeConfig(createDefaultConfig()).hiddenTabs, undefined);
+    const config = validateAndNormalizeConfig({
+      ...createDefaultConfig(),
+      hiddenTabs: ['lives', 'games', 'lives', 7, 'catalog'],
+    });
+    assert.deepEqual(config.hiddenTabs, ['catalog', 'lives']);
+  });
+
+  it('lists every idle game under Idle, even when it is in other lists too', () => {
+    const idle = GAME_CATALOG.filter((g) => g.categories.includes('idle')).map((g) => g.id);
+    assert.equal(idle.length, 17);
+    for (const id of ['farmricochet', 'idlemmo', 'milkywayidle', 'idleon']) assert.ok(idle.includes(id), id);
+    assert.ok(GAME_CATALOG.find((g) => g.id === 'farmricochet')?.categories.includes('web3'));
+    for (const game of GAME_CATALOG) assert.ok(game.categories.length > 0, game.id);
+  });
+
   it('ships a cover for every catalog game that has official artwork', () => {
     const covers = path.join(__dirname, '..', 'renderer', 'covers');
     const missing = GAME_CATALOG.map((g) => g.id).filter(

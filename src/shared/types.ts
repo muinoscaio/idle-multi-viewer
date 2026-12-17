@@ -4,7 +4,7 @@ import type { MisterFcEcoSnapshot } from './misterfc';
 import type { PokeIdleSummarySnapshot } from './pokeidle';
 import type { ReminderTimer } from './timers';
 import type { AppLanguage } from './i18n';
-import type { ActiveSection, LivesConfig, LivesSnapshot } from './lives';
+import type { ActiveSection, LivesConfig, LivesSnapshot, OptionalTab } from './lives';
 import type { UpdateSnapshot } from './updater';
 
 export type { AppLanguage };
@@ -85,6 +85,8 @@ export interface AppConfig {
   timers?: ReminderTimer[];
   /** Games whose panels are replaced by the all-profiles summary. */
   summaryGameIds?: string[];
+  /** Tabs switched off by the user; a hidden tab keeps nothing running. */
+  hiddenTabs?: OptionalTab[];
 }
 
 export interface PanelRect {

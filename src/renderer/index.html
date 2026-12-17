@@ -9,7 +9,7 @@
   <body>
     <header id="top-bar">
       <div class="nav-strip">
-        <button id="btn-catalog-tab" type="button" class="game-tab game-tab--catalog">
+        <div id="btn-catalog-tab" class="game-tab game-tab--catalog" role="tab" tabindex="0">
           <svg class="btn-svg" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
             <rect x="2.5" y="2.5" width="5.5" height="5.5" rx="1.2" />
             <rect x="10" y="2.5" width="5.5" height="5.5" rx="1.2" />
@@ -17,20 +17,27 @@
             <rect x="10" y="10" width="5.5" height="5.5" rx="1.2" />
           </svg>
           <span class="game-tab-name">Catálogo</span>
-        </button>
+          <span class="game-tab-end">
+            <button id="btn-hide-catalog" type="button" class="game-tab-close" title="Esconder o Catálogo" aria-label="Esconder o Catálogo">×</button>
+          </span>
+        </div>
 
-        <button
+        <div
           id="btn-lives-tab"
-          type="button"
           class="game-tab game-tab--lives"
+          role="tab"
+          tabindex="0"
           title="Central de Lives — Twitch e Kick (Ctrl+0)"
         >
           <span class="game-tab-dot" aria-hidden="true"></span>
           <span id="lives-tab-name" class="game-tab-name">Lives</span>
-          <span id="lives-tab-badge" class="game-tab-badge hidden">0</span>
-        </button>
+          <span class="game-tab-end">
+            <span id="lives-tab-badge" class="game-tab-badge hidden">0</span>
+            <button id="btn-hide-lives" type="button" class="game-tab-close" title="Esconder as Lives" aria-label="Esconder as Lives">×</button>
+          </span>
+        </div>
 
-        <span class="bar-divider" aria-hidden="true"></span>
+        <span id="divider-optional-tabs" class="bar-divider" aria-hidden="true"></span>
 
         <div id="tabs-scroll-wrap" class="tabs-scroll-wrap">
           <button
@@ -850,6 +857,20 @@
                 <input id="toggle-auto-recover" type="checkbox" checked />
                 <span>
                   <strong>Auto-recuperar abas crashadas</strong> — se uma tela travar ou fechar por memória após horas aberta, o hub recarrega automaticamente (até 3 tentativas com intervalo progressivo).
+                </span>
+              </label>
+
+              <label class="tray-setting-row">
+                <input id="toggle-show-catalog" type="checkbox" checked />
+                <span>
+                  <strong>Mostrar a aba Catálogo</strong> — desligue se não usa. Os jogos que você já adicionou continuam no hub.
+                </span>
+              </label>
+
+              <label class="tray-setting-row">
+                <input id="toggle-show-lives" type="checkbox" checked />
+                <span>
+                  <strong>Mostrar a aba Lives</strong> — ao desligar, as lives abertas são fechadas e param de usar memória. Seus logins e canais fixados continuam salvos.
                 </span>
               </label>
 

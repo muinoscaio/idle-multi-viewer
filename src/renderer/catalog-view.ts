@@ -40,7 +40,7 @@ const STRINGS: Record<AppLanguage, CatalogStrings> = {
     search: 'Buscar por nome ou estilo',
     filters: {
       all: 'Todos',
-      'br-idle': 'Idle BR',
+      idle: 'Idle',
       'global-mmo': 'MMO global',
       web3: 'Web3',
       missing: 'Ainda não tenho',
@@ -55,7 +55,7 @@ const STRINGS: Record<AppLanguage, CatalogStrings> = {
     accountsChip: (limit) => (limit === 1 ? '1 conta' : `até ${limit} contas`),
     accountsTitle: (limit) =>
       limit === 1 ? 'Só 1 conta' : `Até ${limit} contas`,
-    accountsUnknownChip: 'contas: confirme no jogo',
+    accountsUnknownChip: 'ver regra no jogo',
     accountsUnknownTitle: 'Contas: confirme no jogo',
     accountsChecked: (date) => `Regra do jogo conferida em ${date}. Ela pode mudar.`,
     overLimit: (used, limit) =>
@@ -73,7 +73,7 @@ const STRINGS: Record<AppLanguage, CatalogStrings> = {
     search: 'Search by name or style',
     filters: {
       all: 'All',
-      'br-idle': 'Brazilian idle',
+      idle: 'Idle',
       'global-mmo': 'Global MMO',
       web3: 'Web3',
       missing: 'Not in my hub',
@@ -88,7 +88,7 @@ const STRINGS: Record<AppLanguage, CatalogStrings> = {
     accountsChip: (limit) => (limit === 1 ? '1 account' : `up to ${limit} accounts`),
     accountsTitle: (limit) =>
       limit === 1 ? 'Only 1 account' : `Up to ${limit} accounts`,
-    accountsUnknownChip: 'accounts: check the game',
+    accountsUnknownChip: 'check in game',
     accountsUnknownTitle: 'Accounts: check with the game',
     accountsChecked: (date) => `Game rule checked on ${date}. It may change.`,
     overLimit: (used, limit) =>
@@ -106,7 +106,7 @@ const STRINGS: Record<AppLanguage, CatalogStrings> = {
     search: 'Buscar por nombre o estilo',
     filters: {
       all: 'Todos',
-      'br-idle': 'Idle de Brasil',
+      idle: 'Idle',
       'global-mmo': 'MMO global',
       web3: 'Web3',
       missing: 'Aún no lo tengo',
@@ -121,7 +121,7 @@ const STRINGS: Record<AppLanguage, CatalogStrings> = {
     accountsChip: (limit) => (limit === 1 ? '1 cuenta' : `hasta ${limit} cuentas`),
     accountsTitle: (limit) =>
       limit === 1 ? 'Solo 1 cuenta' : `Hasta ${limit} cuentas`,
-    accountsUnknownChip: 'cuentas: confirma en el juego',
+    accountsUnknownChip: 'ver en el juego',
     accountsUnknownTitle: 'Cuentas: confirma en el juego',
     accountsChecked: (date) => `Regla del juego revisada el ${date}. Puede cambiar.`,
     overLimit: (used, limit) =>
@@ -133,7 +133,7 @@ const STRINGS: Record<AppLanguage, CatalogStrings> = {
   },
 };
 
-const FILTERS: readonly CatalogFilter[] = ['all', 'br-idle', 'global-mmo', 'web3', 'missing'];
+const FILTERS: readonly CatalogFilter[] = ['idle', 'global-mmo', 'web3', 'missing', 'all'];
 
 function hostOf(url: string): string {
   try {
@@ -164,7 +164,7 @@ export class CatalogView {
   private entries: GameCatalogEntry[] = [];
   private rulesCheckedAt = '';
   private loading = false;
-  private filter: CatalogFilter = 'all';
+  private filter: CatalogFilter = 'idle';
   private query = '';
   private selectedId: string | null = null;
   private pickedProfiles = new Set<ProfileId>();
@@ -181,7 +181,7 @@ export class CatalogView {
 
   constructor(
     private readonly root: HTMLElement,
-    private readonly tabEl: HTMLButtonElement,
+    private readonly tabEl: HTMLElement,
     private readonly api: IdleViewerApi,
     private readonly run: (action: Promise<unknown>) => void,
     private readonly toast: (message: string, kind: 'info' | 'error') => void,
@@ -192,14 +192,18 @@ export class CatalogView {
       el(
         'div',
         'cat-inner',
-        el('header', 'cat-head', el('div', 'cat-heading', this.titleEl, this.subtitleEl), this.searchEl),
-        this.filtersEl,
+        el('header', 'cat-heading', this.titleEl, this.subtitleEl),
+        el('div', 'cat-head', this.filtersEl, this.searchEl),
         el('div', 'cat-body', this.gridEl, this.detailEl),
       ),
     );
     this.tabEl.addEventListener('click', () => this.run(this.api.setActiveSection('catalog')));
     this.searchEl.addEventListener('input', () => {
       this.query = searchable(this.searchEl.value.trim());
+      // A search should find the game even when it belongs to another list.
+      const found = (filter: CatalogFilter): boolean =>
+        this.entries.some((entry) => this.matches(entry, filter));
+      if (this.query && !found(this.filter) && found('all')) this.filter = 'all';
       this.renderContent();
     });
   }
@@ -212,7 +216,10 @@ export class CatalogView {
     this.tabEl.classList.toggle('active', active);
     this.tabEl.title = this.strings.tabTitle;
     this.tabEl.querySelector('.game-tab-name')!.textContent = this.strings.tab;
-    if (!active) return;
+    if (!active) {
+      this.release();
+      return;
+    }
 
     if (this.entries.length === 0) this.load();
 
@@ -232,6 +239,16 @@ export class CatalogView {
     this.renderContent();
   }
 
+  /** Drops the cards and covers when the tab is left, so it only uses memory while open. */
+  private release(): void {
+    if (!this.signature) return;
+    this.signature = '';
+    this.entries = [];
+    this.filtersEl.replaceChildren();
+    this.gridEl.replaceChildren();
+    this.detailEl.replaceChildren();
+  }
+
   private load(): void {
     if (this.loading) return;
     this.loading = true;
@@ -240,8 +257,9 @@ export class CatalogView {
       .then(({ games: items, accountRulesCheckedAt }) => {
         this.entries = items;
         this.rulesCheckedAt = accountRulesCheckedAt;
-        const firstNew = items.find((entry) => !this.installed(entry)) ?? items[0];
-        if (firstNew) this.select(firstNew);
+        const listed = items.filter((entry) => this.matches(entry, this.filter));
+        const firstNew = listed.find((entry) => !this.installed(entry)) ?? listed[0];
+        if (firstNew && !this.selectedId) this.select(firstNew);
         if (this.state) this.render(this.state);
       })
       .catch(() => this.toast(this.strings.failed, 'error'))
@@ -269,7 +287,7 @@ export class CatalogView {
   private matches(entry: GameCatalogEntry, filter: CatalogFilter): boolean {
     if (filter === 'missing') {
       if (this.installed(entry)) return false;
-    } else if (filter !== 'all' && entry.category !== filter) {
+    } else if (filter !== 'all' && !entry.categories.includes(filter)) {
       return false;
     }
     return searchable(
@@ -301,7 +319,7 @@ export class CatalogView {
       const clear = el('button', 'btn btn-secondary btn-sm', this.strings.clear);
       clear.type = 'button';
       clear.addEventListener('click', () => {
-        this.filter = 'all';
+        this.filter = 'idle';
         this.query = '';
         this.searchEl.value = '';
         this.renderContent();

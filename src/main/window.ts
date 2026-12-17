@@ -132,6 +132,7 @@ export function createMainWindow(): BaseWindow {
 
   const setActiveSection = (section: ActiveSection) => {
     if (activeSection === section) return;
+    if (section !== 'games' && panels.currentConfig.hiddenTabs?.includes(section)) return;
     activeSection = section;
     panels.setSectionActive(section === 'games');
     lives.setActive(section === 'lives');
@@ -160,7 +161,10 @@ export function createMainWindow(): BaseWindow {
       }
     },
     () => setActiveSection('lives'),
-    (gameId, channel) => lives.openChannelFromGame(gameId, channel),
+    // With the Streams tab off, the game opens its own stream window as a browser would.
+    (gameId, channel) =>
+      !panels.currentConfig.hiddenTabs?.includes('lives') &&
+      lives.openChannelFromGame(gameId, channel),
     (kind, payload) => {
       if (!hunteraEco) return;
       const alertsCfg = hunteraEco.snapshot.alerts;

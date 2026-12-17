@@ -7,6 +7,7 @@ import type {
   LivePanelRect,
   LivePlatform,
   LivesSnapshot,
+  OptionalTab,
 } from '../shared/lives.js';
 import type { EntityMetrics, SystemMetricsSnapshot } from '../shared/metrics.js';
 import type {
@@ -275,7 +276,14 @@ class IdleViewerController {
   private toastTimer: number | null = null;
 
   private readonly topBarEl = getRequiredElement<HTMLElement>('top-bar');
-  private readonly btnLivesTab = getRequiredElement<HTMLButtonElement>('btn-lives-tab');
+  private readonly btnLivesTab = getRequiredElement<HTMLElement>('btn-lives-tab');
+  private readonly btnCatalogTab = getRequiredElement<HTMLElement>('btn-catalog-tab');
+  private readonly btnHideLives = getRequiredElement<HTMLButtonElement>('btn-hide-lives');
+  private readonly btnHideCatalog = getRequiredElement<HTMLButtonElement>('btn-hide-catalog');
+  private readonly dividerOptionalTabsEl = getRequiredElement<HTMLElement>('divider-optional-tabs');
+  private readonly toggleShowLives = getRequiredElement<HTMLInputElement>('toggle-show-lives');
+  private readonly toggleShowCatalog = getRequiredElement<HTMLInputElement>('toggle-show-catalog');
+  private confirmHideLivesUntil = 0;
   private readonly livesTabBadgeEl = getRequiredElement<HTMLElement>('lives-tab-badge');
   private readonly tabsScrollWrapEl = getRequiredElement<HTMLElement>('tabs-scroll-wrap');
   private readonly btnTabsLeft = getRequiredElement<HTMLButtonElement>('btn-tabs-left');
@@ -504,7 +512,7 @@ class IdleViewerController {
     this.api = api;
     this.catalogView = new CatalogView(
       getRequiredElement('catalog-view'),
-      getRequiredElement<HTMLButtonElement>('btn-catalog-tab'),
+      this.btnCatalogTab,
       api,
       (action) => this.runAction(action),
       (message, kind) => this.showToast(message, kind),
@@ -1237,6 +1245,21 @@ class IdleViewerController {
     }, durationMs);
   }
 
+  private setTabVisible(tab: OptionalTab, visible: boolean): void {
+    const name = tab === 'lives' ? L`Lives` : L`Catálogo`;
+    this.runAction(
+      this.api.setTabHidden(tab, !visible).then((next) => {
+        this.render(next);
+        this.showToast(
+          visible
+            ? L`Aba ${name} de volta no topo.`
+            : L`Aba ${name} escondida. Para trazer de volta: Configurar → Perfis.`,
+          'info',
+        );
+      }),
+    );
+  }
+
   private hideToast(): void {
     if (this.toastTimer !== null) {
       window.clearTimeout(this.toastTimer);
@@ -1643,6 +1666,39 @@ class IdleViewerController {
     this.btnConfirmDeleteCancel.addEventListener('click', cancelDelete);
     this.btnConfirmDeleteOk.addEventListener('click', () => {
       this.runAction(this.confirmDeletePendingGame());
+    });
+
+    for (const tab of [this.btnLivesTab, this.btnCatalogTab]) {
+      tab.addEventListener('keydown', (event) => {
+        if (event.target !== tab || (event.key !== 'Enter' && event.key !== ' ')) return;
+        event.preventDefault();
+        tab.click();
+      });
+    }
+    this.btnHideCatalog.addEventListener('click', (event) => {
+      event.stopPropagation();
+      this.setTabVisible('catalog', false);
+    });
+    this.btnHideLives.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const openCount = this.state?.lives.openChannelIds.length ?? 0;
+      if (openCount > 0 && Date.now() > this.confirmHideLivesUntil) {
+        this.confirmHideLivesUntil = Date.now() + 6_000;
+        this.showToast(
+          L`Você tem ${openCount} live(s) aberta(s). Clique no × de novo para fechar e esconder a aba.`,
+          'error',
+          6_000,
+        );
+        return;
+      }
+      this.confirmHideLivesUntil = 0;
+      this.setTabVisible('lives', false);
+    });
+    this.toggleShowCatalog.addEventListener('change', () => {
+      this.setTabVisible('catalog', this.toggleShowCatalog.checked);
+    });
+    this.toggleShowLives.addEventListener('change', () => {
+      this.setTabVisible('lives', this.toggleShowLives.checked);
     });
 
     this.btnLivesTab.addEventListener('click', () => {
@@ -2398,6 +2454,14 @@ class IdleViewerController {
     const tr = this.tr();
     // Fixed Lives tab pinned on the left outside the scrollable games strip
     const openLivesCount = state.lives.openChannelIds.length;
+    const hiddenTabs = state.config.hiddenTabs ?? [];
+    const livesHidden = hiddenTabs.includes('lives');
+    const catalogHidden = hiddenTabs.includes('catalog');
+    this.btnLivesTab.classList.toggle('hidden', livesHidden);
+    this.btnCatalogTab.classList.toggle('hidden', catalogHidden);
+    this.dividerOptionalTabsEl.classList.toggle('hidden', livesHidden && catalogHidden);
+    this.toggleShowLives.checked = !livesHidden;
+    this.toggleShowCatalog.checked = !catalogHidden;
     this.btnLivesTab.classList.toggle('active', state.activeSection === 'lives');
     this.btnLivesTab.classList.toggle('has-open-lives', openLivesCount > 0);
     this.btnLivesTab.title =
@@ -2611,6 +2675,7 @@ class IdleViewerController {
 
     const supportsGameLives =
       isGames &&
+      !state.config.hiddenTabs?.includes('lives') &&
       activeGame !== undefined &&
       (activeGame.id === 'pokeidle' ||
         activeGame.id === 'farmricochet' ||

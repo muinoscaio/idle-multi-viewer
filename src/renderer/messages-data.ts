@@ -118,7 +118,17 @@ export const MESSAGES: Readonly<Record<string, readonly [en: string, es: string]
   "⚠ {0} de {1}": ["⚠ {0} of {1}", "⚠ {0} de {1}"],
   "As regras de {0} permitem no máximo {1} conta(s) por pessoa, e você usa {2} perfis. Desligue os extras para não arriscar suas contas.": ["The rules of {0} allow at most {1} account(s) per person, and you use {2} profiles. Turn the extra ones off to keep your accounts safe.", "Las reglas de {0} permiten como máximo {1} cuenta(s) por persona, y usas {2} perfiles. Desactiva los extras para no arriesgar tus cuentas."],
 
+  "Você tem {0} live(s) aberta(s). Clique no × de novo para fechar e esconder a aba.": ["You have {0} stream(s) open. Click × again to close them and hide the tab.", "Tienes {0} directo(s) abierto(s). Haz clic en × otra vez para cerrarlos y ocultar la pestaña."],
+  "Aba {0} de volta no topo.": ["{0} tab is back at the top.", "La pestaña {0} volvió a la parte superior."],
+  "Aba {0} escondida. Para trazer de volta: Configurar → Perfis.": ["{0} tab hidden. To bring it back: Settings → Profiles.", "Pestaña {0} oculta. Para recuperarla: Ajustes → Perfiles."],
+
   // index.html
+  "Esconder o Catálogo": ["Hide the Catalog", "Ocultar el Catálogo"],
+  "Esconder as Lives": ["Hide Streams", "Ocultar los Directos"],
+  "Mostrar a aba Catálogo": ["Show the Catalog tab", "Mostrar la pestaña Catálogo"],
+  "— desligue se não usa. Os jogos que você já adicionou continuam no hub.": ["— turn it off if you don't use it. Games you already added stay in the hub.", "— desactívala si no la usas. Los juegos que ya añadiste siguen en el hub."],
+  "Mostrar a aba Lives": ["Show the Streams tab", "Mostrar la pestaña Directos"],
+  "— ao desligar, as lives abertas são fechadas e param de usar memória. Seus logins e canais fixados continuam salvos.": ["— turning it off closes the open streams and frees their memory. Your sign-ins and pinned channels stay saved.", "— al desactivarla, los directos abiertos se cierran y dejan de usar memoria. Tus sesiones y canales fijados siguen guardados."],
   "Central de Lives — Twitch e Kick (Ctrl+0)": ["Streams Hub — Twitch and Kick (Ctrl+0)", "Central de Directos — Twitch y Kick (Ctrl+0)"],
   "Catálogo": ["Catalog", "Catálogo"],
   "Rolar abas para a esquerda": ["Scroll tabs left", "Desplazar las pestañas a la izquierda"],

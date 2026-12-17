@@ -5,6 +5,7 @@ import type { HunteraEcoAlertsConfig } from './huntera';
 import type { CreateReminderTimerInput } from './timers';
 import type {
   ActiveSection,
+  OptionalTab,
   LiveLayoutMode,
   LivePlatform,
   LoadOnlineLivesResult,
@@ -100,6 +101,7 @@ export const IPC_CHANNELS = {
   hunteraSetAlerts: 'idle-viewer:huntera-set-alerts',
   hunteraUpdateAlertsConfig: 'idle-viewer:huntera-update-alerts-config',
   hunteraTestDiscordWebhook: 'idle-viewer:huntera-test-discord-webhook',
+  setTabHidden: 'idle-viewer:set-tab-hidden',
   setGameSummary: 'idle-viewer:set-game-summary',
   misterfcToggleEco: 'idle-viewer:misterfc-toggle-eco',
   misterfcToggleAllEco: 'idle-viewer:misterfc-toggle-all-eco',
@@ -205,6 +207,7 @@ export interface IdleViewerApi {
   hunteraTestDiscordWebhook(
     webhookUrl?: string,
   ): Promise<{ ok: boolean; error?: string }>;
+  setTabHidden(tab: OptionalTab, hidden: boolean): Promise<ViewerStateSnapshot>;
   setGameSummary(gameId: string, enabled: boolean): Promise<ViewerStateSnapshot>;
   misterfcToggleEco(profileId: ProfileId, enabled: boolean): Promise<ViewerStateSnapshot>;
   misterfcToggleAllEco(enabled: boolean): Promise<ViewerStateSnapshot>;

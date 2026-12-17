@@ -7,6 +7,7 @@ import type { CreateReminderTimerInput } from '../shared/timers';
 import type { IPC_CHANNELS as SharedIpcChannels, IdleViewerApi } from '../shared/ipc';
 import type {
   ActiveSection,
+  OptionalTab,
   LiveLayoutMode,
   LivePlatform,
   LoadOnlineLivesResult,
@@ -104,6 +105,7 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   hunteraSetAlerts: 'idle-viewer:huntera-set-alerts',
   hunteraUpdateAlertsConfig: 'idle-viewer:huntera-update-alerts-config',
   hunteraTestDiscordWebhook: 'idle-viewer:huntera-test-discord-webhook',
+  setTabHidden: 'idle-viewer:set-tab-hidden',
   setGameSummary: 'idle-viewer:set-game-summary',
   misterfcToggleEco: 'idle-viewer:misterfc-toggle-eco',
   misterfcToggleAllEco: 'idle-viewer:misterfc-toggle-all-eco',
@@ -433,6 +435,10 @@ const api: IdleViewerApi = {
     webhookUrl?: string,
   ): Promise<{ ok: boolean; error?: string }> {
     return ipcRenderer.invoke(IPC_CHANNELS.hunteraTestDiscordWebhook, webhookUrl);
+  },
+
+  setTabHidden(tab: OptionalTab, hidden: boolean): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.setTabHidden, tab, hidden);
   },
 
   setGameSummary(gameId: string, enabled: boolean): Promise<ViewerStateSnapshot> {
