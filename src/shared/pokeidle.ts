@@ -308,7 +308,7 @@ export function summarizePokeIdleTracker(
       : null;
 
   const active = tracker.pokemons.get(account?.activeId);
-  const activeName = asText(active?.nome) ?? asText(active?.name) ?? asText(active?.apelido);
+  const activeName = asText(active?.apelido) ?? asText(active?.nome);
 
   return {
     profileId: tracker.profileId,
