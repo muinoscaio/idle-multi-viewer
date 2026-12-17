@@ -17,14 +17,15 @@ Hub desktop multi-perfil em **Electron + TypeScript** para rodar, organizar e al
 <p align="center">
   <img src="./docs/preview-lives.png" alt="Idle Multi-Viewer v1.4.0 — novo visual em 2 barras, 9 jogos e Central de Lives" width="49%" />
   <img src="./docs/preview-metrics.png" alt="Idle Multi-Viewer v1.4.0 — monitor de CPU, RAM e Disco por aba e perfil" width="49%" />
-  <img src="./docs/preview-catalog.png" alt="Idle Multi-Viewer v1.4.5 — catálogo com 21 jogos e limite de contas de cada um" width="98%" />
+  <img src="./docs/preview-catalog.png" alt="Idle Multi-Viewer v1.4.6 — catálogo com 22 jogos, limite de contas e RMT oficial de cada um" width="98%" />
 </p>
 
 ---
 
 ## Principais recursos
 
-- **🔍 Zoom salvo e CraftIdle no catálogo (`v1.4.6`):**
+- **💰 Etiqueta de RMT no catálogo e zoom salvo (`v1.4.6`):**
+  - O Catálogo mostra quais jogos têm **RMT oficial** e como pagam (Pix, USDT, USDC ou token do jogo). Vale só para venda dentro do próprio jogo.
   - O zoom de cada jogo e de cada tela fica salvo e volta igual ao reabrir o hub.
   - **CraftIdle** no catálogo, que agora tem 22 jogos.
 - **🎮 Catálogo de jogos, Resumo de todas as contas e Modo Eco no MisterFC (`v1.4.5`):**

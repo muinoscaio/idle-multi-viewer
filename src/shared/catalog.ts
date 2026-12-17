@@ -9,6 +9,9 @@ export interface GameAccountRule {
   note: string;
 }
 
+/** Ways a game itself pays out: Pix, stablecoins or its own token. */
+export type RmtPayout = 'Pix' | 'USDT' | 'USDC' | 'FLOWER' | 'PIXEL';
+
 /** When the account rules below were last read on each game's own terms. */
 export const ACCOUNT_RULES_CHECKED_AT = '2026-12-17';
 
@@ -22,6 +25,8 @@ export interface GameCatalogEntry {
   description: string;
   tags: string[];
   accounts: GameAccountRule;
+  /** Only for games that officially let players sell for real money; never for deals made outside the game. */
+  rmt?: { payouts: RmtPayout[]; note?: string };
   launchMode?: GameLaunchMode;
   keepBackgroundFps?: boolean;
 }
@@ -46,6 +51,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     categories: ['idle'],
     description: 'MMORPG idle estilo Tibia com hunts, bestiário, preys e Modo Economia real (⚡ Eco).',
     tags: ['⚡ Eco Mode', 'Alertas Discord', 'Tibia-like'],
+    rmt: { payouts: ['Pix', 'USDC'], note: 'Só contas premium podem vender.' },
     accounts: {
       limit: 4,
       note: 'Até 4 contas por pessoa. É proibido usar uma para alimentar outra.',
@@ -59,6 +65,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     categories: ['idle'],
     description: 'Pokémon idle estilo Poketibia com rotas, shinies, mercado e bônus de lives parceiras.',
     tags: ['BR', 'Lives', 'Multi-conta'],
+    rmt: { payouts: ['USDT'] },
     accounts: {
       limit: 4,
       note: 'Até 4 contas por pessoa. O limite também vale para a rede e para o aparelho.',
@@ -72,6 +79,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     categories: ['idle'],
     description: 'Ultima Online em formato idle com classes, skills, dungeons e boss global.',
     tags: ['BR', 'Lives', 'MMO'],
+    rmt: { payouts: ['Pix', 'USDC'] },
     accounts: {
       limit: 3,
       note: 'Até 3 contas por pessoa. O limite também vale para a casa e para a conexão de internet.',
@@ -98,6 +106,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     categories: ['idle'],
     description: 'RPG idle brasileiro com mineração, arena PvP, mercado e lives parceiras.',
     tags: ['BR', 'RPG', 'Lives'],
+    rmt: { payouts: ['Pix'] },
     accounts: {
       limit: 4,
       note: 'Até 4 contas por pessoa. Todas precisam ser vinculadas no Perfil do jogo.',
@@ -111,6 +120,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     categories: ['idle', 'web3'],
     description: 'RPG idle de blocos com mina, forja, chefes, castelos de guilda e mercado entre jogadores. Para maiores de 18 anos.',
     tags: ['BR', 'RPG', 'Guildas'],
+    rmt: { payouts: ['USDT'] },
     accounts: {
       limit: 4,
       note: 'Até 4 contas por pessoa: a principal e 3 extras, todas vinculadas entre si no jogo.',
@@ -126,6 +136,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     tags: ['Web3', 'Ronin', 'Lives'],
     launchMode: 'external',
     keepBackgroundFps: true,
+    rmt: { payouts: ['USDC'] },
     accounts: {
       limit: 1,
       note: 'Cada pessoa só pode ter 1 conta.',
@@ -152,6 +163,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     categories: ['idle'],
     description: 'MMO idle estilo Pokémon GBA com caçadas automáticas e capturas.',
     tags: ['BR', 'Pokémon', 'Multi-conta'],
+    rmt: { payouts: ['USDT'] },
     accounts: {
       limit: 4,
       note: 'Até 4 contas por pessoa e por rede ao mesmo tempo.',
@@ -165,6 +177,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     categories: ['idle'],
     description: 'Pokémon idle de navegador com caçadas e coleção.',
     tags: ['BR', 'Pokémon', 'Idle'],
+    rmt: { payouts: ['Pix', 'USDC', 'USDT'] },
     accounts: {
       limit: 4,
       note: 'Até 4 contas por pessoa, que podem jogar ao mesmo tempo.',
@@ -191,6 +204,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     categories: ['idle'],
     description: 'Idle de Digimon feito por fãs, com mercado entre jogadores, guildas e World Bosses.',
     tags: ['BR', 'Digimon', 'Mercado'],
+    rmt: { payouts: ['Pix'] },
     accounts: {
       limit: 1,
       note: 'Cada pessoa só pode ter 1 conta.',
@@ -314,6 +328,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     description: 'MMO social de fazenda e crafting na rede Ronin com economia aberta.',
     tags: ['Web3', 'Ronin', 'Chrome/Edge'],
     launchMode: 'external',
+    rmt: { payouts: ['PIXEL'] },
     accounts: {
       limit: 1,
       note: 'Pode ter várias contas, mas só 1 conectada por vez.',
@@ -328,6 +343,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     description: 'Simulador de fazenda e crafting Web3 na Polygon com comércio entre jogadores.',
     tags: ['Web3', 'Polygon', 'Chrome/Edge'],
     launchMode: 'external',
+    rmt: { payouts: ['FLOWER'] },
     accounts: {
       limit: 1,
       note: 'Cada pessoa só pode ter 1 conta, com 1 fazenda.',

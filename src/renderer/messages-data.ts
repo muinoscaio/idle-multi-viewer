@@ -317,6 +317,7 @@ export const MESSAGES: Readonly<Record<string, readonly [en: string, es: string]
   "Até 4 contas por pessoa. Todas precisam ser vinculadas no Perfil do jogo.": ["Up to 4 accounts per person. All of them must be linked in the game's Profile page.", "Hasta 4 cuentas por persona. Todas deben vincularse en el Perfil del juego."],
   "Até 4 contas por pessoa. É proibido usar uma para alimentar outra.": ["Up to 4 accounts per person. Using one to feed another is forbidden.", "Hasta 4 cuentas por persona. Está prohibido usar una para alimentar a otra."],
   "Não encontramos uma regra sobre várias contas. Confirme no jogo antes de usar mais de uma.": ["We found no rule about several accounts. Check with the game before using more than one.", "No encontramos una regla sobre varias cuentas. Confírmalo en el juego antes de usar más de una."],
+  "Só contas premium podem vender.": ["Only premium accounts can sell.", "Solo las cuentas premium pueden vender."],
 
   // Game catalog tags
   "Mercado": ["Market", "Mercado"],

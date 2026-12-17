@@ -24,6 +24,8 @@ interface CatalogStrings {
   accountsUnknownChip: string;
   accountsUnknownTitle: string;
   accountsChecked: (date: string) => string;
+  rmtTitle: (payouts: string) => string;
+  rmtNote: string;
   overLimit: (used: number, limit: number) => string;
   added: (game: string) => string;
   empty: string;
@@ -58,6 +60,9 @@ const STRINGS: Record<AppLanguage, CatalogStrings> = {
     accountsUnknownChip: 'ver regra no jogo',
     accountsUnknownTitle: 'Contas: confirme no jogo',
     accountsChecked: (date) => `Regra do jogo conferida em ${date}. Ela pode mudar.`,
+    rmtTitle: (payouts) => `RMT oficial: ${payouts}`,
+    rmtNote:
+      'O próprio jogo permite vender por dinheiro de verdade. Confira as taxas e regras nele antes de negociar.',
     overLimit: (used, limit) =>
       `Você usa ${used} perfis neste jogo, mas o limite é ${limit}. Desligue os extras na barra de baixo.`,
     added: (game) => `${game} adicionado ao hub!`,
@@ -91,6 +96,9 @@ const STRINGS: Record<AppLanguage, CatalogStrings> = {
     accountsUnknownChip: 'check in game',
     accountsUnknownTitle: 'Accounts: check with the game',
     accountsChecked: (date) => `Game rule checked on ${date}. It may change.`,
+    rmtTitle: (payouts) => `Official RMT: ${payouts}`,
+    rmtNote:
+      'The game itself lets players sell for real money. Check its fees and rules before trading.',
     overLimit: (used, limit) =>
       `You use ${used} profiles in this game, but the limit is ${limit}. Turn the extra ones off in the bottom bar.`,
     added: (game) => `${game} added to the hub!`,
@@ -124,6 +132,9 @@ const STRINGS: Record<AppLanguage, CatalogStrings> = {
     accountsUnknownChip: 'ver en el juego',
     accountsUnknownTitle: 'Cuentas: confirma en el juego',
     accountsChecked: (date) => `Regla del juego revisada el ${date}. Puede cambiar.`,
+    rmtTitle: (payouts) => `RMT oficial: ${payouts}`,
+    rmtNote:
+      'El propio juego permite vender por dinero real. Revisa sus comisiones y reglas antes de negociar.',
     overLimit: (used, limit) =>
       `Usas ${used} perfiles en este juego, pero el límite es ${limit}. Desactiva los extras en la barra inferior.`,
     added: (game) => `¡${game} añadido al hub!`,
@@ -291,7 +302,9 @@ export class CatalogView {
       return false;
     }
     return searchable(
-      [entry.name, entry.description, ...entry.tags].map((text) => translate(text)).join(' '),
+      [entry.name, entry.description, ...entry.tags, ...(entry.rmt ? ['RMT', ...entry.rmt.payouts] : [])]
+        .map((text) => translate(text))
+        .join(' '),
     ).includes(this.query);
   }
 
@@ -350,10 +363,12 @@ export class CatalogView {
     card.style.setProperty('--game', entry.accentColor);
     card.classList.toggle('is-selected', entry.id === this.selectedId);
 
+    const cover = this.buildCover(entry);
+    if (entry.rmt) cover.append(el('span', 'cat-rmt', `💰 RMT ${entry.rmt.payouts.join(' · ')}`));
     const main = el(
       'button',
       'cat-card-main',
-      this.buildCover(entry),
+      cover,
       el(
         'span',
         'cat-card-text',
@@ -432,6 +447,14 @@ export class CatalogView {
           ? null
           : el('small', '', t.accountsChecked(this.formatDate(this.rulesCheckedAt))),
       ),
+      entry.rmt
+        ? el(
+            'div',
+            'cat-rule',
+            el('strong', '', `💰 ${t.rmtTitle(entry.rmt.payouts.join(' · '))}`),
+            el('p', '', [entry.rmt.note && translate(entry.rmt.note), t.rmtNote].filter(Boolean).join(' ')),
+          )
+        : null,
       game && limit !== null && game.profileIds.length > limit
         ? el('p', 'cat-note', t.overLimit(game.profileIds.length, limit))
         : null,

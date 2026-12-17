@@ -3922,6 +3922,27 @@ select:focus-visible {
   color: var(--text-muted);
 }
 
+/* Sits on the cover, so it adds no height to the card. */
+.cat-rmt {
+  position: absolute;
+  bottom: 5px;
+  left: 5px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background-color: rgb(6 20 14 / 90%);
+  color: #6ee7b7;
+  font-size: 10.5px;
+  white-space: nowrap;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* This cover has its logo at the bottom. */
+.cat-card[data-catalog-id='mineidle'] .cat-rmt {
+  top: 5px;
+  bottom: auto;
+}
+
 .cat-rule {
   display: flex;
   flex-direction: column;
