@@ -267,6 +267,7 @@ describe('config store', () => {
     assert.equal(byId.get('uoidle'), 3);
     assert.equal(byId.get('pokeidle'), 4);
     assert.equal(byId.get('huntera'), 4);
+    assert.equal(byId.get('pokeaway'), 4);
     assert.equal(byId.get('melvoridle'), null);
 
     const base = createDefaultConfig();

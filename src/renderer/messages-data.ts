@@ -293,6 +293,7 @@ export const MESSAGES: Readonly<Record<string, readonly [en: string, es: string]
   "Pokémon idle de navegador com caçadas e coleção.": ["Browser idle Pokémon game with hunts and collecting.", "Pokémon idle de navegador con cazas y colección."],
 
   // Game account rules
+  "Até 4 contas por pessoa.": ["Up to 4 accounts per person.", "Hasta 4 cuentas por persona."],
   "Cada pessoa só pode ter 1 conta.": ["Each person may have only 1 account.", "Cada persona solo puede tener 1 cuenta."],
   "Cada pessoa só pode ter 1 conta. Criar outra leva à suspensão.": ["Each person may have only 1 account. Creating another leads to suspension.", "Cada persona solo puede tener 1 cuenta. Crear otra lleva a la suspensión."],
   "Cada pessoa só pode ter 1 conta, com 1 fazenda.": ["Each person may have only 1 account, with 1 farm.", "Cada persona solo puede tener 1 cuenta, con 1 granja."],

@@ -237,8 +237,8 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     description: 'Pokémon idle cooperativo em party de até 4 treinadores com bônus de lives.',
     tags: ['BR', 'Lives', 'Party 4×'],
     accounts: {
-      limit: null,
-      note: 'Não encontramos uma regra sobre várias contas. Confirme no jogo antes de usar mais de uma.',
+      limit: 4,
+      note: 'Até 4 contas por pessoa.',
     },
   },
   {
