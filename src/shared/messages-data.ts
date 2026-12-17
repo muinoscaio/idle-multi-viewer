@@ -240,6 +240,7 @@ export const MESSAGES: Readonly<Record<string, readonly [en: string, es: string]
   "Jogo inválido": ["Invalid game", "Juego no válido"],
   "Perfil inválido para o jogo": ["Invalid profile for this game", "Perfil no válido para el juego"],
   "O jogo contém um perfil inválido": ["The game contains an invalid profile", "El juego contiene un perfil no válido"],
+  "As regras de {0} permitem no máximo {1} conta(s) por pessoa.": ["The rules of {0} allow at most {1} account(s) per person.", "Las reglas de {0} permiten como máximo {1} cuenta(s) por persona."],
   "Seção inválida": ["Invalid section", "Sección no válida"],
   "Estado do modal inválido": ["Invalid dialog state", "Estado de la ventana no válido"],
   "Layout inválido": ["Invalid layout", "Diseño no válido"],

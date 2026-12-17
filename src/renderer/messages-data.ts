@@ -115,6 +115,9 @@ export const MESSAGES: Readonly<Record<string, readonly [en: string, es: string]
   " · trocando...": [" · switching...", " · cambiando..."],
   " (derrotado)": [" (defeated)", " (derrotado)"],
 
+  "⚠ {0} de {1}": ["⚠ {0} of {1}", "⚠ {0} de {1}"],
+  "As regras de {0} permitem no máximo {1} conta(s) por pessoa, e você usa {2} perfis. Desligue os extras para não arriscar suas contas.": ["The rules of {0} allow at most {1} account(s) per person, and you use {2} profiles. Turn the extra ones off to keep your accounts safe.", "Las reglas de {0} permiten como máximo {1} cuenta(s) por persona, y usas {2} perfiles. Desactiva los extras para no arriesgar tus cuentas."],
+
   // index.html
   "Central de Lives — Twitch e Kick (Ctrl+0)": ["Streams Hub — Twitch and Kick (Ctrl+0)", "Central de Directos — Twitch y Kick (Ctrl+0)"],
   "Catálogo": ["Catalog", "Catálogo"],

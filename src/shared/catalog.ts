@@ -307,3 +307,8 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     },
   },
 ];
+
+/** Accounts one person may use in a known game, per its own rules. */
+export function accountLimitFor(gameId: string): number | undefined {
+  return GAME_CATALOG.find((entry) => entry.id === gameId)?.accounts.limit ?? undefined;
+}

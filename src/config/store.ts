@@ -31,6 +31,7 @@ import {
   DEFAULT_LIVES_CONFIG,
   DEFAULT_PROFILES,
 } from './defaults';
+import { accountLimitFor } from '../shared/catalog';
 
 const MAX_GAME_PROFILES = 8;
 const VALID_LAYOUT_MODES = new Set<string>(LAYOUT_MODES);
@@ -228,14 +229,17 @@ function normalizeGame(
 
   const name = asNonEmptyString(rawGame.name) ?? defaultGame?.name ?? id;
 
-  let maxProfiles: number | undefined;
+  // The catalog wins over the saved value, so a rule change reaches existing installs.
+  const accountLimit = accountLimitFor(id);
+  let maxProfiles = accountLimit;
   if (
+    maxProfiles === undefined &&
     typeof rawGame.maxProfiles === 'number' &&
     Number.isInteger(rawGame.maxProfiles) &&
     rawGame.maxProfiles >= 1
   ) {
     maxProfiles = Math.min(rawGame.maxProfiles, MAX_GAME_PROFILES);
-  } else if (defaultGame?.maxProfiles !== undefined) {
+  } else if (maxProfiles === undefined && defaultGame?.maxProfiles !== undefined) {
     maxProfiles = Math.min(defaultGame.maxProfiles, MAX_GAME_PROFILES);
   }
 
@@ -246,7 +250,9 @@ function normalizeGame(
     fallbackProfiles,
   );
 
-  const effectiveMaxProfiles = maxProfiles ?? MAX_GAME_PROFILES;
+  // Someone already over a game's account limit keeps their profiles; only adding more is blocked.
+  const effectiveMaxProfiles =
+    accountLimit !== undefined ? MAX_GAME_PROFILES : (maxProfiles ?? MAX_GAME_PROFILES);
   if (profileIds.length > effectiveMaxProfiles) {
     profileIds = profileIds.slice(0, effectiveMaxProfiles);
   }

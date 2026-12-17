@@ -1,3 +1,4 @@
+import { accountLimitFor } from '../shared/catalog';
 import type { LivesConfig } from '../shared/lives';
 import { DEFAULT_MAX_OPEN_LIVE_STREAMS } from '../shared/lives';
 import type { AppConfig, GameConfig, ProfileConfig } from '../shared/types';
@@ -143,10 +144,14 @@ export function createDefaultConfig(): AppConfig {
     version: 1,
     activeGameId: DEFAULT_APP_CONFIG.activeGameId,
     profiles: DEFAULT_PROFILES.map((profile) => ({ ...profile })),
-    games: DEFAULT_GAMES.map((game) => ({
-      ...game,
-      profileIds: [...game.profileIds],
-    })),
+    games: DEFAULT_GAMES.map((game) => {
+      const maxProfiles = accountLimitFor(game.id);
+      return {
+        ...game,
+        profileIds: [...game.profileIds],
+        ...(maxProfiles !== undefined && { maxProfiles }),
+      };
+    }),
     globalMuted: DEFAULT_APP_CONFIG.globalMuted,
     minimizeToTray: DEFAULT_APP_CONFIG.minimizeToTray,
     theme: DEFAULT_APP_CONFIG.theme,

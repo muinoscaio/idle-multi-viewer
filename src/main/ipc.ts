@@ -1,7 +1,7 @@
 import * as fs from 'node:fs/promises';
 import { dialog, ipcMain, type IpcMainInvokeEvent, type WebContents } from 'electron';
 import { isValidHttpUrl, sanitizeConfigForExport, validateAndNormalizeConfig } from '../config/store';
-import { ACCOUNT_RULES_CHECKED_AT, GAME_CATALOG, type GameCatalog } from '../shared/catalog';
+import { ACCOUNT_RULES_CHECKED_AT, accountLimitFor, GAME_CATALOG, type GameCatalog } from '../shared/catalog';
 import { isHunteraGame } from '../shared/huntera';
 import { isMisterFcGame } from '../shared/misterfc';
 import { applyLaunchAtLogin } from './startup';
@@ -145,6 +145,15 @@ export function registerIpc(
   const validateGameProfiles = (entry: GameConfig, profiles: ProfileConfig[]): void => {
     const ids = new Set(profiles.map(({ id }) => id.trim()));
     requireValid(entry.profileIds.every((id) => ids.has(id.trim())), L`O jogo contém um perfil inválido`);
+  };
+
+  /** Blocks going over a game's account limit, but lets existing excess be kept or reduced. */
+  const validateAccountLimit = (entry: GameConfig, currentCount = 0): void => {
+    const limit = accountLimitFor(entry.id.trim());
+    requireValid(
+      limit === undefined || entry.profileIds.length <= Math.max(limit, currentCount),
+      L`As regras de ${entry.name} permitem no máximo ${limit} conta(s) por pessoa.`,
+    );
   };
 
   handle(IPC_CHANNELS.getState, () => getSnapshot());
@@ -297,6 +306,7 @@ export function registerIpc(
     const current = config();
     requireValid(!current.games.some(({ id }) => id === value.id.trim()), L`Já existe um jogo com esse ID`);
     validateGameProfiles(value, current.profiles);
+    validateAccountLimit(value);
     save({ ...current, games: [...current.games, value] });
   });
   state(IPC_CHANNELS.updateGame, (value) => {
@@ -304,6 +314,7 @@ export function registerIpc(
     const target = game(value.id.trim());
     const current = config();
     validateGameProfiles(value, current.profiles);
+    validateAccountLimit(value, target.profileIds.length);
     save({ ...current, games: current.games.map((entry) => entry === target ? value : entry) });
     syncHunteraEcoProfiles();
   });

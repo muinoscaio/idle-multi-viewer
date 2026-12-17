@@ -1114,6 +1114,15 @@ select:focus-visible {
   background-color: var(--primary);
 }
 
+.profile-limit-warning {
+  padding: 0 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--warn);
+  white-space: nowrap;
+  cursor: help;
+}
+
 .profile-toggle-btn:disabled {
   opacity: 0.72;
   cursor: not-allowed;

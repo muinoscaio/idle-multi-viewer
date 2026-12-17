@@ -2771,6 +2771,15 @@ class IdleViewerController {
       });
       this.profileTogglesEl.appendChild(btn);
     });
+
+    const used = activeGame.profileIds.length;
+    if (activeGame.maxProfiles !== undefined && used > activeGame.maxProfiles) {
+      const warning = document.createElement('span');
+      warning.className = 'profile-limit-warning';
+      warning.textContent = L`⚠ ${used} de ${activeGame.maxProfiles}`;
+      warning.title = L`As regras de ${activeGame.name} permitem no máximo ${activeGame.maxProfiles} conta(s) por pessoa, e você usa ${used} perfis. Desligue os extras para não arriscar suas contas.`;
+      this.profileTogglesEl.appendChild(warning);
+    }
   }
 
   private toggleProfileInActiveGame(game: GameConfig, profileId: ProfileId): void {

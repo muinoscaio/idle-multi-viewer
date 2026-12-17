@@ -14,11 +14,11 @@ import {
 import type { AppConfig } from '../shared/types';
 
 describe('config store', () => {
-  it('allows up to 4 profiles on farmricochet and starts light with 1 default profile', () => {
+  it('never switches off profiles of someone already over an account limit', () => {
     const base = createDefaultConfig();
     const defaultFarm = base.games.find((g) => g.id === 'farmricochet');
     assert.ok(defaultFarm, 'farmricochet should be present in defaults');
-    assert.equal(defaultFarm.maxProfiles, undefined);
+    assert.equal(defaultFarm.maxProfiles, 1);
     assert.equal(defaultFarm.layoutMode, 'single-full');
     assert.deepEqual(defaultFarm.profileIds, ['profile-1']);
 
@@ -39,7 +39,7 @@ describe('config store', () => {
     const farm = normalized.games.find((g) => g.id === 'farmricochet');
 
     assert.ok(farm, 'farmricochet should be present');
-    assert.equal(farm.maxProfiles, undefined);
+    assert.equal(farm.maxProfiles, 1);
     assert.equal(farm.layoutMode, 'grid-2x2');
     assert.deepEqual(farm.profileIds, ['profile-1', 'profile-2', 'profile-3', 'profile-4']);
   });
@@ -224,10 +224,10 @@ describe('config store', () => {
 
     assert.ok(pokeidle);
     assert.equal(pokeidle.profileIds.length, 8);
-    assert.equal(pokeidle.maxProfiles, 8);
+    assert.equal(pokeidle.maxProfiles, 4, 'the official limit wins over the saved value');
 
     assert.ok(farm);
-    assert.equal(farm.maxProfiles, 8);
+    assert.equal(farm.maxProfiles, 1);
     assert.equal(farm.profileIds.length, 8);
 
     assert.ok(customLimited);
@@ -286,7 +286,20 @@ describe('config store', () => {
       activeGameId: 'idlemmo',
     });
     assert.equal(saved.games[0].maxProfiles, 1);
-    assert.deepEqual(saved.games[0].profileIds, ['profile-1']);
+    assert.deepEqual(saved.games[0].profileIds, ['profile-1', 'profile-2']);
+  });
+
+  it('applies the account limit to every preconfigured tab and to saved installs', () => {
+    const normalized = validateAndNormalizeConfig(createDefaultConfig());
+    const limits = new Map(normalized.games.map((g) => [g.id, g.maxProfiles]));
+    assert.equal(limits.get('misterfc'), 1);
+    assert.equal(limits.get('valoridle'), 1);
+    assert.equal(limits.get('farmricochet'), 1);
+    assert.equal(limits.get('uoidle'), 3);
+    assert.equal(limits.get('huntera'), 4);
+    for (const game of normalized.games) {
+      assert.ok(game.profileIds.length <= (game.maxProfiles ?? 8), game.id);
+    }
   });
 
   it('ships a cover for every catalog game that has official artwork', () => {
