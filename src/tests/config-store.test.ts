@@ -260,6 +260,14 @@ describe('config store', () => {
     assert.equal(exported.hunteraAlerts?.staminaThresholdMin, 45);
   });
 
+  it('ships a cover for every catalog game that has official artwork', () => {
+    const covers = path.join(__dirname, '..', 'renderer', 'covers');
+    const missing = GAME_CATALOG.map((g) => g.id).filter(
+      (id) => !fs.existsSync(path.join(covers, `${id}.webp`)),
+    );
+    assert.deepEqual(missing, ['torncity']);
+  });
+
   it('uses the same link in the catalog as in the preconfigured tabs', () => {
     for (const game of createDefaultConfig().games) {
       const entry = GAME_CATALOG.find((g) => g.id === game.id);

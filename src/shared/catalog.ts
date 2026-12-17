@@ -143,7 +143,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     url: 'https://pokeidle.io/?ref=NYXRQ2F',
     accentColor: '#ef4444',
     category: 'br-idle',
-    description: 'Poketibia idle com rotas, shinies, mercado e bônus de lives parceiras.',
+    description: 'Pokémon idle estilo Poketibia com rotas, shinies, mercado e bônus de lives parceiras.',
     tags: ['BR', 'Lives', 'Multi-conta'],
   },
   {

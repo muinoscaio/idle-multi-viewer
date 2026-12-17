@@ -3698,80 +3698,374 @@ select:focus-visible {
   border-color: rgba(67, 56, 202, 0.35);
 }
 
-/* Game Catalog tab inside Settings */
-.catalog-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+/* Game catalog section */
+.game-tab--catalog {
+  padding: 0 11px;
 }
 
-.catalog-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
+.game-tab--catalog .btn-svg {
+  width: 14px;
+  height: 14px;
 }
 
-.catalog-filter-pills {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.catalog-search-input {
-  min-width: 210px;
-  max-width: 280px;
-  flex: 1 1 210px;
-}
-
-.catalog-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 10px;
-  max-height: 440px;
+.cat-view {
+  position: fixed;
+  inset: var(--top-bar-height) 0 var(--bottom-bar-height);
+  z-index: 12;
   overflow-y: auto;
-  padding-right: 4px;
+  padding: 24px 28px 36px;
+  background-color: var(--bg);
+  container-type: inline-size;
 }
 
-.catalog-card {
+.cat-inner {
+  max-width: 1560px;
+  margin-inline: auto;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background-color: var(--surface-2);
+  gap: 16px;
 }
 
-.catalog-card-head {
+.cat-head {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
+  gap: 12px 24px;
+  flex-wrap: wrap;
+}
+
+.cat-heading h2 {
+  margin: 0 0 4px;
+  font-size: 24px;
+  letter-spacing: -0.01em;
+}
+
+.cat-heading p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+
+.cat-search {
+  flex: 0 1 320px;
+  min-width: 200px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.cat-filters {
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
-.catalog-card-title {
+.cat-filter {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  font-size: 13px;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background-color: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.cat-filter span {
+  font-weight: 500;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.cat-filter:hover {
+  background-color: var(--surface-elevated);
   color: var(--text);
 }
 
-.catalog-card-desc {
-  margin: 0;
-  font-size: 11.5px;
-  line-height: 1.45;
-  color: var(--text-muted);
-  flex: 1 1 auto;
+.cat-filter[aria-pressed='true'] {
+  background-color: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--text);
 }
 
-.catalog-card-tags {
+.cat-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.cat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 16px;
+}
+
+.cat-card {
+  position: relative;
+  border-radius: 12px;
+  background-color: var(--surface);
+  box-shadow: 0 0 0 1px var(--border);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.cat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 0 0 1px var(--game), 0 10px 24px rgb(0 0 0 / 28%);
+}
+
+.cat-card.is-selected {
+  box-shadow: 0 0 0 2px var(--game);
+}
+
+.cat-card-main {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cat-card-main:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 4px;
+}
+
+.cat-cover {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1200 / 630;
+  overflow: hidden;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--game) 55%, #10141c), #10141c);
+}
+
+.cat-card .cat-cover {
+  border-radius: 12px 12px 0 0;
+}
+
+.cat-cover-name {
+  padding: 0 12px;
+  font-size: 22px;
+  font-weight: 800;
+  text-align: center;
+  color: #fff;
+}
+
+.cat-cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.35s ease;
+}
+
+.cat-card:hover .cat-cover img {
+  transform: scale(1.05);
+}
+
+.cat-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 52px 12px 12px;
+}
+
+.cat-card-text strong {
+  font-size: 14px;
+}
+
+.cat-card-text span {
+  overflow: hidden;
+  font-size: 11.5px;
+  color: var(--text-dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cat-card-text .is-installed {
+  color: var(--ok);
+}
+
+.cat-quick {
+  position: absolute;
+  right: 10px;
+  bottom: 12px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background-color: var(--surface-elevated);
+  color: var(--text);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.cat-quick.is-installed {
+  font-size: 11px;
+  color: var(--ok);
+}
+
+.cat-quick:hover {
+  border-color: transparent;
+  background-color: var(--primary);
+  color: var(--on-primary);
+}
+
+.cat-empty {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 28px 0;
+  color: var(--text-muted);
+}
+
+.cat-empty p {
+  margin: 0;
+}
+
+.cat-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+  padding-bottom: 18px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+}
+
+.cat-detail > :not(.cat-cover) {
+  margin: 0 18px;
+}
+
+.cat-detail h3 {
+  font-size: 20px;
+}
+
+.cat-detail h4 {
+  font-size: 12.5px;
+}
+
+.cat-detail p {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.cat-detail p.cat-note {
+  font-size: 12.5px;
+  color: var(--warn);
+}
+
+.cat-tags {
   display: flex;
   flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cat-tags span {
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+  background-color: var(--surface-elevated);
+}
+
+.cat-profiles {
+  display: flex;
+  flex-direction: column;
   gap: 4px;
+}
+
+.cat-profiles label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  cursor: pointer;
+  background-color: var(--surface-elevated);
+}
+
+.cat-profiles input {
+  accent-color: var(--primary);
+}
+
+.cat-detail > .cat-cta {
+  margin-top: 4px;
+  height: 40px;
+  font-size: 14px;
+}
+
+@container (min-width: 900px) {
+  .cat-body {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+
+  .cat-detail {
+    position: sticky;
+    top: 0;
+  }
+}
+
+/* Short windows: drop the repeated cover so the add button stays in view. */
+@media (max-height: 780px) {
+  .cat-detail > .cat-cover {
+    display: none;
+  }
+
+  .cat-detail {
+    padding-top: 16px;
+  }
+}
+
+/* Stacked layout: the chosen game stays above the grid so the action is in view. */
+@container (max-width: 899px) {
+  .cat-detail {
+    order: -1;
+  }
+
+  .cat-detail > .cat-cover {
+    display: none;
+  }
+
+  .cat-detail {
+    padding-top: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cat-card,
+  .cat-cover img {
+    transition: none;
+  }
+
+  .cat-card:hover,
+  .cat-card:hover .cat-cover img {
+    transform: none;
+  }
 }
 
 .tray-setting-row--select {

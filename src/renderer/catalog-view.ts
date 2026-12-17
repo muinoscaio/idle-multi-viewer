@@ -1,0 +1,423 @@
+import type { GameCatalogCategory, GameCatalogEntry } from '../shared/catalog.js';
+import type { IdleViewerApi } from '../shared/ipc.js';
+import type { AppLanguage, GameConfig, ProfileId, ViewerStateSnapshot } from '../shared/types.js';
+
+type CatalogFilter = 'all' | 'missing' | GameCatalogCategory;
+
+interface CatalogStrings {
+  tab: string;
+  tabTitle: string;
+  title: string;
+  subtitle: string;
+  search: string;
+  filters: Record<CatalogFilter, string>;
+  inHub: string;
+  play: string;
+  add: (count: number) => string;
+  quickAdd: (game: string) => string;
+  chooseProfiles: string;
+  addedIn: string;
+  opensOutside: string;
+  added: (game: string) => string;
+  empty: string;
+  clear: string;
+  failed: string;
+}
+
+const STRINGS: Record<AppLanguage, CatalogStrings> = {
+  'pt-BR': {
+    tab: 'Catálogo',
+    tabTitle: 'Catálogo — descubra e adicione jogos ao hub',
+    title: 'Catálogo de jogos',
+    subtitle: 'Escolha um jogo, marque os perfis e ele vira uma aba no hub.',
+    search: 'Buscar por nome ou estilo',
+    filters: {
+      all: 'Todos',
+      'br-idle': 'Idle BR',
+      'global-mmo': 'MMO global',
+      web3: 'Web3',
+      missing: 'Ainda não tenho',
+    },
+    inHub: 'Já está no hub',
+    play: '▶ Jogar',
+    add: (count) => (count === 1 ? 'Adicionar em 1 perfil' : `Adicionar em ${count} perfis`),
+    quickAdd: (game) => `Adicionar ${game} no primeiro perfil`,
+    chooseProfiles: 'Em quais perfis?',
+    addedIn: 'Perfis com este jogo',
+    opensOutside: 'Abre no Chrome ou Edge, para funcionar com a sua carteira.',
+    added: (game) => `${game} adicionado ao hub!`,
+    empty: 'Nenhum jogo combina com essa busca.',
+    clear: 'Limpar busca e filtros',
+    failed: 'Não foi possível carregar o catálogo.',
+  },
+  en: {
+    tab: 'Catalog',
+    tabTitle: 'Catalog — discover games and add them to the hub',
+    title: 'Game catalog',
+    subtitle: 'Pick a game, choose the profiles and it becomes a tab in the hub.',
+    search: 'Search by name or style',
+    filters: {
+      all: 'All',
+      'br-idle': 'Brazilian idle',
+      'global-mmo': 'Global MMO',
+      web3: 'Web3',
+      missing: 'Not in my hub',
+    },
+    inHub: 'Already in your hub',
+    play: '▶ Play',
+    add: (count) => (count === 1 ? 'Add to 1 profile' : `Add to ${count} profiles`),
+    quickAdd: (game) => `Add ${game} to the first profile`,
+    chooseProfiles: 'Which profiles?',
+    addedIn: 'Profiles with this game',
+    opensOutside: 'Opens in Chrome or Edge so it works with your wallet.',
+    added: (game) => `${game} added to the hub!`,
+    empty: 'No games match this search.',
+    clear: 'Clear search and filters',
+    failed: 'Could not load the catalog.',
+  },
+  es: {
+    tab: 'Catálogo',
+    tabTitle: 'Catálogo — descubre juegos y añádelos al hub',
+    title: 'Catálogo de juegos',
+    subtitle: 'Elige un juego, marca los perfiles y se convierte en una pestaña del hub.',
+    search: 'Buscar por nombre o estilo',
+    filters: {
+      all: 'Todos',
+      'br-idle': 'Idle de Brasil',
+      'global-mmo': 'MMO global',
+      web3: 'Web3',
+      missing: 'Aún no lo tengo',
+    },
+    inHub: 'Ya está en el hub',
+    play: '▶ Jugar',
+    add: (count) => (count === 1 ? 'Añadir a 1 perfil' : `Añadir a ${count} perfiles`),
+    quickAdd: (game) => `Añadir ${game} al primer perfil`,
+    chooseProfiles: '¿En qué perfiles?',
+    addedIn: 'Perfiles con este juego',
+    opensOutside: 'Se abre en Chrome o Edge para funcionar con tu billetera.',
+    added: (game) => `¡${game} añadido al hub!`,
+    empty: 'Ningún juego coincide con la búsqueda.',
+    clear: 'Limpiar búsqueda y filtros',
+    failed: 'No se pudo cargar el catálogo.',
+  },
+};
+
+const FILTERS: readonly CatalogFilter[] = ['all', 'br-idle', 'global-mmo', 'web3', 'missing'];
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '').toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+/** Ignores accents and case so "pokemon" finds "Pokémon". */
+function searchable(text: string): string {
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className = '',
+  ...children: Array<Node | string | null>
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  for (const child of children) if (child !== null) node.append(child);
+  return node;
+}
+
+/** Full-page "Catalog" section: cover grid plus the details of the selected game. */
+export class CatalogView {
+  private entries: GameCatalogEntry[] = [];
+  private loading = false;
+  private filter: CatalogFilter = 'all';
+  private query = '';
+  private selectedId: string | null = null;
+  private pickedProfiles = new Set<ProfileId>();
+  private state: ViewerStateSnapshot | null = null;
+  private strings = STRINGS['pt-BR'];
+  private signature = '';
+
+  private readonly titleEl = el('h2');
+  private readonly subtitleEl = el('p');
+  private readonly searchEl = el('input', 'cat-search');
+  private readonly filtersEl = el('div', 'cat-filters');
+  private readonly gridEl = el('div', 'cat-grid');
+  private readonly detailEl = el('aside', 'cat-detail');
+
+  constructor(
+    private readonly root: HTMLElement,
+    private readonly tabEl: HTMLButtonElement,
+    private readonly api: IdleViewerApi,
+    private readonly run: (action: Promise<unknown>) => void,
+    private readonly toast: (message: string, kind: 'info' | 'error') => void,
+  ) {
+    this.searchEl.type = 'search';
+    this.filtersEl.setAttribute('role', 'group');
+    this.root.append(
+      el(
+        'div',
+        'cat-inner',
+        el('header', 'cat-head', el('div', 'cat-heading', this.titleEl, this.subtitleEl), this.searchEl),
+        this.filtersEl,
+        el('div', 'cat-body', this.gridEl, this.detailEl),
+      ),
+    );
+    this.tabEl.addEventListener('click', () => this.run(this.api.setActiveSection('catalog')));
+    this.searchEl.addEventListener('input', () => {
+      this.query = searchable(this.searchEl.value.trim());
+      this.renderContent();
+    });
+  }
+
+  render(state: ViewerStateSnapshot): void {
+    const active = state.activeSection === 'catalog';
+    this.state = state;
+    this.strings = STRINGS[state.config.language ?? 'pt-BR'];
+    this.root.classList.toggle('hidden', !active || state.modalOpen);
+    this.tabEl.classList.toggle('active', active);
+    this.tabEl.title = this.strings.tabTitle;
+    this.tabEl.querySelector('.game-tab-name')!.textContent = this.strings.tab;
+    if (!active) return;
+
+    if (this.entries.length === 0) this.load();
+
+    // State updates arrive constantly: rebuilding only on real changes keeps hover, focus and images steady.
+    const signature = JSON.stringify([
+      state.config.language,
+      state.config.games.map((g) => [g.id, g.url, g.profileIds]),
+      state.config.profiles.map((p) => [p.id, p.label]),
+      this.entries.length,
+    ]);
+    if (signature === this.signature) return;
+    this.signature = signature;
+    this.titleEl.textContent = this.strings.title;
+    this.subtitleEl.textContent = this.strings.subtitle;
+    this.searchEl.placeholder = this.strings.search;
+    this.searchEl.setAttribute('aria-label', this.strings.search);
+    this.renderContent();
+  }
+
+  private load(): void {
+    if (this.loading) return;
+    this.loading = true;
+    this.api
+      .getGameCatalog()
+      .then((items) => {
+        this.entries = items;
+        const firstNew = items.find((entry) => !this.installed(entry)) ?? items[0];
+        if (firstNew) this.select(firstNew);
+        if (this.state) this.render(this.state);
+      })
+      .catch(() => this.toast(this.strings.failed, 'error'))
+      .finally(() => {
+        this.loading = false;
+      });
+  }
+
+  private installed(entry: GameCatalogEntry): GameConfig | undefined {
+    const games = this.state?.config.games ?? [];
+    const host = hostOf(entry.url);
+    return (
+      games.find((g) => g.id === entry.id) ??
+      (host ? games.find((g) => hostOf(g.url) === host) : undefined)
+    );
+  }
+
+  private select(entry: GameCatalogEntry): void {
+    if (this.selectedId === entry.id) return;
+    this.selectedId = entry.id;
+    const first = this.state?.config.profiles[0]?.id;
+    this.pickedProfiles = new Set(first ? [first] : []);
+  }
+
+  private matches(entry: GameCatalogEntry, filter: CatalogFilter): boolean {
+    if (filter === 'missing') {
+      if (this.installed(entry)) return false;
+    } else if (filter !== 'all' && entry.category !== filter) {
+      return false;
+    }
+    return searchable(`${entry.name} ${entry.description} ${entry.tags.join(' ')}`).includes(this.query);
+  }
+
+  private renderContent(): void {
+    this.filtersEl.replaceChildren(
+      ...FILTERS.map((filter) => {
+        const count = this.entries.filter((entry) => this.matches(entry, filter)).length;
+        const pill = el('button', 'cat-filter', this.strings.filters[filter], el('span', '', String(count)));
+        pill.type = 'button';
+        pill.setAttribute('aria-pressed', String(this.filter === filter));
+        pill.addEventListener('click', () => {
+          this.filter = filter;
+          this.renderContent();
+        });
+        return pill;
+      }),
+    );
+
+    const visible = this.entries.filter((entry) => this.matches(entry, this.filter));
+    if (visible.length > 0 && !visible.some((entry) => entry.id === this.selectedId)) {
+      this.select(visible[0]);
+    }
+    this.gridEl.replaceChildren(...visible.map((entry) => this.buildCard(entry)));
+    if (visible.length === 0 && this.entries.length > 0) {
+      const clear = el('button', 'btn btn-secondary btn-sm', this.strings.clear);
+      clear.type = 'button';
+      clear.addEventListener('click', () => {
+        this.filter = 'all';
+        this.query = '';
+        this.searchEl.value = '';
+        this.renderContent();
+      });
+      this.gridEl.append(el('div', 'cat-empty', el('p', '', this.strings.empty), clear));
+    }
+    this.detailEl.classList.toggle('hidden', visible.length === 0);
+    this.renderDetail();
+  }
+
+  private buildCover(entry: GameCatalogEntry): HTMLElement {
+    const cover = el('span', 'cat-cover', el('span', 'cat-cover-name', entry.name));
+    cover.style.setProperty('--game', entry.accentColor);
+    const img = el('img');
+    img.alt = '';
+    img.draggable = false;
+    // Games without artwork keep the name drawn underneath.
+    img.addEventListener('error', () => img.remove());
+    img.src = `./covers/${entry.id}.webp`;
+    cover.append(img);
+    return cover;
+  }
+
+  private buildCard(entry: GameCatalogEntry): HTMLElement {
+    const game = this.installed(entry);
+    const card = el('article', 'cat-card');
+    card.dataset.catalogId = entry.id;
+    card.style.setProperty('--game', entry.accentColor);
+    card.classList.toggle('is-selected', entry.id === this.selectedId);
+
+    const main = el(
+      'button',
+      'cat-card-main',
+      this.buildCover(entry),
+      el(
+        'span',
+        'cat-card-text',
+        el('strong', '', entry.name),
+        game
+          ? el('span', 'is-installed', `✓ ${this.strings.inHub}`)
+          : el('span', '', entry.tags.join(' · ')),
+      ),
+    );
+    main.type = 'button';
+    main.setAttribute('aria-pressed', String(entry.id === this.selectedId));
+    main.addEventListener('click', () => {
+      this.select(entry);
+      for (const other of this.gridEl.querySelectorAll<HTMLElement>('.cat-card')) {
+        const selected = other.dataset.catalogId === entry.id;
+        other.classList.toggle('is-selected', selected);
+        other.querySelector('.cat-card-main')?.setAttribute('aria-pressed', String(selected));
+      }
+      this.renderDetail();
+    });
+
+    const action = el('button', game ? 'cat-quick is-installed' : 'cat-quick', game ? '▶' : '+');
+    action.type = 'button';
+    action.title = game ? `${this.strings.play} · ${entry.name}` : this.strings.quickAdd(entry.name);
+    action.setAttribute('aria-label', action.title);
+    action.addEventListener('click', () => {
+      if (game) {
+        this.run(this.api.switchGame(game.id));
+        return;
+      }
+      this.select(entry);
+      this.addGame(entry);
+    });
+
+    card.append(main, action);
+    return card;
+  }
+
+  private renderDetail(): void {
+    const entry = this.entries.find((item) => item.id === this.selectedId);
+    const state = this.state;
+    if (!entry || !state) {
+      this.detailEl.replaceChildren();
+      return;
+    }
+    const t = this.strings;
+    const game = this.installed(entry);
+    this.detailEl.style.setProperty('--game', entry.accentColor);
+
+    const nodes: Array<Node | string | null> = [
+      this.buildCover(entry),
+      el('h3', '', entry.name),
+      el('p', '', entry.description),
+      el('div', 'cat-tags', ...entry.tags.map((tag) => el('span', '', tag))),
+      entry.launchMode === 'external' ? el('p', 'cat-note', t.opensOutside) : null,
+    ];
+
+    const action = el('button', 'btn btn-primary cat-cta');
+    action.type = 'button';
+    if (game) {
+      const labels = state.config.profiles.filter((p) => game.profileIds.includes(p.id)).map((p) => p.label);
+      nodes.push(
+        el('h4', '', t.addedIn),
+        el('div', 'cat-tags', ...labels.map((label) => el('span', '', label))),
+      );
+      action.textContent = t.play;
+      action.addEventListener('click', () => this.run(this.api.switchGame(game.id)));
+    } else {
+      const refresh = (): void => {
+        action.textContent = t.add(this.pickedProfiles.size);
+        action.disabled = this.pickedProfiles.size === 0;
+      };
+      nodes.push(
+        el('h4', '', t.chooseProfiles),
+        el(
+          'div',
+          'cat-profiles',
+          ...state.config.profiles.map((profile) => {
+            const box = el('input');
+            box.type = 'checkbox';
+            box.checked = this.pickedProfiles.has(profile.id);
+            box.addEventListener('change', () => {
+              if (box.checked) this.pickedProfiles.add(profile.id);
+              else this.pickedProfiles.delete(profile.id);
+              refresh();
+            });
+            return el('label', '', box, profile.label);
+          }),
+        ),
+      );
+      refresh();
+      action.addEventListener('click', () => this.addGame(entry));
+    }
+    nodes.push(action);
+    this.detailEl.replaceChildren(...nodes.filter((node): node is Node | string => node !== null));
+  }
+
+  private addGame(entry: GameCatalogEntry): void {
+    const profiles = this.state?.config.profiles ?? [];
+    const profileIds = profiles.map((p) => p.id).filter((id) => this.pickedProfiles.has(id));
+    if (profileIds.length === 0) return;
+    const game: GameConfig = {
+      id: entry.id,
+      name: entry.name,
+      url: entry.url,
+      profileIds,
+      layoutMode:
+        profileIds.length === 1 ? 'single-full' : profileIds.length === 3 ? 'three-wide' : 'grid-2x2',
+      accentColor: entry.accentColor,
+      launchMode: entry.launchMode,
+      keepBackgroundFps: entry.keepBackgroundFps,
+    };
+    this.run(
+      this.api.addGame(game).then((next) => {
+        this.render(next);
+        this.toast(this.strings.added(entry.name), 'info');
+      }),
+    );
+  }
+}

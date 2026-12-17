@@ -57,7 +57,7 @@ function isLiveLayout(value: unknown): value is LiveLayoutMode {
 }
 
 function isActiveSection(value: unknown): value is ActiveSection {
-  return value === 'games' || value === 'lives';
+  return value === 'games' || value === 'lives' || value === 'catalog';
 }
 
 function isGame(value: unknown): value is GameConfig {

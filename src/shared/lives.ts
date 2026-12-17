@@ -1,4 +1,4 @@
-export type ActiveSection = 'games' | 'lives';
+export type ActiveSection = 'games' | 'lives' | 'catalog';
 
 export type LivePlatform = 'twitch' | 'kick';
 

@@ -24,6 +24,10 @@ for (const filename of STATIC_ASSETS) {
   }
 }
 
+fs.cpSync(path.join(rendererSrcDir, 'covers'), path.join(rendererDistDir, 'covers'), {
+  recursive: true,
+});
+
 const iconSrc = path.join(rootDir, 'build', 'icon.png');
 if (fs.existsSync(iconSrc)) {
   fs.copyFileSync(iconSrc, path.join(assetsDistDir, 'icon.png'));

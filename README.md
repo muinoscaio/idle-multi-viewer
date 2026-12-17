@@ -117,6 +117,8 @@ O hub já vem pronto com 10 jogos idle populares pré-cadastrados para você tes
 
 No **Catálogo** (adicionados só se você quiser), o **Sunflower Land** (`https://sunflower-land.com/play/?ref=2227165626335136`) também usa link de indicação.
 
+As capas do Catálogo são as imagens de divulgação oficiais de cada jogo e pertencem aos respectivos donos.
+
 > **Transparência:** os links acima utilizam o código de indicação (referral) do autor do projeto. Se você criar uma conta nova através deles, ajuda a apoiar o desenvolvimento gratuito e open source do hub sem nenhum custo extra — e, se preferir, basta editar a URL em **Configurar → Jogos** a qualquer momento.
 
 ---
