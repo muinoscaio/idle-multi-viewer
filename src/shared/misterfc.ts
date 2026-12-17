@@ -327,7 +327,7 @@ export function reduceMisterFcTrialState(
   const ultimos = Array.isArray(rec.ultimos) ? rec.ultimos : [];
 
   const prospectNames: string[] = [];
-  for (const item of revelados.slice(0, 6)) {
+  for (const item of revelados.slice(0, 24)) {
     const f = asRecord(item);
     const atleta = asRecord(f?.atleta);
     const nome = asStr(atleta?.nome) ?? asStr(f?.nome);

@@ -1,6 +1,7 @@
 import type { InstalledExtensionInfo } from './extensions';
 import type { HunteraEcoAlertsConfig, HunteraEcoSnapshot } from './huntera';
 import type { MisterFcEcoSnapshot } from './misterfc';
+import type { PokeIdleSummarySnapshot } from './pokeidle';
 import type { ReminderTimer } from './timers';
 import type { AppLanguage } from './i18n';
 import type { ActiveSection, LivesConfig, LivesSnapshot } from './lives';
@@ -82,6 +83,8 @@ export interface AppConfig {
   launchAtLogin?: boolean;
   launchAtLoginMinimized?: boolean;
   timers?: ReminderTimer[];
+  /** Games whose panels are replaced by the all-profiles summary. */
+  summaryGameIds?: string[];
 }
 
 export interface PanelRect {
@@ -112,6 +115,9 @@ export interface ViewerStateSnapshot {
   activeGameId: string;
   focusedProfileId: ProfileId | null;
   modalOpen: boolean;
+  /** True while the all-profiles summary covers the active game's panels. */
+  summaryActive: boolean;
+  summaryAvailable: boolean;
   topBarHeight: number;
   panelHeaderHeight: number;
   panelRects: PanelRect[];
@@ -121,5 +127,6 @@ export interface ViewerStateSnapshot {
   extensions: InstalledExtensionInfo[];
   hunteraEco: HunteraEcoSnapshot;
   misterfcEco: MisterFcEcoSnapshot;
+  pokeIdleSummary: PokeIdleSummarySnapshot;
   timers: ReminderTimer[];
 }

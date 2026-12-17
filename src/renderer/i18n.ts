@@ -241,7 +241,6 @@ export interface RendererTranslations {
   hunteraEcoAlertsTitle: string;
   hunteraEcoTvBtn: string;
   hunteraEcoTvTitle: string;
-  hunteraEcoSecAnalyzer: string;
   hunteraEcoSecVitals: string;
   hunteraEcoSecPreys: string;
   hunteraEcoSecImbuements: string;
@@ -249,15 +248,9 @@ export interface RendererTranslations {
   hunteraEcoSecParty: string;
   hunteraEcoSecAlerts: string;
   hunteraEcoWaitingData: string;
-  hunteraEcoNoPreys: string;
-  hunteraEcoNoImbuements: string;
-  hunteraEcoNoBestiary: string;
   hunteraEcoTopLoot: string;
   hunteraEcoTopSupplies: string;
-  hunteraEcoSecSupplies: string;
   hunteraEcoSecSkills: string;
-  hunteraEcoNoSupplies: string;
-  hunteraEcoNextLevel: string;
   hunteraEcoAllBtn: string;
   hunteraEcoAllExitBtn: string;
   hunteraEcoAlertsCfgBtn: string;
@@ -270,7 +263,6 @@ export interface RendererTranslations {
   hunteraEcoLocalAnalyzer: string;
   hunteraEcoEndReasons: Record<HunteraHuntEndReason, string>;
   hunteraEcoHunting: string;
-  hunteraEcoRamSaved: string;
 
   // Validation & toasts
   toastKeepOneProfile: string;
@@ -574,7 +566,6 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
     hunteraEcoAlertsTitle: 'Avisos nativos de morte, caçada parada, stamina baixa, prey ou imbuement acabando',
     hunteraEcoTvBtn: '📺 Stamina ×1.5 (só no jogo)',
     hunteraEcoTvTitle: 'O bônus de +50% stamina do Huntera exige a janela da live aberta dentro do navegador do jogo (bônus de loot/follow da Twitch vinculada continuam ativos no Modo Economia)',
-    hunteraEcoSecAnalyzer: 'Hunt Analyzer',
     hunteraEcoSecVitals: 'Status & Stamina',
     hunteraEcoSecPreys: 'Preys ativas',
     hunteraEcoSecImbuements: 'Imbuements',
@@ -582,15 +573,9 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
     hunteraEcoSecParty: 'Party (DPS / Cura)',
     hunteraEcoSecAlerts: 'Últimos alertas',
     hunteraEcoWaitingData: 'Aguardando telemetria ao vivo do servidor...',
-    hunteraEcoNoPreys: 'Nenhuma prey ativa.',
-    hunteraEcoNoImbuements: 'Nenhum imbuement equipado.',
-    hunteraEcoNoBestiary: 'Entre numa caçada para ver o bestiário dos monstros dela.',
     hunteraEcoTopLoot: 'Principais loots',
     hunteraEcoTopSupplies: 'Principais gastos (supplies)',
-    hunteraEcoSecSupplies: 'Mochila & Supplies',
     hunteraEcoSecSkills: 'Skills & Magic',
-    hunteraEcoNoSupplies: 'Nenhum supply na satchel.',
-    hunteraEcoNextLevel: 'próx. lv',
     hunteraEcoAllBtn: '⚡ Eco todos',
     hunteraEcoAllExitBtn: '▶ Abrir todos',
     hunteraEcoAlertsCfgBtn: '🔔 Alertas & Discord',
@@ -612,7 +597,6 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
       loggedOut: 'conexão caiu',
     },
     hunteraEcoHunting: 'Caçando',
-    hunteraEcoRamSaved: 'Navegador suspenso · somente leitura',
 
     toastKeepOneProfile: 'Mantenha pelo menos 1 perfil ativo (ou remova o jogo em Configurar).',
     toastMaxProfiles: (max) => `Este jogo permite no máximo ${max} perfil(is).`,
@@ -913,7 +897,6 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
     hunteraEcoAlertsTitle: 'OS notifications for death, stopped hunt, low stamina, prey or imbuement ending',
     hunteraEcoTvBtn: '📺 Stamina ×1.5 (in-browser)',
     hunteraEcoTvTitle: 'Huntera +50% stamina bonus requires the Twitch embed open inside the game browser (linked Twitch broadcast/follow loot bonuses remain active in Eco Mode)',
-    hunteraEcoSecAnalyzer: 'Hunt Analyzer',
     hunteraEcoSecVitals: 'Vitals & Stamina',
     hunteraEcoSecPreys: 'Active Preys',
     hunteraEcoSecImbuements: 'Imbuements',
@@ -921,15 +904,9 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
     hunteraEcoSecParty: 'Party (DPS / Healing)',
     hunteraEcoSecAlerts: 'Recent Alerts',
     hunteraEcoWaitingData: 'Waiting for live server telemetry...',
-    hunteraEcoNoPreys: 'No active preys.',
-    hunteraEcoNoImbuements: 'No active imbuements.',
-    hunteraEcoNoBestiary: 'Enter a hunt to view its monster bestiary progress.',
     hunteraEcoTopLoot: 'Top loot',
     hunteraEcoTopSupplies: 'Top supplies',
-    hunteraEcoSecSupplies: 'Backpack & Supplies',
     hunteraEcoSecSkills: 'Skills & Magic',
-    hunteraEcoNoSupplies: 'No supplies in satchel.',
-    hunteraEcoNextLevel: 'next lv',
     hunteraEcoAllBtn: '⚡ Eco all',
     hunteraEcoAllExitBtn: '▶ Open all',
     hunteraEcoAlertsCfgBtn: '🔔 Alerts & Discord',
@@ -951,7 +928,6 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
       loggedOut: 'connection dropped',
     },
     hunteraEcoHunting: 'Hunting',
-    hunteraEcoRamSaved: 'Browser suspended · read-only',
 
     toastKeepOneProfile: 'Keep at least 1 active profile (or remove the game in Settings).',
     toastMaxProfiles: (max) => `This game allows at most ${max} profile(s).`,
@@ -1252,7 +1228,6 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
     hunteraEcoAlertsTitle: 'Notificaciones del sistema por muerte, caza detenida, stamina baja, prey o imbuement por terminar',
     hunteraEcoTvBtn: '📺 Stamina ×1.5 (en navegador)',
     hunteraEcoTvTitle: 'El bono de +50% stamina de Huntera requiere la ventana de Twitch abierta dentro del navegador del juego (los bonos de loot/follow siguen activos en Modo Ahorro)',
-    hunteraEcoSecAnalyzer: 'Hunt Analyzer',
     hunteraEcoSecVitals: 'Estado y Stamina',
     hunteraEcoSecPreys: 'Preys activas',
     hunteraEcoSecImbuements: 'Imbuements',
@@ -1260,15 +1235,9 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
     hunteraEcoSecParty: 'Party (DPS / Curación)',
     hunteraEcoSecAlerts: 'Alertas recientes',
     hunteraEcoWaitingData: 'Esperando telemetría en vivo del servidor...',
-    hunteraEcoNoPreys: 'Sin preys activas.',
-    hunteraEcoNoImbuements: 'Sin imbuements equipados.',
-    hunteraEcoNoBestiary: 'Entra a una caza para ver el bestiario de sus monstruos.',
     hunteraEcoTopLoot: 'Mejor loot',
     hunteraEcoTopSupplies: 'Mayores gastos (supplies)',
-    hunteraEcoSecSupplies: 'Mochila y Supplies',
     hunteraEcoSecSkills: 'Skills y Magic',
-    hunteraEcoNoSupplies: 'Sin supplies en la satchel.',
-    hunteraEcoNextLevel: 'sig. nv',
     hunteraEcoAllBtn: '⚡ Eco todos',
     hunteraEcoAllExitBtn: '▶ Abrir todos',
     hunteraEcoAlertsCfgBtn: '🔔 Alertas y Discord',
@@ -1290,7 +1259,6 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
       loggedOut: 'se cayó la conexión',
     },
     hunteraEcoHunting: 'Cazando',
-    hunteraEcoRamSaved: 'Navegador suspendido · solo lectura',
 
     toastKeepOneProfile: 'Mantén al menos 1 perfil activo (o elimina el juego en Ajustes).',
     toastMaxProfiles: (max) => `Este juego permite como máximo ${max} perfil(es).`,

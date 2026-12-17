@@ -4,6 +4,7 @@ import {
   parseGameNotificationConsoleMessage,
 } from '../shared/discord-bridge';
 import type { LivePlatform } from '../shared/lives';
+import { supportsProfileSummary } from '../shared/summary';
 import type {
   AppConfig,
   ExternalBrowserLaunchSummary,
@@ -88,7 +89,11 @@ export class PanelManager {
     private readonly onStateChange: () => void,
     private readonly persistConfig?: (config: AppConfig) => AppConfig,
     private readonly onBeforeLayout?: (bounds: { width: number; height: number }) => void,
-    private readonly onPanelCreated?: (gameId: string, webContents: WebContents) => void,
+    private readonly onPanelCreated?: (
+      gameId: string,
+      webContents: WebContents,
+      profileId: string,
+    ) => void,
     private readonly onSwitchToLives?: () => void,
     private readonly onGameLiveChannelLink?: (
       gameId: string,
@@ -117,18 +122,41 @@ export class PanelManager {
 
   get baseSnapshot(): Omit<
     ViewerStateSnapshot,
-    'activeSection' | 'lives' | 'update' | 'extensions' | 'hunteraEco' | 'misterfcEco' | 'timers'
+    | 'activeSection'
+    | 'lives'
+    | 'update'
+    | 'extensions'
+    | 'hunteraEco'
+    | 'misterfcEco'
+    | 'pokeIdleSummary'
+    | 'timers'
   > {
     return {
       config: this.config,
       activeGameId: this.config.activeGameId,
       focusedProfileId: this.focusedProfileId,
       modalOpen: this.modalOpen,
+      summaryActive: this.summaryActive,
+      summaryAvailable: this.summaryAvailable,
       topBarHeight: TOP_BAR_HEIGHT,
       panelHeaderHeight: PANEL_HEADER_HEIGHT,
       panelRects: this.panelRects,
       panels: Object.fromEntries([...this.panels].map(([key, panel]) => [key, { ...panel.state }])),
     };
+  }
+
+  /** The summary covers the panels; focusing one profile temporarily uncovers it. */
+  get summaryActive(): boolean {
+    return (
+      this.summaryAvailable &&
+      this.focusedProfileId === null &&
+      this.config.summaryGameIds?.includes(this.config.activeGameId) === true
+    );
+  }
+
+  private get summaryAvailable(): boolean {
+    const game = this.config.games.find(({ id }) => id === this.config.activeGameId);
+    return this.sectionActive && game !== undefined && supportsProfileSummary(game);
   }
 
   get currentConfig(): AppConfig {
@@ -345,8 +373,9 @@ export class PanelManager {
         : [];
 
     const visibleRects = new Map(this.panelRects.map((rect) => [rect.profileId, rect]));
+    const covered = !this.sectionActive || this.modalOpen || this.summaryActive;
     for (const panel of this.panels.values()) {
-      const rect = this.sectionActive && !this.modalOpen && panel.state.gameId === game?.id
+      const rect = !covered && panel.state.gameId === game?.id
         ? visibleRects.get(panel.state.profileId)
         : undefined;
       panel.displayed = rect !== undefined;
@@ -861,7 +890,7 @@ export class PanelManager {
       }
     });
 
-    this.onPanelCreated?.(game.id, webContents);
+    this.onPanelCreated?.(game.id, webContents, profile.id);
     void webContents.loadURL(game.url).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== 'ERR_ABORTED' && !state.isCrashed && state.errorText === null) {
         update({ isLoading: false, errorText: error.message });

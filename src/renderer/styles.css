@@ -3073,120 +3073,513 @@ select:focus-visible {
   box-shadow: inset 0 0 0 1px var(--ok-border);
 }
 
-.huntera-eco-body {
+/* Shared building blocks of the Eco dashboards and the all-profiles summary */
+.eco-body {
   pointer-events: auto;
   overflow-y: auto;
-  background-color: var(--bg);
-  color: var(--text);
-  padding: 12px 14px 16px;
+  box-sizing: border-box;
+  padding: 10px 12px 4px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+  background-color: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+  container-type: inline-size;
+}
+
+.eco-body > * {
+  flex-shrink: 0;
+}
+
+.eco-body--summary,
+.eco-body--wide {
+  padding: 18px 24px 24px;
+  gap: 16px;
+  font-size: 13px;
+}
+
+/* Full-width dashboards stay readable on wide screens instead of stretching edge to edge. */
+.eco-body--wide > *,
+.eco-body--summary > * {
+  width: 100%;
+  max-width: 1560px;
+  margin-inline: auto;
   box-sizing: border-box;
 }
 
-.huntera-eco-toolbar {
+.eco-hero {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 8px 12px;
   flex-wrap: wrap;
-  padding: 8px 10px;
-  border-radius: 10px;
+  padding: 5px 10px;
+  border-radius: 8px;
   border: 1px solid var(--border);
   background-color: var(--surface);
 }
 
-.huntera-eco-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  font-weight: 600;
-  border: 1px solid var(--border);
-}
-
-.huntera-eco-badge--ok {
-  color: var(--ok);
-  background-color: var(--ok-bg);
-  border-color: var(--ok-border);
-}
-
-.huntera-eco-badge--warn {
-  color: var(--warn);
-  background-color: var(--warn-bg);
+.eco-hero--warn {
   border-color: var(--warn-border);
+  background-color: var(--warn-bg);
 }
 
-.huntera-eco-badge--err {
-  color: var(--danger);
-  background-color: var(--danger-bg);
+.eco-hero--danger {
   border-color: var(--danger-border);
+  background-color: var(--danger-bg);
 }
 
-.huntera-eco-ram-tag {
-  font-size: 11px;
-  color: var(--text-dim);
-  margin-right: auto;
+.eco-hero-main {
+  display: flex;
+  align-items: center;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  flex: 1 1 260px;
+  min-width: 0;
 }
 
-.huntera-eco-toolbar-actions {
+.eco-hero-detail {
+  color: var(--text-muted);
+}
+
+.eco-hero--warn .eco-hero-detail,
+.eco-hero--danger .eco-hero-detail {
+  color: var(--text);
+}
+
+.eco-actions {
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
 }
 
-.huntera-eco-notice {
-  padding: 12px 14px;
+.eco-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 700;
+}
+
+.eco-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: currentColor;
+  flex: none;
+}
+
+.eco-status--ok,
+.eco-text--ok {
+  color: var(--ok);
+}
+
+.eco-status--warn,
+.eco-text--warn {
+  color: var(--warn);
+}
+
+.eco-status--danger,
+.eco-text--danger {
+  color: var(--danger);
+}
+
+.eco-text--muted,
+.eco-status--neutral {
+  color: var(--text-dim);
+}
+
+.eco-text--accent {
+  color: var(--accent);
+}
+
+.eco-crest {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
   border-radius: 10px;
-  border: 1px solid var(--border);
-  background-color: var(--surface);
-  font-size: 12.5px;
-  color: var(--text-muted);
+  border: 2px solid var(--border-strong);
+  background-color: var(--surface-elevated);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.eco-notice {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--text-muted);
 }
 
-.huntera-eco-notice p {
-  margin: 0;
+/* Block only: inline margins center the sections of the wide dashboards. */
+.eco-notice p,
+.eco-empty {
+  margin-block: 0;
 }
 
-.huntera-eco-notice--err {
-  border-color: var(--danger-border);
-  background-color: var(--danger-bg);
-  color: var(--danger);
+.eco-empty {
+  color: var(--text-dim);
 }
 
-.huntera-eco-notice-actions {
+.eco-banner {
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-weight: 600;
+  color: var(--accent);
+  background-color: var(--accent-soft);
+}
+
+.eco-chars {
   display: flex;
-  align-items: center;
-  gap: 8px;
   flex-wrap: wrap;
+  gap: 6px;
 }
 
-.huntera-eco-chars {
+.eco-chars .eco-empty {
+  flex-basis: 100%;
+}
+
+.eco-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 8px;
+}
+
+.eco-body--summary .eco-kpis,
+.eco-body--wide .eco-kpis {
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 12px;
+}
+
+.eco-kpi {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 10px 12px;
-  border-radius: 10px;
+  gap: 2px;
+  min-width: 0;
+  padding: 7px 10px 8px;
+  border-radius: 8px;
   border: 1px solid var(--border);
   background-color: var(--surface);
 }
 
-.huntera-eco-chars-hint {
+.eco-kpi-label,
+.eco-kpi-sub {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.eco-kpi-value {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.eco-body--summary .eco-kpi,
+.eco-body--wide .eco-kpi {
+  padding: 11px 14px 12px;
+}
+
+.eco-body--summary .eco-kpi-value,
+.eco-body--wide .eco-kpi-value {
+  font-size: 21px;
+}
+
+.eco-kpi-sub {
+  font-variant-numeric: tabular-nums;
+}
+
+.eco-kpi-sub .eco-meter {
+  margin-top: 5px;
+}
+
+/* Cards of very different heights pack without holes */
+.eco-columns {
+  columns: 270px;
+  column-gap: 8px;
+}
+
+.eco-columns > .eco-card {
+  break-inside: avoid;
+  margin-bottom: 8px;
+}
+
+.eco-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  padding: 10px 12px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+}
+
+.eco-body--summary .eco-card,
+.eco-body--wide .eco-card {
+  padding: 14px 16px 16px;
+  gap: 10px;
+}
+
+.eco-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.eco-card-head h4 {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.eco-body--summary .eco-card-head h4,
+.eco-body--wide .eco-card-head h4 {
+  font-size: 14px;
+}
+
+.eco-card-aside {
+  font-size: 11px;
+  color: var(--text-dim);
+  text-align: right;
+}
+
+.eco-card-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.eco-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@container (min-width: 860px) {
+  .eco-split {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  .eco-split--thirds {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.eco-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.eco-bar-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 3px;
   font-size: 11.5px;
   color: var(--text-muted);
 }
 
-.huntera-eco-chars-list {
+.eco-meter {
+  height: 5px;
+  border-radius: 999px;
+  background-color: var(--surface-hover);
+  overflow: hidden;
+}
+
+.eco-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.eco-meter-fill--hp {
+  background-color: #ef5b5b;
+}
+
+.eco-meter-fill--mp {
+  background-color: #4f8ff7;
+}
+
+.eco-meter-fill--stamina {
+  background-color: #35b56a;
+}
+
+.eco-meter-fill--xp {
+  background-color: #8b7cf0;
+}
+
+.eco-meter-fill--warn {
+  background-color: #e5a02c;
+}
+
+.eco-skills {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 14px;
+}
+
+.eco-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.eco-row,
+.eco-match {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 4px 0;
+  border-top: 1px solid var(--border);
+}
+
+.eco-list > :first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.eco-row-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.eco-body--summary .eco-row,
+.eco-body--wide .eco-row,
+.eco-body--wide .eco-match {
+  padding: 7px 0;
+}
+
+.eco-who {
+  color: var(--text);
+}
+
+.eco-result {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  align-self: center;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.eco-result--win {
+  color: var(--ok);
+  background-color: var(--ok-bg);
+}
+
+.eco-result--draw {
+  color: var(--warn);
+  background-color: var(--warn-bg);
+}
+
+.eco-result--loss {
+  color: var(--danger);
+  background-color: var(--danger-bg);
+}
+
+.eco-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.eco-tag {
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+  background-color: var(--surface-elevated);
+  font-variant-numeric: tabular-nums;
+}
+
+.eco-tag b {
+  color: var(--text);
+}
+
+.eco-body--summary .eco-tag,
+.eco-body--wide .eco-tag {
+  padding: 4px 9px;
+  font-size: 12.5px;
+}
+
+.eco-tag--ghost {
+  background-color: transparent;
+}
+
+.eco-table-wrap {
+  overflow-x: auto;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+}
+
+.eco-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.eco-table th {
+  padding: 10px 14px;
+  text-align: left;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.eco-table td {
+  padding: 12px 14px;
+  border-top: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.eco-table td:last-child {
+  text-align: right;
+  vertical-align: middle;
+}
+
+.eco-table .btn {
+  white-space: nowrap;
+}
+
+.eco-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.eco-stack--meter {
+  width: 92px;
+  gap: 6px;
+}
+
+.eco-stack-main {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.eco-stack-sub {
+  font-size: 11.5px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.eco-stack--stale .eco-stack-main {
+  color: var(--text-dim);
+  font-weight: 500;
 }
 
 .huntera-char-chip {
@@ -3212,247 +3605,6 @@ select:focus-visible {
   font-weight: 600;
 }
 
-.huntera-eco-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 10px;
-}
-
-@container (min-width: 620px) {
-  .huntera-eco-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@container (min-width: 1020px) {
-  .huntera-eco-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-.huntera-card {
-  background-color: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 11px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.huntera-card--alerts {
-  border-color: var(--warn-border);
-}
-
-.huntera-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.huntera-card-head h4 {
-  margin: 0;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--text);
-}
-
-.huntera-pill {
-  font-size: 10.5px;
-  font-weight: 600;
-  padding: 2px 7px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background-color: var(--surface-elevated);
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-
-.huntera-bar {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.huntera-bar-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 11.5px;
-  color: var(--text-muted);
-}
-
-.huntera-bar-track {
-  height: 7px;
-  border-radius: 999px;
-  background-color: var(--surface-elevated);
-  overflow: hidden;
-}
-
-.huntera-bar-fill {
-  height: 100%;
-  border-radius: 999px;
-  transition: width 0.25s ease;
-}
-
-.huntera-bar-fill--hp {
-  background: linear-gradient(90deg, #dc2626, #f87171);
-}
-
-.huntera-bar-fill--mp {
-  background: linear-gradient(90deg, #2563eb, #60a5fa);
-}
-
-.huntera-bar-fill--stamina {
-  background: linear-gradient(90deg, #16a34a, #4ade80);
-}
-
-.huntera-bar-fill--xp {
-  background: linear-gradient(90deg, #7c3aed, #eab308);
-}
-
-.huntera-bar-fill--warn {
-  background: linear-gradient(90deg, #d97706, #fbbf24);
-}
-
-.huntera-kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.huntera-kpi {
-  padding: 7px 8px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background-color: var(--surface-elevated);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.huntera-kpi-label {
-  font-size: 10.5px;
-  color: var(--text-dim);
-}
-
-.huntera-kpi-val {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.huntera-kpi-val--accent {
-  color: var(--accent);
-}
-
-.huntera-kpi-val--ok {
-  color: var(--ok);
-}
-
-.huntera-kpi-val--danger {
-  color: var(--danger);
-}
-
-.huntera-kpi-val--muted {
-  color: var(--text);
-}
-
-.huntera-subhead {
-  font-size: 10.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-dim);
-  margin-top: 2px;
-}
-
-.huntera-mini-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.huntera-mini-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 11.5px;
-  color: var(--text-muted);
-  padding: 3px 6px;
-  border-radius: 6px;
-  background-color: var(--surface-elevated);
-}
-
-.huntera-mono {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.huntera-text-warn {
-  color: var(--warn);
-  font-weight: 700;
-}
-
-.huntera-empty {
-  font-size: 11.5px;
-  color: var(--text-dim);
-  font-style: italic;
-}
-
-/* Huntera Eco upgrades: routes, meta chips, multi-account bar & Discord alerts modal */
-.huntera-route-banner {
-  padding: 6px 10px;
-  border-radius: 8px;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--accent-text);
-  background-color: var(--accent-soft);
-  border: 1px solid var(--accent-border);
-}
-
-.huntera-route-banner--boss {
-  color: var(--warn);
-  background-color: var(--warn-bg);
-  border-color: var(--warn-border);
-}
-
-.huntera-meta-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 8px;
-}
-
-.huntera-meta-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 7px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--text-muted);
-  background-color: var(--surface-2);
-  border: 1px solid var(--border);
-  font-variant-numeric: tabular-nums;
-}
-
-.huntera-meta-chip--accent {
-  color: var(--accent-text);
-  background-color: var(--accent-soft);
-  border-color: var(--accent-border);
-}
-
-.huntera-meta-chip--warn {
-  color: var(--warn);
-  background-color: var(--warn-bg);
-  border-color: var(--warn-border);
-}
-
 .ctrl-btn--eco-all {
   color: #facc15;
   background-color: rgba(234, 179, 8, 0.12);
@@ -3463,6 +3615,7 @@ select:focus-visible {
   background-color: rgba(234, 179, 8, 0.22);
 }
 
+.ctrl-btn--summary.ctrl-btn--eco-active,
 .ctrl-btn--eco-all.ctrl-btn--eco-active {
   color: var(--ok);
   background-color: var(--ok-bg);

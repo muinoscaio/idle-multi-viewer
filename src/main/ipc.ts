@@ -277,6 +277,7 @@ export function registerIpc(
         launchAtLogin: value.launchAtLogin ?? config().launchAtLogin,
         launchAtLoginMinimized: value.launchAtLoginMinimized ?? config().launchAtLoginMinimized,
         timers: value.timers ?? config().timers,
+        summaryGameIds: value.summaryGameIds ?? config().summaryGameIds,
       }),
     );
     syncHunteraEcoProfiles();
@@ -587,6 +588,17 @@ export function registerIpc(
       'URL de webhook inválida',
     );
     return hunteraEco.testDiscordWebhook(webhookUrl as string | undefined);
+  });
+
+  state(IPC_CHANNELS.setGameSummary, (gameId, enabled) => {
+    requireValid(typeof enabled === 'boolean', 'Estado do resumo inválido');
+    const target = game(gameId);
+    const current = config();
+    const ids = new Set(current.summaryGameIds ?? []);
+    if (enabled) ids.add(target.id);
+    else ids.delete(target.id);
+    save({ ...current, summaryGameIds: [...ids] });
+    if (enabled) panels.setFocusedProfile(null);
   });
 
   const findMisterFcGame = (): GameConfig | undefined =>

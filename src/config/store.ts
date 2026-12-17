@@ -503,6 +503,10 @@ export function validateAndNormalizeConfig(raw: unknown): AppConfig {
   if (raw.timers !== undefined) {
     result.timers = normalizeReminderTimers(raw.timers);
   }
+  if (Array.isArray(raw.summaryGameIds)) {
+    const requested = new Set<unknown>(raw.summaryGameIds);
+    result.summaryGameIds = games.map((g) => g.id).filter((id) => requested.has(id));
+  }
   return result;
 }
 

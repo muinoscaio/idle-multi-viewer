@@ -15,6 +15,7 @@ import { startControlBridge } from './control-bridge';
 import { ExtensionManager } from './extensions';
 import { HunteraEcoManager } from './huntera-eco';
 import { MisterFcEcoManager } from './misterfc-eco';
+import { PokeIdleSummaryManager } from './pokeidle-summary';
 import { shouldStartMinimized } from './startup';
 import { TimerManager } from './timers';
 import { registerIpc } from './ipc';
@@ -94,6 +95,7 @@ export function createMainWindow(): BaseWindow {
     extensions: extensions.snapshot,
     hunteraEco: hunteraEco.snapshot,
     misterfcEco: misterfcEco.snapshot,
+    pokeIdleSummary: pokeIdleSummary.snapshot,
     timers: timers.snapshot,
   });
 
@@ -130,15 +132,21 @@ export function createMainWindow(): BaseWindow {
 
   const universalAlertCooldowns = new Map<string, number>();
 
+  const pokeIdleSummary = new PokeIdleSummaryManager(
+    () => panels.summaryActive && panels.currentConfig.activeGameId === 'pokeidle',
+    () => emitState(),
+  );
+
   panels = new PanelManager(
     window,
     initialConfig,
     emitState,
     persistConfig,
     sizeControls,
-    (gameId, wc) => {
+    (gameId, wc, profileId) => {
       if (gameId === 'pokeidle') {
         discovery.observePokeIdleWebContents(wc);
+        pokeIdleSummary.observe(profileId, wc);
       } else if (gameId === 'pokeaway') {
         discovery.observePokeAwayWebContents(wc);
       }
@@ -446,6 +454,7 @@ export function createMainWindow(): BaseWindow {
     timers.dispose();
     hunteraEco.dispose();
     misterfcEco.dispose();
+    pokeIdleSummary.dispose();
     extensions.dispose();
     updater.dispose();
     lives.dispose();

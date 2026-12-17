@@ -100,6 +100,7 @@ export const IPC_CHANNELS = {
   hunteraSetAlerts: 'idle-viewer:huntera-set-alerts',
   hunteraUpdateAlertsConfig: 'idle-viewer:huntera-update-alerts-config',
   hunteraTestDiscordWebhook: 'idle-viewer:huntera-test-discord-webhook',
+  setGameSummary: 'idle-viewer:set-game-summary',
   misterfcToggleEco: 'idle-viewer:misterfc-toggle-eco',
   misterfcToggleAllEco: 'idle-viewer:misterfc-toggle-all-eco',
   misterfcReconnectEco: 'idle-viewer:misterfc-reconnect-eco',
@@ -204,6 +205,7 @@ export interface IdleViewerApi {
   hunteraTestDiscordWebhook(
     webhookUrl?: string,
   ): Promise<{ ok: boolean; error?: string }>;
+  setGameSummary(gameId: string, enabled: boolean): Promise<ViewerStateSnapshot>;
   misterfcToggleEco(profileId: ProfileId, enabled: boolean): Promise<ViewerStateSnapshot>;
   misterfcToggleAllEco(enabled: boolean): Promise<ViewerStateSnapshot>;
   misterfcReconnectEco(profileId: ProfileId): Promise<ViewerStateSnapshot>;
