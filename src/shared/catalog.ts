@@ -178,7 +178,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
   {
     id: 'pokemoonidle',
     name: 'PokeMoon Idle',
-    url: 'https://idlepokemoon.com.br/',
+    url: 'https://idlepokemoon.com.br/login?ref=3SUWUMY',
     accentColor: '#c084fc',
     category: 'br-idle',
     description: 'Pokémon idle brasileiro de navegador com progressão contínua e mercado.',
