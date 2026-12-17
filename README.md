@@ -24,6 +24,9 @@ Hub desktop multi-perfil em **Electron + TypeScript** para rodar, organizar e al
 
 ## Principais recursos
 
+- **🪟 Janela do jeito que você deixou (`v1.4.7`):**
+  - O hub reabre maximizado, ou no tamanho e lugar em que estava.
+  - Abrir o hub de novo com ele na bandeja traz de volta o que já está aberto, em vez de abrir outro.
 - **💰 Etiqueta de RMT no catálogo e zoom salvo (`v1.4.6`):**
   - O Catálogo mostra quais jogos têm **RMT oficial** e como pagam (Pix, USDT, USDC ou token do jogo). Vale só para venda dentro do próprio jogo.
   - O zoom de cada jogo e de cada tela fica salvo e volta igual ao reabrir o hub.
