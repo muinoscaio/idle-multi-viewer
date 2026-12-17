@@ -115,7 +115,13 @@ O hub já vem pronto com 10 jogos idle populares pré-cadastrados para você tes
 - **ValorIdle** (`https://valoridle.com.br/?ref=YX7FNM9`)
 - **Huntera** (`https://huntera.com.br/?r=Muinos`)
 
-No **Catálogo** (adicionados só se você quiser), o **Sunflower Land** (`https://sunflower-land.com/play/?ref=2227165626335136`) também usa link de indicação.
+No **Catálogo** (adicionados só se você quiser), estes também usam link de indicação:
+
+- **Sunflower Land** (`https://sunflower-land.com/play/?ref=2227165626335136`)
+- **Elemental Idle** (`https://elementalidle.com/?convite=ELEM-FG63B`)
+- **Milky Way Idle** (`https://www.milkywayidle.com/?ref=684226`)
+- **IdleMMO** (`https://web.idle-mmo.com/?source=referral&code=IMMO813976`)
+- **Torn City** (`https://www.torn.com/4673650`)
 
 As capas do Catálogo são as imagens de divulgação oficiais de cada jogo e pertencem aos respectivos donos.
 

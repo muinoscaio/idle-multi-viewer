@@ -24,7 +24,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
   {
     id: 'milkywayidle',
     name: 'Milky Way Idle',
-    url: 'https://www.milkywayidle.com/',
+    url: 'https://www.milkywayidle.com/?ref=684226',
     accentColor: '#38bdf8',
     category: 'global-mmo',
     description: 'Idle MMO estilo RuneScape com economia aberta, profissões e combate em grupo.',
@@ -33,7 +33,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
   {
     id: 'idlemmo',
     name: 'IdleMMO',
-    url: 'https://web.idle-mmo.com/',
+    url: 'https://web.idle-mmo.com/?source=referral&code=IMMO813976',
     accentColor: '#818cf8',
     category: 'global-mmo',
     description: 'RPG idle multiplayer com guildas, world bosses, dungeons e mercado de jogadores.',
@@ -69,7 +69,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
   {
     id: 'torncity',
     name: 'Torn City',
-    url: 'https://www.torn.com/',
+    url: 'https://www.torn.com/4673650',
     accentColor: '#94a3b8',
     category: 'global-mmo',
     description: 'Clássico MMORPG de navegador de estratégia, facções, empresas e economia.',
@@ -131,7 +131,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
   {
     id: 'elementalidle',
     name: 'Elemental Idle',
-    url: 'https://elementalidle.com/',
+    url: 'https://elementalidle.com/?convite=ELEM-FG63B',
     accentColor: '#06b6d4',
     category: 'br-idle',
     description: 'RPG idle elemental de navegador com progressão passiva e combate.',
