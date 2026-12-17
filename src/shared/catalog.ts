@@ -3,10 +3,8 @@ import type { GameLaunchMode } from './types';
 export type GameCatalogCategory = 'br-idle' | 'global-mmo' | 'web3';
 
 export interface GameAccountRule {
-  /** Accounts one person may run at once in the hub; null when the game sets no number. */
+  /** Accounts one person may run at once in the hub; null when we found no rule (not a permission). */
   limit: number | null;
-  /** True when the game publishes no rule we could find, which is not the same as allowing it. */
-  unconfirmed?: boolean;
   /** The game's rule in plain words. */
   note: string;
 }
@@ -75,7 +73,6 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     tags: ['RPG', 'Skills', 'Clássico'],
     accounts: {
       limit: null,
-      unconfirmed: true,
       note: 'Não encontramos uma regra sobre várias contas. Confirme no jogo antes de usar mais de uma.',
     },
   },
@@ -89,7 +86,6 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     tags: ['MMO', 'Pixel Art', 'Multi-char'],
     accounts: {
       limit: null,
-      unconfirmed: true,
       note: 'Não encontramos uma regra sobre várias contas. Confirme no jogo antes de usar mais de uma.',
     },
   },
@@ -175,8 +171,8 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     description: 'MMORPG idle estilo Tibia com hunts, bestiário, preys e Modo Economia real (⚡ Eco).',
     tags: ['⚡ Eco Mode', 'Alertas Discord', 'Tibia-like'],
     accounts: {
-      limit: null,
-      note: 'Várias contas são permitidas, sem limite definido. É proibido usar uma para alimentar outra.',
+      limit: 4,
+      note: 'Até 4 contas por pessoa. É proibido usar uma para alimentar outra.',
     },
   },
   {
@@ -242,7 +238,6 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     tags: ['BR', 'Lives', 'Party 4×'],
     accounts: {
       limit: null,
-      unconfirmed: true,
       note: 'Não encontramos uma regra sobre várias contas. Confirme no jogo antes de usar mais de uma.',
     },
   },

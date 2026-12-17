@@ -19,8 +19,8 @@ interface CatalogStrings {
   chooseProfiles: string;
   addedIn: string;
   opensOutside: string;
-  accountsChip: (limit: number | null) => string;
-  accountsTitle: (limit: number | null) => string;
+  accountsChip: (limit: number) => string;
+  accountsTitle: (limit: number) => string;
   accountsUnknownChip: string;
   accountsUnknownTitle: string;
   accountsChecked: (date: string) => string;
@@ -52,9 +52,9 @@ const STRINGS: Record<AppLanguage, CatalogStrings> = {
     chooseProfiles: 'Em quais perfis?',
     addedIn: 'Perfis com este jogo',
     opensOutside: 'Abre no Chrome ou Edge, para funcionar com a sua carteira.',
-    accountsChip: (limit) => (limit === null ? 'sem limite definido' : limit === 1 ? '1 conta' : `até ${limit} contas`),
+    accountsChip: (limit) => (limit === 1 ? '1 conta' : `até ${limit} contas`),
     accountsTitle: (limit) =>
-      limit === null ? 'Contas: sem limite definido' : limit === 1 ? 'Só 1 conta' : `Até ${limit} contas`,
+      limit === 1 ? 'Só 1 conta' : `Até ${limit} contas`,
     accountsUnknownChip: 'contas: confirme no jogo',
     accountsUnknownTitle: 'Contas: confirme no jogo',
     accountsChecked: (date) => `Regra do jogo conferida em ${date}. Ela pode mudar.`,
@@ -85,9 +85,9 @@ const STRINGS: Record<AppLanguage, CatalogStrings> = {
     chooseProfiles: 'Which profiles?',
     addedIn: 'Profiles with this game',
     opensOutside: 'Opens in Chrome or Edge so it works with your wallet.',
-    accountsChip: (limit) => (limit === null ? 'no set limit' : limit === 1 ? '1 account' : `up to ${limit} accounts`),
+    accountsChip: (limit) => (limit === 1 ? '1 account' : `up to ${limit} accounts`),
     accountsTitle: (limit) =>
-      limit === null ? 'Accounts: no set limit' : limit === 1 ? 'Only 1 account' : `Up to ${limit} accounts`,
+      limit === 1 ? 'Only 1 account' : `Up to ${limit} accounts`,
     accountsUnknownChip: 'accounts: check the game',
     accountsUnknownTitle: 'Accounts: check with the game',
     accountsChecked: (date) => `Game rule checked on ${date}. It may change.`,
@@ -118,9 +118,9 @@ const STRINGS: Record<AppLanguage, CatalogStrings> = {
     chooseProfiles: '¿En qué perfiles?',
     addedIn: 'Perfiles con este juego',
     opensOutside: 'Se abre en Chrome o Edge para funcionar con tu billetera.',
-    accountsChip: (limit) => (limit === null ? 'sin límite definido' : limit === 1 ? '1 cuenta' : `hasta ${limit} cuentas`),
+    accountsChip: (limit) => (limit === 1 ? '1 cuenta' : `hasta ${limit} cuentas`),
     accountsTitle: (limit) =>
-      limit === null ? 'Cuentas: sin límite definido' : limit === 1 ? 'Solo 1 cuenta' : `Hasta ${limit} cuentas`,
+      limit === 1 ? 'Solo 1 cuenta' : `Hasta ${limit} cuentas`,
     accountsUnknownChip: 'cuentas: confirma en el juego',
     accountsUnknownTitle: 'Cuentas: confirma en el juego',
     accountsChecked: (date) => `Regla del juego revisada el ${date}. Puede cambiar.`,
@@ -347,7 +347,7 @@ export class CatalogView {
           'span',
           'cat-accounts',
           `👥 ${
-            entry.accounts.unconfirmed
+            entry.accounts.limit === null
               ? this.strings.accountsUnknownChip
               : this.strings.accountsChip(entry.accounts.limit)
           }`,
@@ -407,10 +407,10 @@ export class CatalogView {
         el(
           'strong',
           '',
-          `👥 ${entry.accounts.unconfirmed ? t.accountsUnknownTitle : t.accountsTitle(limit)}`,
+          `👥 ${limit === null ? t.accountsUnknownTitle : t.accountsTitle(limit)}`,
         ),
         el('p', '', translate(entry.accounts.note)),
-        entry.accounts.unconfirmed
+        limit === null
           ? null
           : el('small', '', t.accountsChecked(this.formatDate(this.rulesCheckedAt))),
       ),
