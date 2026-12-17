@@ -364,7 +364,7 @@ export class CatalogView {
     card.classList.toggle('is-selected', entry.id === this.selectedId);
 
     const cover = this.buildCover(entry);
-    if (entry.rmt) cover.append(el('span', 'cat-rmt', `💰 RMT ${entry.rmt.payouts.join(' · ')}`));
+    if (entry.rmt) cover.append(el('span', 'cat-rmt', `💰 RMT · ${entry.rmt.payouts.join(' · ')}`));
     const main = el(
       'button',
       'cat-card-main',
