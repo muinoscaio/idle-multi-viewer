@@ -1386,6 +1386,9 @@ export function applyHunteraServerMessage(
           ctx.localAnalyzer = createLocalAnalyzer(now);
           refreshLocalAnalyzer(state, ctx, now);
         }
+        if (!sameHunt) ctx.firedAlertKeys.delete('capacity-low');
+        // The inventory is only resent when it changes, so one filled in the city is checked here.
+        checkInventoryAlerts(state, ctx, triggered, alertsConfig, now);
         break;
       }
 

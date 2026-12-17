@@ -751,6 +751,20 @@ describe('huntera idle detection and local analyzer', () => {
     assert.equal(state.idle?.reason, 'capacity');
   });
 
+  it('warns about the weight when a hunt starts with a bag filled in the city', () => {
+    const { send } = setup();
+    send(city);
+    send({ type: 'player-stats', level: 36, capacity: 196_000 });
+    const bag = { itemId: 1, name: 'armor', count: 1, weight: 195_900 };
+    assert.equal(send({ type: 'player-inventory', equipment: {}, slots: [bag, null, null], satchel: [] }).length, 0);
+    const warned = (alerts: { message: string }[]): number =>
+      alerts.filter((a) => /1\.0 oz/.test(a.message)).length;
+    assert.equal(warned(send(hunt, 1000)), 1);
+    assert.equal(warned(send({ ...hunt, instanceId: 'mummy-hunt-2' }, 2000)), 0);
+    send(city, 3000);
+    assert.equal(warned(send(hunt, 4000)), 1);
+  });
+
   it('keeps the local tally when the server moves the character within the same hunt', () => {
     const { state, send } = setup();
     send(hunt);
