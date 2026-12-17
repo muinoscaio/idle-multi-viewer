@@ -370,7 +370,11 @@ export function createMainWindow(): BaseWindow {
     persistConfig,
   );
 
-  const stopControlBridge = startControlBridge(panels, app.getPath('userData'));
+  const stopControlBridge = startControlBridge(panels, app.getPath('userData'), () => ({
+    huntera: hunteraEco.snapshot.profiles,
+    misterfc: misterfcEco.snapshot.profiles,
+    pokeidle: pokeIdleSummary.snapshot.profiles,
+  }));
   app.once('before-quit', stopControlBridge);
 
   controls.setWindowOpenHandler(() => ({ action: 'deny' }));

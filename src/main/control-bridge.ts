@@ -625,7 +625,11 @@ async function runBatch(
   return results;
 }
 
-export function startControlBridge(panels: PanelManager, userData: string): () => void {
+export function startControlBridge(
+  panels: PanelManager,
+  userData: string,
+  readTelemetry: () => unknown,
+): () => void {
   const token = randomBytes(32).toString('hex');
   const authorization = Buffer.from(`Bearer ${token}`);
   const descriptor = join(userData, 'control-bridge.json');
@@ -690,6 +694,10 @@ export function startControlBridge(panels: PanelManager, userData: string): () =
     const url = new URL(request.url ?? '/', 'http://127.0.0.1');
     if (request.method === 'GET' && url.pathname === '/status') {
       json(response, 200, panels.controlStatus);
+      return;
+    }
+    if (request.method === 'GET' && url.pathname === '/telemetry') {
+      json(response, 200, readTelemetry());
       return;
     }
     if (request.method === 'POST' && url.pathname === '/ensure-game') {

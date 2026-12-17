@@ -342,7 +342,6 @@ export interface HunteraReducerContext {
   seenLootCounts: Map<number, number>;
   firedAlertKeys: Set<string>;
   seenInstance: boolean;
-  instanceId: string | null;
   /** Official reason received before the city instance itself. */
   pendingEndReason: HunteraHuntEndReason | null;
   bestiaryBaselineSeen: boolean;
@@ -625,7 +624,6 @@ export function createHunteraReducerContext(): HunteraReducerContext {
     seenLootCounts: new Map(),
     firedAlertKeys: new Set(),
     seenInstance: false,
-    instanceId: null,
     pendingEndReason: null,
     bestiaryBaselineSeen: false,
     exitOnCapacity: false,
@@ -1090,7 +1088,6 @@ export function applyHunteraServerMessage(
           state.isHunting = false;
           state.idle = null;
           ctx.seenInstance = false;
-          ctx.instanceId = null;
           ctx.seenInitialStats = false;
           ctx.firedAlertKeys.clear();
         }
@@ -1321,10 +1318,9 @@ export function applyHunteraServerMessage(
       const firstInstance = !ctx.seenInstance;
       ctx.seenInstance = true;
       const scenarioId = asNonEmptyString(msg.scenarioId);
-      const instanceId = asNonEmptyString(msg.instanceId);
-      const sameInstance =
-        instanceId !== null && instanceId === ctx.instanceId && scenarioId === state.scenarioId;
-      ctx.instanceId = instanceId;
+      // The server moves a hunting character between instances of the same hunt (right after Eco
+      // takes over the connection, for one); that is still one hunt.
+      const sameHunt = prevHunting && scenarioId !== null && scenarioId === state.scenarioId;
       state.scenarioId = scenarioId;
       state.ambience = asNonEmptyString(msg.ambience);
       state.isHunting = Boolean(scenarioId && !NON_HUNT_SCENARIOS.has(scenarioId));
@@ -1343,7 +1339,7 @@ export function applyHunteraServerMessage(
       if (state.isHunting) {
         state.idle = null;
         ctx.firedAlertKeys.delete('idle');
-        if (!sameInstance || ctx.localAnalyzer.startedAt === null) {
+        if (!sameHunt || ctx.localAnalyzer.startedAt === null) {
           ctx.localAnalyzer = createLocalAnalyzer(now);
           refreshLocalAnalyzer(state, ctx, now);
         }
@@ -1470,6 +1466,8 @@ export function applyHunteraServerMessage(
     }
 
     case 'hunt-analyzer-session': {
+      // Sent to every account, but its clock only matches the totals of the premium analyzer.
+      if (!ctx.serverAnalyzer) break;
       state.analyzer.startedAt = asFiniteNumber(msg.startedAt, state.analyzer.startedAt ?? now);
       state.analyzer.durationMs = Math.max(0, asFiniteNumber(msg.durationMs, state.analyzer.durationMs));
       state.updatedAt = now;

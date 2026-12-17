@@ -733,6 +733,23 @@ describe('huntera idle detection and local analyzer', () => {
     assert.equal(send(city, 7000).length, 1);
   });
 
+  it('keeps the local tally when the server moves the character within the same hunt', () => {
+    const { state, send } = setup();
+    send(hunt);
+    send({ type: 'experience-gain', playerId: 42, value: 35 }, 30_000);
+    const before = state.analyzer.experience;
+    send({ ...hunt, instanceId: 'mummy-hunt-2' }, 40_000);
+    // Free accounts get the session clock too; it must not replace the tally's own clock.
+    send({ type: 'hunt-analyzer-session', startedAt: t0 + 39_000, durationMs: 1_000 }, 40_500);
+    send({ type: 'experience-gain', playerId: 42, value: 35 }, 120_000);
+    assert.ok(before > 0);
+    assert.equal(state.analyzer.experience, before * 2);
+    assert.equal(state.analyzer.durationMs, 120_000);
+
+    send({ ...hunt, scenarioId: 'other-hunt' }, 130_000);
+    assert.equal(state.analyzer.experience, 0, 'another hunt starts a new tally');
+  });
+
   it('uses the official hunt report in either order and tolerates a locked one', () => {
     const report = { type: 'hunt-report', atExit: true, locked: false, report: { reason: 'session' } };
     for (const order of [[report, city], [city, report]]) {
