@@ -1,3 +1,4 @@
+import { GAME_CATALOG } from '../shared/catalog';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
@@ -257,6 +258,13 @@ describe('config store', () => {
     assert.equal(exported.hunteraAlerts?.discordWebhookUrl, '');
     assert.equal(exported.hunteraAlerts?.discordWebhookEnabled, false);
     assert.equal(exported.hunteraAlerts?.staminaThresholdMin, 45);
+  });
+
+  it('uses the same link in the catalog as in the preconfigured tabs', () => {
+    for (const game of createDefaultConfig().games) {
+      const entry = GAME_CATALOG.find((g) => g.id === game.id);
+      assert.equal(entry?.url, game.url, game.id);
+    }
   });
 
   it('includes Poke Away, MisterFC, MineIdle, ValorIdle and Huntera natively in default games', () => {

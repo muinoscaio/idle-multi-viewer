@@ -100,7 +100,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
   {
     id: 'farmricochet',
     name: 'Farm Ricochet',
-    url: 'https://farmricochet.com/',
+    url: 'https://farmricochet.com/play?ref=muinos',
     accentColor: '#10b981',
     category: 'web3',
     description: 'Idle estratégico com ricochete de projéteis, clãs e integração Ronin.',
@@ -140,7 +140,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
   {
     id: 'pokeidle',
     name: 'PokeIdle',
-    url: 'https://pokeidle.io/',
+    url: 'https://pokeidle.io/?ref=NYXRQ2F',
     accentColor: '#ef4444',
     category: 'br-idle',
     description: 'Poketibia idle com rotas, shinies, mercado e bônus de lives parceiras.',
@@ -149,7 +149,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
   {
     id: 'uoidle',
     name: 'UOIdle',
-    url: 'https://uoidle.com/',
+    url: 'https://uoidle.com/?r=maerm',
     accentColor: '#f59e0b',
     category: 'br-idle',
     description: 'Ultima Online em formato idle com classes, skills, dungeons e boss global.',
@@ -194,7 +194,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
   {
     id: 'pokeafk',
     name: 'PokeAFK',
-    url: 'https://pokeafk.io/',
+    url: 'https://pokeafk.io/r/fdd542672b',
     accentColor: '#3b82f6',
     category: 'br-idle',
     description: 'MMO idle estilo Pokémon GBA com caçadas automáticas e capturas.',
@@ -203,7 +203,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
   {
     id: 'pokehunt',
     name: 'PokeHunt',
-    url: 'https://pokehunt.com.br/',
+    url: 'https://pokehunt.com.br/?r=Muinos',
     accentColor: '#a855f7',
     category: 'br-idle',
     description: 'Pokémon idle de navegador com caçadas e coleção.',
