@@ -260,6 +260,32 @@ describe('config store', () => {
     assert.equal(exported.hunteraAlerts?.staminaThresholdMin, 45);
   });
 
+  it('keeps the account limit of a catalog game when profiles change later', () => {
+    const byId = new Map(GAME_CATALOG.map((g) => [g.id, g.accounts.limit]));
+    assert.equal(byId.get('idlemmo'), 1);
+    assert.equal(byId.get('uoidle'), 3);
+    assert.equal(byId.get('pokeidle'), 4);
+    assert.equal(byId.get('huntera'), null);
+
+    const base = createDefaultConfig();
+    const saved = validateAndNormalizeConfig({
+      ...base,
+      games: [
+        {
+          id: 'idlemmo',
+          name: 'IdleMMO',
+          url: 'https://web.idle-mmo.com/',
+          profileIds: ['profile-1', 'profile-2'],
+          layoutMode: 'single-full',
+          maxProfiles: 1,
+        },
+      ],
+      activeGameId: 'idlemmo',
+    });
+    assert.equal(saved.games[0].maxProfiles, 1);
+    assert.deepEqual(saved.games[0].profileIds, ['profile-1']);
+  });
+
   it('ships a cover for every catalog game that has official artwork', () => {
     const covers = path.join(__dirname, '..', 'renderer', 'covers');
     const missing = GAME_CATALOG.map((g) => g.id).filter(

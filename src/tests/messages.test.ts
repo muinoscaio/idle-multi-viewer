@@ -129,6 +129,7 @@ describe('translations', () => {
   it('has English and Spanish for the game catalog', () => {
     const texts = GAME_CATALOG.flatMap((game) => [
       game.description,
+      game.accounts.note,
       ...game.tags.filter((tag) => !NEUTRAL_TAGS.has(tag)),
     ]);
     assert.deepEqual(missingFrom(RENDERER, texts), []);
@@ -148,7 +149,7 @@ describe('translations', () => {
     const used = new Set([
       ...rendererTexts,
       ...htmlTexts(),
-      ...GAME_CATALOG.flatMap((game) => [game.description, ...game.tags]),
+      ...GAME_CATALOG.flatMap((game) => [game.description, game.accounts.note, ...game.tags]),
     ]);
     assert.deepEqual(Object.keys(RENDERER).filter((text) => !used.has(text)), []);
   });

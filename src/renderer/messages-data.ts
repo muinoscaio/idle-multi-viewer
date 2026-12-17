@@ -292,6 +292,25 @@ export const MESSAGES: Readonly<Record<string, readonly [en: string, es: string]
   "MMO idle estilo Pokémon GBA com caçadas automáticas e capturas.": ["GBA Pokémon-style idle MMO with automatic hunts and catches.", "MMO idle al estilo Pokémon de GBA con cazas automáticas y capturas."],
   "Pokémon idle de navegador com caçadas e coleção.": ["Browser idle Pokémon game with hunts and collecting.", "Pokémon idle de navegador con cazas y colección."],
 
+  // Game account rules
+  "Cada pessoa só pode ter 1 conta.": ["Each person may have only 1 account.", "Cada persona solo puede tener 1 cuenta."],
+  "Cada pessoa só pode ter 1 conta. Criar outra leva à suspensão.": ["Each person may have only 1 account. Creating another leads to suspension.", "Cada persona solo puede tener 1 cuenta. Crear otra lleva a la suspensión."],
+  "Cada pessoa só pode ter 1 conta, com 1 fazenda.": ["Each person may have only 1 account, with 1 farm.", "Cada persona solo puede tener 1 cuenta, con 1 granja."],
+  "Cada pessoa só pode ter 1 conta principal.": ["Each person may have only 1 main account.", "Cada persona solo puede tener 1 cuenta principal."],
+  "Cada pessoa usa a própria conta. Várias contas para ganhar vantagem são proibidas.": ["Each person uses their own account. Using several accounts to gain an advantage is forbidden.", "Cada persona usa su propia cuenta. Está prohibido usar varias cuentas para obtener ventaja."],
+  "Pode ter várias contas, mas só 1 conectada por vez.": ["You may have several accounts, but only 1 signed in at a time.", "Puedes tener varias cuentas, pero solo 1 conectada a la vez."],
+  "Pode ter até 3 contas, mas não jogar com mais de 1 ao mesmo tempo no mesmo aparelho.": ["You may have up to 3 accounts, but not play more than 1 at the same time on the same device.", "Puedes tener hasta 3 cuentas, pero no jugar con más de 1 a la vez en el mismo dispositivo."],
+  "Até 3 contas por pessoa. O limite também vale para a casa e para a conexão de internet.": ["Up to 3 accounts per person. The limit also applies to the household and the internet connection.", "Hasta 3 cuentas por persona. El límite también se aplica al hogar y a la conexión a internet."],
+  "Pode ter várias contas, com até 3 conectadas ao mesmo tempo.": ["You may have several accounts, with up to 3 signed in at once.", "Puedes tener varias cuentas, con hasta 3 conectadas a la vez."],
+  "Até 3 contas por pessoa: a principal e 2 alternativas.": ["Up to 3 accounts per person: the main one and 2 alternates.", "Hasta 3 cuentas por persona: la principal y 2 alternativas."],
+  "Até 4 contas por pessoa. O limite também vale para a rede e para o aparelho.": ["Up to 4 accounts per person. The limit also applies to the network and the device.", "Hasta 4 cuentas por persona. El límite también se aplica a la red y al dispositivo."],
+  "Até 4 contas por pessoa, que podem jogar ao mesmo tempo.": ["Up to 4 accounts per person, which may play at the same time.", "Hasta 4 cuentas por persona, que pueden jugar a la vez."],
+  "Até 4 contas por pessoa e por rede ao mesmo tempo.": ["Up to 4 accounts per person, and per network at the same time.", "Hasta 4 cuentas por persona, y por red al mismo tiempo."],
+  "Até 4 contas por pessoa. Todas precisam ser vinculadas no Perfil do jogo.": ["Up to 4 accounts per person. All of them must be linked in the game's Profile page.", "Hasta 4 cuentas por persona. Todas deben vincularse en el Perfil del juego."],
+  "Várias contas são permitidas, sem limite definido. É proibido usar uma para alimentar outra.": ["Several accounts are allowed, with no set limit. Using one to feed another is forbidden.", "Se permiten varias cuentas, sin límite definido. Está prohibido usar una para alimentar a otra."],
+  "As regras não definem um limite, mas proíbem usar contas para alimentar outra.": ["The rules set no limit, but forbid using accounts to feed another one.", "Las reglas no definen un límite, pero prohíben usar cuentas para alimentar a otra."],
+  "Não encontramos uma regra sobre várias contas. Confirme no jogo antes de usar mais de uma.": ["We found no rule about several accounts. Check with the game before using more than one.", "No encontramos una regla sobre varias cuentas. Confírmalo en el juego antes de usar más de una."],
+
   // Game catalog tags
   "Mercado": ["Market", "Mercado"],
   "Leve": ["Lightweight", "Ligero"],

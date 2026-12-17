@@ -1,7 +1,7 @@
 import * as fs from 'node:fs/promises';
 import { dialog, ipcMain, type IpcMainInvokeEvent, type WebContents } from 'electron';
 import { isValidHttpUrl, sanitizeConfigForExport, validateAndNormalizeConfig } from '../config/store';
-import { GAME_CATALOG } from '../shared/catalog';
+import { ACCOUNT_RULES_CHECKED_AT, GAME_CATALOG, type GameCatalog } from '../shared/catalog';
 import { isHunteraGame } from '../shared/huntera';
 import { isMisterFcGame } from '../shared/misterfc';
 import { applyLaunchAtLogin } from './startup';
@@ -655,7 +655,13 @@ export function registerIpc(
     await misterfcEco.reconnect(profileId);
   });
 
-  handle(IPC_CHANNELS.getGameCatalog, () => [...GAME_CATALOG]);
+  handle(
+    IPC_CHANNELS.getGameCatalog,
+    (): GameCatalog => ({
+      games: [...GAME_CATALOG],
+      accountRulesCheckedAt: ACCOUNT_RULES_CHECKED_AT,
+    }),
+  );
   state(IPC_CHANNELS.timersAdd, (input) => {
     requireValid(isRecord(input) && isText(input.label), L`Informe o nome do lembrete`);
     requireValid(

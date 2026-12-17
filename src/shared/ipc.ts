@@ -1,4 +1,4 @@
-import type { GameCatalogEntry } from './catalog';
+import type { GameCatalog } from './catalog';
 import type { InstalledExtensionInfo } from './extensions';
 import type { DetectedBrowserProfile } from './external-browser';
 import type { HunteraEcoAlertsConfig } from './huntera';
@@ -209,7 +209,7 @@ export interface IdleViewerApi {
   misterfcToggleEco(profileId: ProfileId, enabled: boolean): Promise<ViewerStateSnapshot>;
   misterfcToggleAllEco(enabled: boolean): Promise<ViewerStateSnapshot>;
   misterfcReconnectEco(profileId: ProfileId): Promise<ViewerStateSnapshot>;
-  getGameCatalog(): Promise<GameCatalogEntry[]>;
+  getGameCatalog(): Promise<GameCatalog>;
   timersAdd(input: CreateReminderTimerInput): Promise<ViewerStateSnapshot>;
   timersToggle(id: string): Promise<ViewerStateSnapshot>;
   timersDelete(id: string): Promise<ViewerStateSnapshot>;

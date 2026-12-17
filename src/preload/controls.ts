@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
-import type { GameCatalogEntry } from '../shared/catalog';
+import type { GameCatalog } from '../shared/catalog';
 import type { InstalledExtensionInfo } from '../shared/extensions';
 import type { DetectedBrowserProfile } from '../shared/external-browser';
 import type { HunteraEcoAlertsConfig } from '../shared/huntera';
@@ -451,7 +451,7 @@ const api: IdleViewerApi = {
     return ipcRenderer.invoke(IPC_CHANNELS.misterfcReconnectEco, profileId);
   },
 
-  getGameCatalog(): Promise<GameCatalogEntry[]> {
+  getGameCatalog(): Promise<GameCatalog> {
     return ipcRenderer.invoke(IPC_CHANNELS.getGameCatalog);
   },
 

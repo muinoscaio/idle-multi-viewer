@@ -19,6 +19,10 @@ interface CatalogStrings {
   chooseProfiles: string;
   addedIn: string;
   opensOutside: string;
+  accountsChip: (limit: number | null) => string;
+  accountsTitle: (limit: number | null) => string;
+  accountsChecked: (date: string) => string;
+  overLimit: (used: number, limit: number) => string;
   added: (game: string) => string;
   empty: string;
   clear: string;
@@ -46,6 +50,12 @@ const STRINGS: Record<AppLanguage, CatalogStrings> = {
     chooseProfiles: 'Em quais perfis?',
     addedIn: 'Perfis com este jogo',
     opensOutside: 'Abre no Chrome ou Edge, para funcionar com a sua carteira.',
+    accountsChip: (limit) => (limit === null ? 'sem limite definido' : limit === 1 ? '1 conta' : `até ${limit} contas`),
+    accountsTitle: (limit) =>
+      limit === null ? 'Contas: sem limite definido' : limit === 1 ? 'Só 1 conta' : `Até ${limit} contas`,
+    accountsChecked: (date) => `Regra do jogo conferida em ${date}. Ela pode mudar.`,
+    overLimit: (used, limit) =>
+      `Você usa ${used} perfis neste jogo, mas o limite é ${limit}. Desligue os extras na barra de baixo.`,
     added: (game) => `${game} adicionado ao hub!`,
     empty: 'Nenhum jogo combina com essa busca.',
     clear: 'Limpar busca e filtros',
@@ -71,6 +81,12 @@ const STRINGS: Record<AppLanguage, CatalogStrings> = {
     chooseProfiles: 'Which profiles?',
     addedIn: 'Profiles with this game',
     opensOutside: 'Opens in Chrome or Edge so it works with your wallet.',
+    accountsChip: (limit) => (limit === null ? 'no set limit' : limit === 1 ? '1 account' : `up to ${limit} accounts`),
+    accountsTitle: (limit) =>
+      limit === null ? 'Accounts: no set limit' : limit === 1 ? 'Only 1 account' : `Up to ${limit} accounts`,
+    accountsChecked: (date) => `Game rule checked on ${date}. It may change.`,
+    overLimit: (used, limit) =>
+      `You use ${used} profiles in this game, but the limit is ${limit}. Turn the extra ones off in the bottom bar.`,
     added: (game) => `${game} added to the hub!`,
     empty: 'No games match this search.',
     clear: 'Clear search and filters',
@@ -96,6 +112,12 @@ const STRINGS: Record<AppLanguage, CatalogStrings> = {
     chooseProfiles: '¿En qué perfiles?',
     addedIn: 'Perfiles con este juego',
     opensOutside: 'Se abre en Chrome o Edge para funcionar con tu billetera.',
+    accountsChip: (limit) => (limit === null ? 'sin límite definido' : limit === 1 ? '1 cuenta' : `hasta ${limit} cuentas`),
+    accountsTitle: (limit) =>
+      limit === null ? 'Cuentas: sin límite definido' : limit === 1 ? 'Solo 1 cuenta' : `Hasta ${limit} cuentas`,
+    accountsChecked: (date) => `Regla del juego revisada el ${date}. Puede cambiar.`,
+    overLimit: (used, limit) =>
+      `Usas ${used} perfiles en este juego, pero el límite es ${limit}. Desactiva los extras en la barra inferior.`,
     added: (game) => `¡${game} añadido al hub!`,
     empty: 'Ningún juego coincide con la búsqueda.',
     clear: 'Limpiar búsqueda y filtros',
@@ -132,6 +154,7 @@ function el<K extends keyof HTMLElementTagNameMap>(
 /** Full-page "Catalog" section: cover grid plus the details of the selected game. */
 export class CatalogView {
   private entries: GameCatalogEntry[] = [];
+  private rulesCheckedAt = '';
   private loading = false;
   private filter: CatalogFilter = 'all';
   private query = '';
@@ -206,8 +229,9 @@ export class CatalogView {
     this.loading = true;
     this.api
       .getGameCatalog()
-      .then((items) => {
+      .then(({ games: items, accountRulesCheckedAt }) => {
         this.entries = items;
+        this.rulesCheckedAt = accountRulesCheckedAt;
         const firstNew = items.find((entry) => !this.installed(entry)) ?? items[0];
         if (firstNew) this.select(firstNew);
         if (this.state) this.render(this.state);
@@ -311,6 +335,7 @@ export class CatalogView {
         game
           ? el('span', 'is-installed', `✓ ${this.strings.inHub}`)
           : el('span', '', entry.tags.map((tag) => translate(tag)).join(' · ')),
+        el('span', 'cat-accounts', `👥 ${this.strings.accountsChip(entry.accounts.limit)}`),
       ),
     );
     main.type = 'button';
@@ -351,6 +376,7 @@ export class CatalogView {
     }
     const t = this.strings;
     const game = this.installed(entry);
+    const { limit } = entry.accounts;
     this.detailEl.style.setProperty('--game', entry.accentColor);
 
     const nodes: Array<Node | string | null> = [
@@ -359,6 +385,16 @@ export class CatalogView {
       el('p', '', translate(entry.description)),
       el('div', 'cat-tags', ...entry.tags.map((tag) => el('span', '', translate(tag)))),
       entry.launchMode === 'external' ? el('p', 'cat-note', t.opensOutside) : null,
+      el(
+        'div',
+        'cat-rule',
+        el('strong', '', `👥 ${t.accountsTitle(limit)}`),
+        el('p', '', translate(entry.accounts.note)),
+        el('small', '', t.accountsChecked(this.formatDate(this.rulesCheckedAt))),
+      ),
+      game && limit !== null && game.profileIds.length > limit
+        ? el('p', 'cat-note', t.overLimit(game.profileIds.length, limit))
+        : null,
     ];
 
     const action = el('button', 'btn btn-primary cat-cta');
@@ -372,7 +408,25 @@ export class CatalogView {
       action.textContent = t.play;
       action.addEventListener('click', () => this.run(this.api.switchGame(game.id)));
     } else {
+      const boxes = state.config.profiles.map((profile) => {
+        const box = el('input');
+        box.type = limit === 1 ? 'radio' : 'checkbox';
+        box.name = 'catalog-profile';
+        box.addEventListener('change', () => {
+          if (limit === 1) this.pickedProfiles.clear();
+          if (box.checked) this.pickedProfiles.add(profile.id);
+          else this.pickedProfiles.delete(profile.id);
+          refresh();
+        });
+        return { profile, box, label: el('label', '', box, profile.label) };
+      });
       const refresh = (): void => {
+        const full = limit !== null && limit > 1 && this.pickedProfiles.size >= limit;
+        for (const { profile, box, label } of boxes) {
+          box.checked = this.pickedProfiles.has(profile.id);
+          box.disabled = full && !box.checked;
+          label.classList.toggle('is-disabled', box.disabled);
+        }
         action.textContent = t.add(this.pickedProfiles.size);
         action.disabled = this.pickedProfiles.size === 0;
       };
@@ -381,17 +435,7 @@ export class CatalogView {
         el(
           'div',
           'cat-profiles',
-          ...state.config.profiles.map((profile) => {
-            const box = el('input');
-            box.type = 'checkbox';
-            box.checked = this.pickedProfiles.has(profile.id);
-            box.addEventListener('change', () => {
-              if (box.checked) this.pickedProfiles.add(profile.id);
-              else this.pickedProfiles.delete(profile.id);
-              refresh();
-            });
-            return el('label', '', box, profile.label);
-          }),
+          ...boxes.map(({ label }) => label),
         ),
       );
       refresh();
@@ -401,15 +445,26 @@ export class CatalogView {
     this.detailEl.replaceChildren(...nodes.filter((node): node is Node | string => node !== null));
   }
 
+  private formatDate(isoDay: string): string {
+    const [year, month, day] = isoDay.split('-').map(Number);
+    return new Date(year, month - 1, day).toLocaleDateString(this.state?.config.language ?? 'pt-BR');
+  }
+
   private addGame(entry: GameCatalogEntry): void {
     const profiles = this.state?.config.profiles ?? [];
-    const profileIds = profiles.map((p) => p.id).filter((id) => this.pickedProfiles.has(id));
+    const { limit } = entry.accounts;
+    const profileIds = profiles
+      .map((p) => p.id)
+      .filter((id) => this.pickedProfiles.has(id))
+      .slice(0, limit ?? undefined);
     if (profileIds.length === 0) return;
     const game: GameConfig = {
       id: entry.id,
       name: entry.name,
       url: entry.url,
       profileIds,
+      // Kept with the game, so later profile toggles respect the rule too.
+      ...(limit !== null && { maxProfiles: limit }),
       layoutMode:
         profileIds.length === 1 ? 'single-full' : profileIds.length === 3 ? 'three-wide' : 'grid-2x2',
       accentColor: entry.accentColor,

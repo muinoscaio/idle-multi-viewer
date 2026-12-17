@@ -2,6 +2,16 @@ import type { GameLaunchMode } from './types';
 
 export type GameCatalogCategory = 'br-idle' | 'global-mmo' | 'web3';
 
+export interface GameAccountRule {
+  /** Accounts one person may run at once in the hub; null when the game sets no number. */
+  limit: number | null;
+  /** The game's rule in plain words. */
+  note: string;
+}
+
+/** When the account rules below were last read on each game's own terms. */
+export const ACCOUNT_RULES_CHECKED_AT = '2026-12-17';
+
 export interface GameCatalogEntry {
   id: string;
   name: string;
@@ -10,8 +20,14 @@ export interface GameCatalogEntry {
   category: GameCatalogCategory;
   description: string;
   tags: string[];
+  accounts: GameAccountRule;
   launchMode?: GameLaunchMode;
   keepBackgroundFps?: boolean;
+}
+
+export interface GameCatalog {
+  games: GameCatalogEntry[];
+  accountRulesCheckedAt: string;
 }
 
 /**
@@ -29,6 +45,10 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     category: 'global-mmo',
     description: 'Idle MMO estilo RuneScape com economia aberta, profissões e combate em grupo.',
     tags: ['MMO', 'Mercado', 'Leve'],
+    accounts: {
+      limit: 1,
+      note: 'Cada pessoa só pode ter 1 conta.',
+    },
   },
   {
     id: 'idlemmo',
@@ -38,6 +58,10 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     category: 'global-mmo',
     description: 'RPG idle multiplayer com guildas, world bosses, dungeons e mercado de jogadores.',
     tags: ['MMO', 'Guildas', 'Bosses'],
+    accounts: {
+      limit: 1,
+      note: 'Cada pessoa só pode ter 1 conta. Criar outra leva à suspensão.',
+    },
   },
   {
     id: 'melvoridle',
@@ -47,6 +71,10 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     category: 'global-mmo',
     description: 'Idle RPG profundo inspirado em RuneScape (Jagex) com dezenas de skills e dungeons.',
     tags: ['RPG', 'Skills', 'Clássico'],
+    accounts: {
+      limit: null,
+      note: 'Não encontramos uma regra sobre várias contas. Confirme no jogo antes de usar mais de uma.',
+    },
   },
   {
     id: 'idleon',
@@ -56,6 +84,10 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     category: 'global-mmo',
     description: 'MMO idle em pixel art onde toda sua família de personagens farma em paralelo.',
     tags: ['MMO', 'Pixel Art', 'Multi-char'],
+    accounts: {
+      limit: null,
+      note: 'Não encontramos uma regra sobre várias contas. Confirme no jogo antes de usar mais de uma.',
+    },
   },
   {
     id: 'simplemmo',
@@ -65,6 +97,10 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     category: 'global-mmo',
     description: 'MMORPG de texto leve com exploração, guildas, PvP e comércio.',
     tags: ['Text MMO', 'Ultra leve'],
+    accounts: {
+      limit: 1,
+      note: 'Pode ter até 3 contas, mas não jogar com mais de 1 ao mesmo tempo no mesmo aparelho.',
+    },
   },
   {
     id: 'torncity',
@@ -74,6 +110,10 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     category: 'global-mmo',
     description: 'Clássico MMORPG de navegador de estratégia, facções, empresas e economia.',
     tags: ['Clássico', 'Economia', 'Leve'],
+    accounts: {
+      limit: 1,
+      note: 'Cada pessoa só pode ter 1 conta.',
+    },
   },
 
   // Web3 / Wallet (Ronin / Polygon)
@@ -86,6 +126,10 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     description: 'MMO social de fazenda e crafting na rede Ronin com economia aberta.',
     tags: ['Web3', 'Ronin', 'Chrome/Edge'],
     launchMode: 'external',
+    accounts: {
+      limit: 1,
+      note: 'Pode ter várias contas, mas só 1 conectada por vez.',
+    },
   },
   {
     id: 'sunflowerland',
@@ -96,6 +140,10 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     description: 'Simulador de fazenda e crafting Web3 na Polygon com comércio entre jogadores.',
     tags: ['Web3', 'Polygon', 'Chrome/Edge'],
     launchMode: 'external',
+    accounts: {
+      limit: 1,
+      note: 'Cada pessoa só pode ter 1 conta, com 1 fazenda.',
+    },
   },
   {
     id: 'farmricochet',
@@ -107,6 +155,10 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     tags: ['Web3', 'Ronin', 'Lives'],
     launchMode: 'external',
     keepBackgroundFps: true,
+    accounts: {
+      limit: null,
+      note: 'As regras não definem um limite, mas proíbem usar contas para alimentar outra.',
+    },
   },
 
   // BR Idle ecosystem
@@ -118,6 +170,10 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     category: 'br-idle',
     description: 'MMORPG idle estilo Tibia com hunts, bestiário, preys e Modo Economia real (⚡ Eco).',
     tags: ['⚡ Eco Mode', 'Alertas Discord', 'Tibia-like'],
+    accounts: {
+      limit: null,
+      note: 'Várias contas são permitidas, sem limite definido. É proibido usar uma para alimentar outra.',
+    },
   },
   {
     id: 'pokemoonidle',
@@ -127,6 +183,10 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     category: 'br-idle',
     description: 'Pokémon idle brasileiro de navegador com progressão contínua e mercado.',
     tags: ['BR', 'Pokémon', 'Idle'],
+    accounts: {
+      limit: 3,
+      note: 'Pode ter várias contas, com até 3 conectadas ao mesmo tempo.',
+    },
   },
   {
     id: 'elementalidle',
@@ -137,6 +197,10 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     description:
       'RPG idle elemental de navegador com progressão passiva e combate. Em pré-registro: ainda não abriu.',
     tags: ['Pré-registro', 'RPG', 'Idle'],
+    accounts: {
+      limit: 3,
+      note: 'Até 3 contas por pessoa: a principal e 2 alternativas.',
+    },
   },
   {
     id: 'pokeidle',
@@ -146,6 +210,10 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     category: 'br-idle',
     description: 'Pokémon idle estilo Poketibia com rotas, shinies, mercado e bônus de lives parceiras.',
     tags: ['BR', 'Lives', 'Multi-conta'],
+    accounts: {
+      limit: 4,
+      note: 'Até 4 contas por pessoa. O limite também vale para a rede e para o aparelho.',
+    },
   },
   {
     id: 'uoidle',
@@ -155,6 +223,10 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     category: 'br-idle',
     description: 'Ultima Online em formato idle com classes, skills, dungeons e boss global.',
     tags: ['BR', 'Lives', 'MMO'],
+    accounts: {
+      limit: 3,
+      note: 'Até 3 contas por pessoa. O limite também vale para a casa e para a conexão de internet.',
+    },
   },
   {
     id: 'pokeaway',
@@ -164,6 +236,10 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     category: 'br-idle',
     description: 'Pokémon idle cooperativo em party de até 4 treinadores com bônus de lives.',
     tags: ['BR', 'Lives', 'Party 4×'],
+    accounts: {
+      limit: null,
+      note: 'Não encontramos uma regra sobre várias contas. Confirme no jogo antes de usar mais de uma.',
+    },
   },
   {
     id: 'misterfc',
@@ -173,6 +249,10 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     category: 'br-idle',
     description: 'Manager de futebol idle brasileiro com ligas, mercado e lives parceiras.',
     tags: ['BR', 'Futebol', 'Lives'],
+    accounts: {
+      limit: 1,
+      note: 'Cada pessoa só pode ter 1 conta principal.',
+    },
   },
   {
     id: 'mineidle',
@@ -182,6 +262,10 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     category: 'br-idle',
     description: 'RPG idle brasileiro com mineração, arena PvP, mercado e lives parceiras.',
     tags: ['BR', 'RPG', 'Lives'],
+    accounts: {
+      limit: 4,
+      note: 'Até 4 contas por pessoa. Todas precisam ser vinculadas no Perfil do jogo.',
+    },
   },
   {
     id: 'valoridle',
@@ -191,6 +275,10 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     category: 'br-idle',
     description: 'RPG idle brasileiro de navegador com progressão contínua.',
     tags: ['BR', 'RPG', 'Idle'],
+    accounts: {
+      limit: 1,
+      note: 'Cada pessoa usa a própria conta. Várias contas para ganhar vantagem são proibidas.',
+    },
   },
   {
     id: 'pokeafk',
@@ -200,6 +288,10 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     category: 'br-idle',
     description: 'MMO idle estilo Pokémon GBA com caçadas automáticas e capturas.',
     tags: ['BR', 'Pokémon', 'Multi-conta'],
+    accounts: {
+      limit: 4,
+      note: 'Até 4 contas por pessoa e por rede ao mesmo tempo.',
+    },
   },
   {
     id: 'pokehunt',
@@ -209,5 +301,9 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     category: 'br-idle',
     description: 'Pokémon idle de navegador com caçadas e coleção.',
     tags: ['BR', 'Pokémon', 'Idle'],
+    accounts: {
+      limit: 4,
+      note: 'Até 4 contas por pessoa, que podem jogar ao mesmo tempo.',
+    },
   },
 ];

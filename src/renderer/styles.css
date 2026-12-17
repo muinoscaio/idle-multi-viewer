@@ -3899,6 +3899,38 @@ select:focus-visible {
   white-space: nowrap;
 }
 
+.cat-card-text .cat-accounts {
+  color: var(--text-muted);
+}
+
+.cat-rule {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background-color: var(--surface-elevated);
+}
+
+.cat-rule strong {
+  font-size: 13px;
+}
+
+.cat-detail .cat-rule p {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.cat-rule small {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.cat-profiles label.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .cat-card-text .is-installed {
   color: var(--ok);
 }
