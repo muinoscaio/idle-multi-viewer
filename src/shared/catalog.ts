@@ -189,6 +189,19 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     },
   },
   {
+    id: 'digitalfrontier',
+    name: 'Digital Frontier Idle',
+    url: 'https://play.digitalfrontieridle.com/?mode=signup&ref=33443627',
+    accentColor: '#f59e0b',
+    category: 'br-idle',
+    description: 'Idle de Digimon feito por fãs, com mercado entre jogadores, guildas e World Bosses.',
+    tags: ['BR', 'Digimon', 'Mercado'],
+    accounts: {
+      limit: 1,
+      note: 'Cada pessoa só pode ter 1 conta.',
+    },
+  },
+  {
     id: 'elementalidle',
     name: 'Elemental Idle',
     url: 'https://elementalidle.com/?convite=ELEM-FG63B',

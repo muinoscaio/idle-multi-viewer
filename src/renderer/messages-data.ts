@@ -294,6 +294,7 @@ export const MESSAGES: Readonly<Record<string, readonly [en: string, es: string]
   "RPG idle brasileiro de navegador com progressão contínua.": ["Brazilian browser idle RPG with nonstop progress.", "RPG idle brasileño de navegador con progreso continuo."],
   "MMO idle estilo Pokémon GBA com caçadas automáticas e capturas.": ["GBA Pokémon-style idle MMO with automatic hunts and catches.", "MMO idle al estilo Pokémon de GBA con cazas automáticas y capturas."],
   "Pokémon idle de navegador com caçadas e coleção.": ["Browser idle Pokémon game with hunts and collecting.", "Pokémon idle de navegador con cazas y colección."],
+  "Idle de Digimon feito por fãs, com mercado entre jogadores, guildas e World Bosses.": ["Fan-made idle Digimon game with a player market, guilds and World Bosses.", "Idle de Digimon hecho por fans, con mercado entre jugadores, gremios y World Bosses."],
 
   // Game account rules
   "Até 4 contas por pessoa.": ["Up to 4 accounts per person.", "Hasta 4 cuentas por persona."],

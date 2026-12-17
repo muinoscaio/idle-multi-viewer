@@ -123,6 +123,7 @@ No **Catálogo** (adicionados só se você quiser), estes também usam link de i
 - **IdleMMO** (`https://web.idle-mmo.com/?source=referral&code=IMMO813976`)
 - **Torn City** (`https://www.torn.com/4673650`)
 - **PokeMoon Idle** (`https://idlepokemoon.com.br/login?ref=3SUWUMY`)
+- **Digital Frontier Idle** (`https://play.digitalfrontieridle.com/?mode=signup&ref=33443627`)
 
 As capas do Catálogo são as imagens de divulgação oficiais de cada jogo e pertencem aos respectivos donos.
 
