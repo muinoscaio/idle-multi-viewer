@@ -5,6 +5,8 @@ export type GameCatalogCategory = 'br-idle' | 'global-mmo' | 'web3';
 export interface GameAccountRule {
   /** Accounts one person may run at once in the hub; null when the game sets no number. */
   limit: number | null;
+  /** True when the game publishes no rule we could find, which is not the same as allowing it. */
+  unconfirmed?: boolean;
   /** The game's rule in plain words. */
   note: string;
 }
@@ -73,6 +75,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     tags: ['RPG', 'Skills', 'Clássico'],
     accounts: {
       limit: null,
+      unconfirmed: true,
       note: 'Não encontramos uma regra sobre várias contas. Confirme no jogo antes de usar mais de uma.',
     },
   },
@@ -86,6 +89,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     tags: ['MMO', 'Pixel Art', 'Multi-char'],
     accounts: {
       limit: null,
+      unconfirmed: true,
       note: 'Não encontramos uma regra sobre várias contas. Confirme no jogo antes de usar mais de uma.',
     },
   },
@@ -238,6 +242,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     tags: ['BR', 'Lives', 'Party 4×'],
     accounts: {
       limit: null,
+      unconfirmed: true,
       note: 'Não encontramos uma regra sobre várias contas. Confirme no jogo antes de usar mais de uma.',
     },
   },
