@@ -17,12 +17,21 @@ Hub desktop multi-perfil em **Electron + TypeScript** para rodar, organizar e al
 <p align="center">
   <img src="./docs/preview-lives.png" alt="Idle Multi-Viewer v1.4.0 — novo visual em 2 barras, 9 jogos e Central de Lives" width="49%" />
   <img src="./docs/preview-metrics.png" alt="Idle Multi-Viewer v1.4.0 — monitor de CPU, RAM e Disco por aba e perfil" width="49%" />
+  <img src="./docs/preview-catalog.png" alt="Idle Multi-Viewer v1.4.5 — catálogo com 21 jogos e limite de contas de cada um" width="98%" />
 </p>
 
 ---
 
 ## Principais recursos
 
+- **🎮 Catálogo de jogos, Resumo de todas as contas e Modo Eco no MisterFC (`v1.4.5`):**
+  - **Aba `Catálogo` com 21 jogos:** capa, busca e filtros (Idle, MMO global, Web3). Escolha os perfis e o jogo vira uma aba. Cada jogo mostra **quantas contas a regra dele permite**, e o hub respeita esse limite ao adicionar. Dá para ocultar as abas Catálogo e Lives em **⚙ Configurar**.
+  - **`📊 Resumo` no Huntera e no PokeIdle:** todas as contas em uma tela só, com situação, XP/h, ganhos e alertas.
+  - **`⚡ Eco` também no MisterFC**, com painel do clube sem abrir a aba do jogo, 100% somente leitura.
+  - **Huntera Eco mais confiável:** avisa quando o personagem volta para a cidade e o motivo provável, morte e conexão perdida, peso quase no limite, e conta XP, loot e kills mesmo em conta grátis.
+  - **Lembretes com notificação**, alertas no **Discord** para todos os jogos, modo eco e hibernação nas **Lives**, até **8 perfis**, abas reordenáveis, exportar/importar configuração e início junto com o sistema.
+  - **Menos uso de GPU:** em monitores de alta taxa de atualização, os jogos desenham perto de 60 FPS.
+  - Interface 100% traduzida em **inglês e espanhol**.
 - **⚡ Huntera nativo + Modo Economia real (`⚡ Eco`) + Alertas & Discord Webhook (`v1.4.4`):**
   - **10º jogo nativo (`Huntera`)** com suporte a até 4 contas isoladas (`P1–P4`).
   - **Modo Economia real (`⚡ Eco` / `⚡ Eco todos`):** suspende a aba Chromium pesada do jogo (economizando ~400–800 MB de RAM e quase 100% da CPU/GPU por conta!) mantendo uma conexão WebSocket **100% somente leitura** usando a sessão já logada do perfil, sem nenhum risco de automação — e reabre o navegador do jogo em 1 clique (**`▶ Abrir jogo`**).
