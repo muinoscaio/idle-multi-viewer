@@ -1,4 +1,4 @@
-import { app } from 'electron';
+import { app, type BaseWindow } from 'electron';
 import { L } from '../shared/messages';
 import { createMainWindow } from './window';
 
@@ -18,7 +18,25 @@ app.commandLine.appendSwitch('disk-cache-size', String(100 * 1024 * 1024));
 app.commandLine.appendSwitch('media-cache-size', String(32 * 1024 * 1024));
 app.commandLine.appendSwitch('js-flags', '--max-old-space-size=256');
 
-void app.whenReady().then(createMainWindow).catch((error: unknown) => {
-  console.error(L`Falha ao iniciar o Idle Multi-Viewer`, error);
-  app.exit(1);
-});
+// A second launch (e.g. clicking the icon while the hub sits in the tray) brings back the open hub:
+// two hubs would share, and lock, the same logins.
+if (!app.requestSingleInstanceLock()) {
+  app.exit(0);
+} else {
+  let window: BaseWindow | undefined;
+  app.on('second-instance', () => {
+    if (!window || window.isDestroyed()) return;
+    if (window.isMinimized()) window.restore();
+    window.show();
+    window.focus();
+  });
+  void app
+    .whenReady()
+    .then(() => {
+      window = createMainWindow();
+    })
+    .catch((error: unknown) => {
+      console.error(L`Falha ao iniciar o Idle Multi-Viewer`, error);
+      app.exit(1);
+    });
+}

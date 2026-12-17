@@ -52,6 +52,9 @@ export function createMainWindow(): BaseWindow {
     minWidth: 900,
     minHeight: 600,
     title: 'Idle Multi-Viewer',
+    // Electron reopens the window where it was: size, position and maximized or not.
+    name: 'main',
+    windowStatePersistence: true,
     backgroundColor: windowBg(initialConfig.theme),
     show: false,
   });

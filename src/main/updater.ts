@@ -347,6 +347,8 @@ export class AppUpdater {
         env.APPIMAGE_EXTRACT_AND_RUN = '1';
       }
 
+      // The new version starts before this one is gone, so let it become the only hub.
+      app.releaseSingleInstanceLock();
       const child = spawn(targetToLaunch, plan.args, {
         detached: true,
         stdio: 'ignore',
@@ -359,6 +361,7 @@ export class AppUpdater {
 
     if (process.platform === 'win32' && /\.exe$/i.test(filePath)) {
       if (isPortable) {
+        app.releaseSingleInstanceLock();
         const child = spawn(filePath, [], { detached: true, stdio: 'ignore' });
         child.unref();
         app.quit();
