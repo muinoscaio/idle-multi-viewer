@@ -1,6 +1,6 @@
 {
   "name": "idle-multi-viewer",
-  "version": "1.4.7",
+  "version": "1.4.8",
   "description": "Hub multi-perfil leve em Electron para rodar e organizar jogos idle de navegador (Windows, Linux e macOS)",
   "main": "dist/main/index.js",
   "license": "MIT",
@@ -56,6 +56,7 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "shortcutName": "Idle Multi-Viewer",
+      "include": "build/installer.nsh",
       "artifactName": "Idle-Multi-Viewer-${version}-Setup-Win64.exe"
     },
     "portable": {
