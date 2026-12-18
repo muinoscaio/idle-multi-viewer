@@ -26,7 +26,7 @@ Hub desktop multi-perfil em **Electron + TypeScript** para rodar, organizar e al
 
 ## Principais recursos
 
-- **⚔️ Legends Idle no catálogo (`v1.4.9`):** idle de LoL feito por fã, em alpha. O catálogo agora tem 24 jogos, e o Legends Idle já tem instalador próprio.
+- **⚔️ Legends Idle no catálogo (`v1.4.10`):** idle de LoL feito por fã, em alpha. O catálogo agora tem 24 jogos, e o Legends Idle já tem instalador próprio.
 - **⌨️ Atalho em cada aba, jogos fora da barra e instalador por jogo (`v1.4.8`):**
   - Cada aba tem um atalho, que aparece entre parênteses ao lado do nome. Você escolhe o seu em **⚙ Configurar → Atalhos**.
   - **Meus jogos**, no topo do Catálogo: o alfinete tira um jogo da barra de cima sem fechar.
