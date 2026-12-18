@@ -13,6 +13,7 @@ import {
   parseInterceptableLiveChannelUrl,
   parseLiveChannelInput,
   parseMisterFcLiveState,
+  parsePokeAfkPartnersPayload,
   parsePokeAwayPartnersPayload,
   resolveEnabledLiveGameIds,
   selectTargetLiveChannels,
@@ -357,8 +358,32 @@ describe('config store lives support', () => {
     assert.deepEqual(allSix.skippedUnauthenticatedPlatforms, []);
   });
 
-  it('parses Poke Away and MisterFC partner payloads cleanly and registers all 6 live-discovery games', () => {
-    for (const gid of ['pokeidle', 'farmricochet', 'uoidle', 'pokeaway', 'misterfc', 'mineidle']) {
+  it('reads only the partner channels from the PokeAFK answer', () => {
+    const body = {
+      open: true,
+      links: [{ platform: 'twitch', login: 'player_account' }],
+      partners: [
+        { platform: 'twitch', login: 'Streamer_One', live: true, viewers: 42 },
+        { platform: 'kick', login: 'streamer-two', live: false, viewers: 0 },
+        { platform: 'youtube', login: 'other', live: true, viewers: 1 },
+        { platform: 'twitch' },
+      ],
+    };
+    const entries = parsePokeAfkPartnersPayload(JSON.stringify(body));
+    assert.deepEqual(
+      entries.map((e) => [e.platform, e.slug, e.gameId, e.live, e.viewers]),
+      [
+        ['twitch', 'Streamer_One', 'pokeafk', true, 42],
+        ['kick', 'streamer-two', 'pokeafk', false, 0],
+      ],
+    );
+    assert.equal(JSON.stringify(entries).includes('player_account'), false);
+    assert.deepEqual(parsePokeAfkPartnersPayload(JSON.stringify({ ...body, open: false })), []);
+    assert.deepEqual(parsePokeAfkPartnersPayload('<html>'), []);
+  });
+
+  it('parses Poke Away and MisterFC partner payloads cleanly and registers all live-discovery games', () => {
+    for (const gid of ['pokeidle', 'farmricochet', 'uoidle', 'pokeaway', 'pokeafk', 'misterfc', 'mineidle']) {
       assert.ok(GAMES_WITH_LIVE_DISCOVERY.has(gid), `${gid} should support live discovery`);
     }
 

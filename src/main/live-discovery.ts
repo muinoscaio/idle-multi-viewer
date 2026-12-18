@@ -4,6 +4,7 @@ import {
   buildLiveChannelUrl,
   parseLiveChannelInput,
   parseMisterFcLiveState,
+  parsePokeAfkPartnersPayload,
   parsePokeAwayPartnersPayload,
   type LiveChannel,
   type LivePlatform,
@@ -34,14 +35,28 @@ interface PokeIdleCache {
   updatedAt: number;
 }
 
-interface PokeAwayCache {
+interface PartnersCache {
   entries: DiscoveredEntry[];
   updatedAt: number;
 }
 
 const DISCOVERY_TIMEOUT_MS = 7000;
 const DISCOVERY_CACHE_TTL_MS = 35_000;
-const POKEAWAY_PARTNERS_RE = /^https:\/\/api\.pokeaway\.online\/api\/streaming\/partners(?:[/?#]|$)/i;
+
+/** Games that fetch their partner list on their own: the hub only reads the answer. */
+const OBSERVED_PARTNERS = {
+  pokeaway: {
+    name: 'Poke Away',
+    url: /^https:\/\/api\.pokeaway\.online\/api\/streaming\/partners(?:[/?#]|$)/i,
+    parse: parsePokeAwayPartnersPayload,
+  },
+  pokeafk: {
+    name: 'PokeAFK',
+    url: /^https:\/\/(?:www\.)?pokeafk\.io\/api\/auth\/live\/links(?:[/?#]|$)/i,
+    parse: parsePokeAfkPartnersPayload,
+  },
+} as const;
+type ObservedGameId = keyof typeof OBSERVED_PARTNERS;
 
 const MINEIDLE_OFFICIAL_PARTNERS: ReadonlyArray<{
   platform: LivePlatform;
@@ -54,9 +69,9 @@ const MINEIDLE_OFFICIAL_PARTNERS: ReadonlyArray<{
 
 export class LiveDiscoveryService {
   private readonly attachedPokeIdle = new WeakSet<WebContents>();
-  private readonly attachedPokeAway = new WeakSet<WebContents>();
+  private readonly attachedPartners = new WeakSet<WebContents>();
   private pokeIdleCache: PokeIdleCache | null = null;
-  private pokeAwayCache: PokeAwayCache | null = null;
+  private readonly partnersCache = new Map<ObservedGameId, PartnersCache>();
   private lastResult: LiveDiscoveryResult | null = null;
   private lastGameIdsSignature = '';
 
@@ -186,13 +201,14 @@ export class LiveDiscoveryService {
   }
 
   /**
-   * Passively observes Poke Away's read-only `GET /api/streaming/partners`
-   * responses via Electron's CDP Network domain so no auth tokens ever leave
-   * the page. Fails silently if DevTools attaches or debugger is unavailable.
+   * Passively reads the partner list a game requests for itself, via Electron's
+   * CDP Network domain, so no auth tokens ever leave the page. Fails silently
+   * if DevTools attaches or debugger is unavailable.
    */
-  observePokeAwayWebContents(contents: WebContents): void {
-    if (this.attachedPokeAway.has(contents) || contents.isDestroyed()) return;
-    this.attachedPokeAway.add(contents);
+  observePartners(gameId: ObservedGameId, contents: WebContents): void {
+    if (this.attachedPartners.has(contents) || contents.isDestroyed()) return;
+    this.attachedPartners.add(contents);
+    const source = OBSERVED_PARTNERS[gameId];
 
     try {
       if (!contents.debugger.isAttached()) {
@@ -218,7 +234,7 @@ export class LiveDiscoveryService {
           const response = params.response as { url?: unknown; status?: unknown } | undefined;
           const url = typeof response?.url === 'string' ? response.url : '';
           const status = typeof response?.status === 'number' ? response.status : 0;
-          if (requestId && status === 200 && POKEAWAY_PARTNERS_RE.test(url)) {
+          if (requestId && status === 200 && source.url.test(url)) {
             trackedRequestIds.add(requestId);
           }
           return;
@@ -241,8 +257,10 @@ export class LiveDiscoveryService {
               const rawText = bodyObj.base64Encoded
                 ? Buffer.from(bodyObj.body, 'base64').toString('utf8')
                 : bodyObj.body;
-              const entries = parsePokeAwayPartnersPayload(rawText);
-              this.pokeAwayCache = { entries, updatedAt: Date.now() };
+              this.partnersCache.set(gameId, {
+                entries: source.parse(rawText),
+                updatedAt: Date.now(),
+              });
             })
             .catch(() => {});
         }
@@ -312,7 +330,20 @@ export class LiveDiscoveryService {
       tasks.push({
         id: 'pokeaway',
         name: 'Poke Away',
-        promise: this.discoverPokeAway(ctx),
+        promise: this.discoverObserved(ctx, 'pokeaway', {
+          closed: L`Abra a aba Poke Away logado para puxar os canais parceiros (Twitch e Kick).`,
+          syncing: L`Aguardando sincronização do Poke Away (recarregue a aba se já estava logado).`,
+        }),
+      });
+    }
+    if (activeGameIds.has('pokeafk')) {
+      tasks.push({
+        id: 'pokeafk',
+        name: 'PokeAFK',
+        promise: this.discoverObserved(ctx, 'pokeafk', {
+          closed: L`Abra a aba PokeAFK logado para puxar os canais parceiros (Twitch e Kick).`,
+          syncing: L`Aguardando o PokeAFK enviar os canais (até 2 minutos com a conta logada).`,
+        }),
       });
     }
     if (activeGameIds.has('misterfc')) {
@@ -693,18 +724,21 @@ export class LiveDiscoveryService {
     };
   }
 
-  private async discoverPokeAway(
+  private async discoverObserved(
     ctx: LiveDiscoveryContext,
+    gameId: ObservedGameId,
+    messages: { closed: string; syncing: string },
   ): Promise<{ entries: DiscoveredEntry[]; diagnostic: LiveSourceDiagnostic }> {
-    const views = ctx.getGameWebContents('pokeaway');
-    if (this.pokeAwayCache && Date.now() - this.pokeAwayCache.updatedAt < 30 * 60_000) {
-      const entries = [...this.pokeAwayCache.entries];
+    const gameName = OBSERVED_PARTNERS[gameId].name;
+    const cache = this.partnersCache.get(gameId);
+    if (cache && Date.now() - cache.updatedAt < 30 * 60_000) {
+      const entries = [...cache.entries];
       const liveCount = entries.filter((e) => e.live === true).length;
       return {
         entries,
         diagnostic: {
-          gameId: 'pokeaway',
-          gameName: 'Poke Away',
+          gameId,
+          gameName,
           status: 'ok',
           liveCount,
           totalCount: entries.length,
@@ -718,29 +752,15 @@ export class LiveDiscoveryService {
       };
     }
 
-    if (views.length === 0) {
-      return {
-        entries: [],
-        diagnostic: {
-          gameId: 'pokeaway',
-          gameName: 'Poke Away',
-          status: 'waiting-game',
-          liveCount: 0,
-          totalCount: 0,
-          message: L`Abra a aba Poke Away logado para puxar os canais parceiros (Twitch e Kick).`,
-        },
-      };
-    }
-
     return {
       entries: [],
       diagnostic: {
-        gameId: 'pokeaway',
-        gameName: 'Poke Away',
+        gameId,
+        gameName,
         status: 'waiting-game',
         liveCount: 0,
         totalCount: 0,
-        message: L`Aguardando sincronização do Poke Away (recarregue a aba se já estava logado).`,
+        message: ctx.getGameWebContents(gameId).length === 0 ? messages.closed : messages.syncing,
       },
     };
   }

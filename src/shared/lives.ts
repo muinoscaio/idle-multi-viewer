@@ -141,6 +141,40 @@ export function parsePokeAwayPartnersPayload(payload: string): ParsedPartnerLive
 }
 
 /**
+ * Parses the JSON body PokeAFK answers to its own `POST /api/auth/live/links`.
+ * Only the partner list is read; the player's linked accounts in the same body are ignored.
+ */
+export function parsePokeAfkPartnersPayload(payload: string): ParsedPartnerLiveEntry[] {
+  try {
+    const parsed = JSON.parse(payload) as { open?: unknown; partners?: unknown } | null;
+    // The game hides its partners while the stream bonus is closed.
+    if (parsed?.open !== true || !Array.isArray(parsed.partners)) return [];
+    const entries: ParsedPartnerLiveEntry[] = [];
+    for (const raw of parsed.partners) {
+      if (!raw || typeof raw !== 'object') continue;
+      const rec = raw as Record<string, unknown>;
+      const platform = rec.platform === 'twitch' || rec.platform === 'kick' ? rec.platform : null;
+      if (!platform || typeof rec.login !== 'string') continue;
+      const channel = parseLiveChannelInput(rec.login, platform);
+      if (!channel || channel.platform !== platform) continue;
+      entries.push({
+        platform,
+        slug: channel.slug,
+        name: rec.login.trim(),
+        url: channel.url,
+        gameId: 'pokeafk',
+        live: rec.live === true,
+        viewers: typeof rec.viewers === 'number' ? rec.viewers : undefined,
+        rewardsReady: true,
+      });
+    }
+    return entries;
+  } catch {
+    return [];
+  }
+}
+
+/**
  * Parses the payload returned by MisterFC's `acao('live.state')`.
  */
 export function parseMisterFcLiveState(data: unknown): {
@@ -182,6 +216,7 @@ export const GAMES_WITH_LIVE_DISCOVERY = new Set([
   'farmricochet',
   'uoidle',
   'pokeaway',
+  'pokeafk',
   'misterfc',
   'mineidle',
 ]);
