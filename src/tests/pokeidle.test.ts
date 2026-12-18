@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { createDefaultConfig } from '../config/defaults';
+import { configFromOldVersion } from './fixtures';
 import { validateAndNormalizeConfig } from '../config/store';
 import {
   createPokeIdleTracker,
@@ -123,7 +123,7 @@ describe('pokeidle read-only summary', () => {
 
 describe('all-profiles summary setting', () => {
   it('only supports PokeIdle and Huntera with two or more embedded profiles', () => {
-    const base = createDefaultConfig().games.find((g) => g.id === 'pokeidle');
+    const base = configFromOldVersion().games.find((g) => g.id === 'pokeidle');
     assert.ok(base);
     const two = { ...base, profileIds: ['profile-1', 'profile-2'] };
     assert.equal(supportsProfileSummary(two), true);
@@ -134,7 +134,7 @@ describe('all-profiles summary setting', () => {
 
   it('persists only known game ids', () => {
     const config = validateAndNormalizeConfig({
-      ...createDefaultConfig(),
+      ...configFromOldVersion(),
       summaryGameIds: ['pokeidle', 'gone', 42, 'pokeidle'],
     });
     assert.deepEqual(config.summaryGameIds, ['pokeidle']);

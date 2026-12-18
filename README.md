@@ -1,5 +1,7 @@
 # Idle Multi-Viewer
 
+**Português** · [English](./README.en.md)
+
 [![Última versão](https://img.shields.io/github/v/release/muinoscaio/idle-multi-viewer?label=Download&color=22c55e&style=for-the-badge)](https://github.com/muinoscaio/idle-multi-viewer/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/muinoscaio/idle-multi-viewer/total?label=Downloads&color=6366f1&style=for-the-badge)](https://github.com/muinoscaio/idle-multi-viewer/releases/latest)
 [![Licença MIT](https://img.shields.io/badge/Licen%C3%A7a-MIT-blue?style=for-the-badge)](./LICENSE)
@@ -17,13 +19,19 @@ Hub desktop multi-perfil em **Electron + TypeScript** para rodar, organizar e al
 <p align="center">
   <img src="./docs/preview-lives.png" alt="Idle Multi-Viewer v1.4.0 — novo visual em 2 barras, 9 jogos e Central de Lives" width="49%" />
   <img src="./docs/preview-metrics.png" alt="Idle Multi-Viewer v1.4.0 — monitor de CPU, RAM e Disco por aba e perfil" width="49%" />
-  <img src="./docs/preview-catalog.png" alt="Idle Multi-Viewer v1.4.6 — catálogo com 22 jogos, limite de contas e RMT oficial de cada um" width="98%" />
+  <img src="./docs/preview-catalog.png" alt="Idle Multi-Viewer — catálogo de jogos, limite de contas e RMT oficial de cada um" width="98%" />
 </p>
 
 ---
 
 ## Principais recursos
 
+- **⌨️ Atalho em cada aba, jogos fora da barra e instalador por jogo (`v1.4.8`):**
+  - Cada aba tem um atalho, que aparece entre parênteses ao lado do nome. Você escolhe o seu em **⚙ Configurar → Atalhos**.
+  - **Meus jogos**, no topo do Catálogo: o alfinete tira um jogo da barra de cima sem fechar.
+  - O hub novo abre vazio, direto no Catálogo. E cada jogo tem um instalador próprio, que já abre com ele.
+  - **PokeAFK** na Central de Lives, e **Naruto Idle Online** no catálogo, que agora tem 23 jogos.
+  - Página do projeto em inglês.
 - **🪟 Janela do jeito que você deixou (`v1.4.7`):**
   - O hub reabre maximizado, ou no tamanho e lugar em que estava.
   - Abrir o hub de novo com ele na bandeja traz de volta o que já está aberto, em vez de abrir outro.
@@ -66,7 +74,7 @@ Hub desktop multi-perfil em **Electron + TypeScript** para rodar, organizar e al
   - Barra superior enxuta e responsiva com aba **`🔴 Lives`** fixa à esquerda, rolagem horizontal suave para 6+ jogos, controles agrupados com divisores sutis e alternância **Escuro / Claro (`☀` / `🌙`)** em 1 clique salva no `config.json`.
   - Paleta com contraste **WCAG AA** nos dois temas (grafite + índigo no escuro e porcelana fria + índigo profundo no claro), cabeçalhos de live compactos no modo Mini e catálogo operacional limpo.
 - **🔴 Central de Lives (Twitch & Kick):**
-  - Aba dedicada **`🔴 Lives`** (`Ctrl+0`) no início da barra superior com **seletor de sessão (`P1`–`P4` ou `Isolada`)** — reaproveita por padrão a sessão do seu `Perfil 1` (compartilhando contas já conectadas sem interferir nos saves dos jogos) ou roda numa sessão isolada (`persist:lives`).
+  - Aba dedicada **`🔴 Lives`** no início da barra superior com **seletor de sessão (`P1`–`P4` ou `Isolada`)** — reaproveita por padrão a sessão do seu `Perfil 1` (compartilhando contas já conectadas sem interferir nos saves dos jogos) ou roda numa sessão isolada (`persist:lives`).
   - **Botão 1 clique (`⚡ Carregar Lives Online` e `⚡ Lives` direto na barra dos jogos):** valida seu login (com orientação automática caso o Google bloqueie novos logins embutidos, além de botão **`↗`** para abrir qualquer live no navegador padrão se preferir), detecta parceiros ao vivo nos 6 jogos suportados (**PokeIdle**, **Farm Ricochet**, **UOIdle**, **Poke Away**, **MisterFC** e **MineIdle**) e abre as lives direto no hub.
   - **Clique em live dentro do jogo:** ao clicar em qualquer link de canal da Twitch ou Kick dentro do jogo, a live abre direto na aba **`🔴 Lives`** (silenciada no app, mantendo sua sessão da Twitch/Kick) sem interromper o jogo nem afetar links de OAuth/vínculo de conta.
   - **3 modos de exibição:** **`🙈 Oculto`** (as lives rodam em segundo plano sem vídeo na tela, só com cards de status real do player), **`◳ Mini`** (quadros bem pequenos encaixados no cantinho inferior direito) e **`⊞ Grade`** — além do botão **`⛶ Ver / Chat`** para expandir qualquer live em tela cheia (`Esc` volta).
@@ -78,7 +86,9 @@ Hub desktop multi-perfil em **Electron + TypeScript** para rodar, organizar e al
   - Botão **`Limpar Cache`** na barra inferior para limpar cache HTTP e code cache de todos os perfis em 1 clique **sem pausar jogos nem lives** e sem perder logins ou saves.
   - Limite de heap V8 por painel (`--max-old-space-size=256`) para evitar vazamento de memória em sessões longas.
 - **Botões de copiar funcionando:** permissão de área de transferência habilitada para copiar links de convite/código dentro dos jogos.
-- **Layouts flexíveis:** `Tela Cheia`, `Grid 2×2`, `2 + 1 Largo`, `3 Centro`, zoom individual/global, mudo individual/global, atalhos `Ctrl+1..9` e `Esc` para sair do modo foco.
+- **Layouts flexíveis:** `Tela Cheia`, `Grid 2×2`, `2 + 1 Largo`, `3 Centro`, zoom individual/global, mudo individual/global e `Esc` para sair do modo foco.
+- **Só os jogos que você quer na barra de cima:** no topo do Catálogo, em **Meus jogos**, o alfinete tira um jogo da barra sem fechar. Ele continua rodando e abre com 1 clique por ali ou pelo atalho dele.
+- **Atalho para cada aba:** por padrão `Ctrl+1` a `Ctrl+9` abrem os nove primeiros jogos e `Ctrl+0` abre as Lives. Dá para escolher o atalho que quiser para cada aba, inclusive o Catálogo, em **⚙ Configurar → Atalhos**, e ele aparece entre parênteses ao lado do nome da aba.
 
 ---
 
@@ -116,9 +126,18 @@ npm run dist:mac    # macOS (.dmg)
 
 ---
 
-## Jogos pré-configurados e aviso de transparência (links de indicação)
+## Instalador de um jogo só
 
-O hub já vem pronto com 10 jogos idle populares pré-cadastrados para você testar na hora (você pode **editar qualquer URL, adicionar novos jogos ou remover os que não joga** no botão **⚙ Configurar** ou no `×` da aba):
+Cada jogo do Catálogo tem um instalador próprio, com o nome do jogo no arquivo. O hub instalado por ele abre já com aquele jogo no Perfil 1, sem os outros. O link sempre baixa a versão mais nova:
+
+- Windows: `https://github.com/muinoscaio/idle-multi-viewer/releases/latest/download/Idle-Multi-Viewer-<jogo>-Setup-Win64.exe`
+- Linux: `https://github.com/muinoscaio/idle-multi-viewer/releases/latest/download/Idle-Multi-Viewer-<jogo>-Linux-x86_64.AppImage`
+
+Troque `<jogo>` pelo código do jogo, por exemplo `huntera`, `pokeidle` ou `mineidle`. O instalador comum, sem jogo no nome, abre o hub vazio, direto no Catálogo.
+
+## Jogos e aviso de transparência (links de indicação)
+
+O hub abre vazio, e você escolhe os jogos no **Catálogo** (dá para **editar qualquer URL, adicionar jogos próprios ou remover os que não joga** no botão **⚙ Configurar** ou no `×` da aba). Estes usam link de indicação:
 
 - **PokeIdle** (`https://pokeidle.io/?ref=NYXRQ2F`)
 - **UOIdle** (`https://uoidle.com/?r=maerm`)
@@ -130,9 +149,6 @@ O hub já vem pronto com 10 jogos idle populares pré-cadastrados para você tes
 - **MineIdle** (`https://mineidle.com.br/?ref=muinos`)
 - **ValorIdle** (`https://valoridle.com.br/?ref=YX7FNM9`)
 - **Huntera** (`https://huntera.com.br/?r=Muinos`)
-
-No **Catálogo** (adicionados só se você quiser), estes também usam link de indicação:
-
 - **Sunflower Land** (`https://sunflower-land.com/play/?ref=2227165626335136`)
 - **Elemental Idle** (`https://elementalidle.com/?convite=ELEM-FG63B`)
 - **Milky Way Idle** (`https://www.milkywayidle.com/?ref=684226`)
@@ -141,6 +157,7 @@ No **Catálogo** (adicionados só se você quiser), estes também usam link de i
 - **Torn City** (`https://www.torn.com/4673650`)
 - **PokeMoon Idle** (`https://idlepokemoon.com.br/login?ref=3SUWUMY`)
 - **Digital Frontier Idle** (`https://play.digitalfrontieridle.com/?mode=signup&ref=33443627`)
+- **Naruto Idle Online** (`https://narutoidleonline.com/?ref=muinos`)
 
 As capas do Catálogo são as imagens de divulgação oficiais de cada jogo e pertencem aos respectivos donos.
 
@@ -157,6 +174,7 @@ Todos os seus logins, cookies, saves e configurações (`config.json`) ficam sal
   - **UOIdle:** consulta o endpoint público da Kick e, se a aba do UOIdle estiver aberta e logada, consulta o status oficial da Twitch dentro da própria origem do jogo (o token nunca sai do navegador nem é salvo em logs).
   - **PokeIdle:** observa de forma passiva (somente leitura) a lista de canais oficiais recebida na aba aberta do jogo, sem alterar nada no cliente.
   - **Poke Away:** observa de forma passiva (somente leitura) a resposta oficial de parceiros (`Twitch` e `Kick`) recebida na aba aberta do jogo, sem ler tokens.
+  - **PokeAFK:** observa de forma passiva (somente leitura) a lista de parceiros (`Twitch` e `Kick`) que o próprio jogo atualiza a cada 2 minutos, sem ler tokens.
   - **MisterFC:** consulta `live.state` (somente leitura) dentro da própria aba aberta do jogo para listar parceiros oficiais da Twitch.
   - **MineIdle:** consulta o status público do canal parceiro oficial (`OiEuSouDG`) na Twitch e na Kick.
   - Nenhum dado é enviado para servidores de terceiros além das próprias APIs oficiais dos jogos.

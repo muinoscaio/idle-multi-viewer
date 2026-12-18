@@ -63,6 +63,8 @@ export interface GameConfig {
   launchMode?: GameLaunchMode;
   /** Automatically load this game in the background when the hub starts. */
   autoOpenOnStart?: boolean;
+  /** False keeps the game out of the top bar: it still runs and opens from Meus jogos in the Catalog. */
+  pinned?: boolean;
   /** Zoom chosen for all screens of this game. */
   zoomFactor?: number;
   /** Zoom of individual screens, when it differs from the whole game's. */
@@ -88,6 +90,11 @@ export interface AppConfig {
   summaryGameIds?: string[];
   /** Tabs switched off by the user; a hidden tab keeps nothing running. */
   hiddenTabs?: OptionalTab[];
+  /**
+   * Shortcut set by the user for a tab (a game id, 'lives' or 'catalog'); null means none.
+   * Tabs left out keep the default (see resolveTabShortcuts).
+   */
+  tabShortcuts?: Record<string, string | null>;
 }
 
 export interface PanelRect {
@@ -132,4 +139,6 @@ export interface ViewerStateSnapshot {
   misterfcEco: MisterFcEcoSnapshot;
   pokeIdleSummary: PokeIdleSummarySnapshot;
   timers: ReminderTimer[];
+  /** The shortcut that opens each tab, after defaults and the user's choices. */
+  tabShortcuts: Record<string, string>;
 }

@@ -1,4 +1,4 @@
-import type { GameLaunchMode } from './types';
+import type { GameConfig, GameLaunchMode, LayoutMode } from './types';
 
 export type GameCatalogCategory = 'idle' | 'global-mmo' | 'web3';
 
@@ -162,7 +162,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     accentColor: '#3b82f6',
     categories: ['idle'],
     description: 'MMO idle estilo Pokémon GBA com caçadas automáticas e capturas.',
-    tags: ['BR', 'Pokémon', 'Multi-conta'],
+    tags: ['BR', 'Pokémon', 'Lives'],
     rmt: { payouts: ['USDT'] },
     accounts: {
       limit: 4,
@@ -208,6 +208,19 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     accounts: {
       limit: 1,
       note: 'Cada pessoa só pode ter 1 conta.',
+    },
+  },
+  {
+    id: 'narutoidle',
+    name: 'Naruto Idle Online',
+    url: 'https://narutoidleonline.com/?ref=muinos',
+    accentColor: '#f97316',
+    categories: ['idle'],
+    description: 'Idle de Naruto feito por fãs: cace, sele ninjas, monte um time de 5 e negocie no mercado. Para maiores de 18 anos.',
+    tags: ['BR', 'Naruto', 'Mercado'],
+    accounts: {
+      limit: null,
+      note: 'Não encontramos uma regra sobre várias contas. Confirme no jogo antes de usar mais de uma.',
     },
   },
   {
@@ -354,4 +367,37 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
 /** Accounts one person may use in a known game, per its own rules. */
 export function accountLimitFor(gameId: string): number | undefined {
   return GAME_CATALOG.find((entry) => entry.id === gameId)?.accounts.limit ?? undefined;
+}
+
+function layoutForProfileCount(count: number): LayoutMode {
+  return count === 1 ? 'single-full' : count === 3 ? 'three-wide' : 'grid-2x2';
+}
+
+/** A hub tab for a catalog game, in the given profiles (cut to the game's account limit). */
+export function gameConfigFromCatalog(entry: GameCatalogEntry, profileIds: readonly string[]): GameConfig {
+  const { limit } = entry.accounts;
+  const ids = profileIds.slice(0, limit ?? undefined);
+  return {
+    id: entry.id,
+    name: entry.name,
+    url: entry.url,
+    profileIds: ids,
+    // Kept with the game, so later profile toggles respect the rule too.
+    ...(limit !== null && { maxProfiles: limit }),
+    layoutMode: layoutForProfileCount(ids.length),
+    accentColor: entry.accentColor,
+    ...(entry.launchMode !== undefined && { launchMode: entry.launchMode }),
+    ...(entry.keepBackgroundFps !== undefined && { keepBackgroundFps: entry.keepBackgroundFps }),
+  };
+}
+
+/**
+ * The catalog game named in a download's file name, such as
+ * `Idle-Multi-Viewer-huntera-Setup-Win64.exe` or `...-huntera-Linux-x86_64 (1).AppImage`.
+ * Each game gets its own copy of the installer, so a new hub can start with only that game.
+ */
+export function catalogGameFromFileName(fileName: string): GameCatalogEntry | null {
+  const base = fileName.split(/[\\/]/).pop() ?? '';
+  const words = new Set(base.toLowerCase().split(/[^a-z0-9]+/));
+  return GAME_CATALOG.find((entry) => words.has(entry.id)) ?? null;
 }

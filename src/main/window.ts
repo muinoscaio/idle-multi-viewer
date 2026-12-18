@@ -1,7 +1,16 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { app, BaseWindow, Menu, screen, WebContentsView } from 'electron';
+import { createDefaultConfig } from '../config/defaults';
 import { loadConfig, saveConfig } from '../config/store';
+import { detectInstallerGameId } from './installer-game';
+import {
+  CATALOG_TAB,
+  LIVES_TAB,
+  shortcutFromInput,
+  tabForShortcut,
+  type ShortcutKeyInput,
+} from '../shared/shortcuts';
 import {
   formatUniversalCrashNotice,
   formatUniversalGameNotification,
@@ -34,7 +43,7 @@ export function createMainWindow(): BaseWindow {
   }
   const configPath = path.join(app.getPath('userData'), 'config.json');
   const hasExistingConfig = fs.existsSync(configPath);
-  const initialConfig = loadConfig(configPath);
+  const initialConfig = hasExistingConfig ? loadConfig(configPath) : createDefaultConfig(detectInstallerGameId());
   if (!hasExistingConfig) {
     const language = detectSystemLanguage(app.getLocale());
     initialConfig.language = language;
@@ -135,7 +144,9 @@ export function createMainWindow(): BaseWindow {
 
   const setActiveSection = (section: ActiveSection) => {
     if (activeSection === section) return;
-    if (section !== 'games' && panels.currentConfig.hiddenTabs?.includes(section)) return;
+    // With no games the Catalog is the only way to add one, so it opens even when hidden.
+    const onlyWayIn = section === 'catalog' && panels.currentConfig.games.length === 0;
+    if (section !== 'games' && !onlyWayIn && panels.currentConfig.hiddenTabs?.includes(section)) return;
     activeSection = section;
     panels.setSectionActive(section === 'games');
     lives.setActive(section === 'lives');
@@ -149,6 +160,21 @@ export function createMainWindow(): BaseWindow {
     () => emitState(),
   );
 
+  /** Opens the tab a shortcut belongs to; the same keys work in games, streams and the hub's own bars. */
+  const openTabByShortcut = (input: ShortcutKeyInput): boolean => {
+    const shortcut = shortcutFromInput(input);
+    if (!shortcut) return false;
+    const tab = tabForShortcut(panels.baseSnapshot.tabShortcuts, shortcut);
+    if (!tab) return false;
+    if (tab === LIVES_TAB || tab === CATALOG_TAB) {
+      setActiveSection(tab);
+    } else {
+      setActiveSection('games');
+      if (tab !== panels.currentConfig.activeGameId) panels.switchGame(tab);
+    }
+    return true;
+  };
+
   panels = new PanelManager(
     window,
     initialConfig,
@@ -159,11 +185,11 @@ export function createMainWindow(): BaseWindow {
       if (gameId === 'pokeidle') {
         discovery.observePokeIdleWebContents(wc);
         pokeIdleSummary.observe(profileId, wc);
-      } else if (gameId === 'pokeaway') {
-        discovery.observePokeAwayWebContents(wc);
+      } else if (gameId === 'pokeaway' || gameId === 'pokeafk') {
+        discovery.observePartners(gameId, wc);
       }
     },
-    () => setActiveSection('lives'),
+    (input) => openTabByShortcut(input),
     // With the Streams tab off, the game opens its own stream window as a browser would.
     (gameId, channel) =>
       !panels.currentConfig.hiddenTabs?.includes('lives') &&
@@ -217,13 +243,7 @@ export function createMainWindow(): BaseWindow {
       return saved;
     },
     () => panels.currentConfig,
-    (index) => {
-      const targetGame = panels.currentConfig.games[index];
-      if (targetGame) {
-        setActiveSection('games');
-        panels.switchGame(targetGame.id);
-      }
-    },
+    (input) => openTabByShortcut(input),
   );
 
   const syncTrayUpdateState = () => {
@@ -356,6 +376,9 @@ export function createMainWindow(): BaseWindow {
     (title, description) => hunteraEco.sendExternalDiscordNotice(title, description),
     (gameId) => panels.currentConfig.games.find((g) => g.id === gameId)?.name,
   );
+
+  // A hub with no games opens on the Catalog, so the first thing seen is where to pick one.
+  if (panels.currentConfig.games.length === 0) setActiveSection('catalog');
 
   const unregisterIpc = registerIpc(
     controls,

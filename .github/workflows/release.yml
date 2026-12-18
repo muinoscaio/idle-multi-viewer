@@ -39,6 +39,10 @@ jobs:
       - name: Package application
         run: npm run ${{ matrix.script }}
 
+      - name: Copy the installer for each game
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: node scripts/game-installers.mjs
+
       - name: Upload Release Assets
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
@@ -47,5 +51,14 @@ jobs:
           files: |
             release/*.exe
             release/*.AppImage
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # After the main files, so older hubs looking for their update find those first.
+      - name: Upload the installer for each game
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/games/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

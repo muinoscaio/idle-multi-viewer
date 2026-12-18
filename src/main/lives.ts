@@ -141,7 +141,8 @@ export class LiveManager {
     private readonly onStateChange: () => void,
     private readonly updateLivesConfig: (updater: (prev: LivesConfig) => LivesConfig) => AppConfig,
     private readonly getAppConfig: () => AppConfig,
-    private readonly onSwitchGameByIndex?: (index: number) => void,
+    /** A key pressed in a stream; true when it was a tab shortcut and was handled. */
+    private readonly onTabShortcut?: (input: Electron.Input) => boolean,
   ) {
     this.authManager = new LiveAuthManager(window);
     this.popups = new PopupManager(window);
@@ -1312,10 +1313,7 @@ export class LiveManager {
         this.setFocusedChannel(null);
         return;
       }
-      if ((input.control || input.meta) && !input.alt && !input.shift && /^[1-9]$/.test(input.key)) {
-        event.preventDefault();
-        this.onSwitchGameByIndex?.(Number(input.key) - 1);
-      }
+      if (this.onTabShortcut?.(input)) event.preventDefault();
     });
 
     void webContents.loadURL(channel.url).catch((error: NodeJS.ErrnoException) => {

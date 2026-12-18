@@ -127,7 +127,7 @@ export const MESSAGES: Readonly<Record<string, readonly [en: string, es: string]
   "— desligue se não usa. Os jogos que você já adicionou continuam no hub.": ["— turn it off if you don't use it. Games you already added stay in the hub.", "— desactívala si no la usas. Los juegos que ya añadiste siguen en el hub."],
   "Mostrar a aba Lives": ["Show the Streams tab", "Mostrar la pestaña Directos"],
   "— ao desligar, as lives abertas são fechadas e param de usar memória. Seus logins e canais fixados continuam salvos.": ["— turning it off closes the open streams and frees their memory. Your sign-ins and pinned channels stay saved.", "— al desactivarla, los directos abiertos se cierran y dejan de usar memoria. Tus sesiones y canales fijados siguen guardados."],
-  "Central de Lives — Twitch e Kick (Ctrl+0)": ["Streams Hub — Twitch and Kick (Ctrl+0)", "Central de Directos — Twitch y Kick (Ctrl+0)"],
+  "Central de Lives — Twitch e Kick": ["Streams Hub — Twitch and Kick", "Central de Directos — Twitch y Kick"],
   "Catálogo": ["Catalog", "Catálogo"],
   "Rolar abas para a esquerda": ["Scroll tabs left", "Desplazar las pestañas a la izquierda"],
   "Rolar abas para a direita": ["Scroll tabs right", "Desplazar las pestañas a la derecha"],
@@ -296,6 +296,7 @@ export const MESSAGES: Readonly<Record<string, readonly [en: string, es: string]
   "MMO idle estilo Pokémon GBA com caçadas automáticas e capturas.": ["GBA Pokémon-style idle MMO with automatic hunts and catches.", "MMO idle al estilo Pokémon de GBA con cazas automáticas y capturas."],
   "Pokémon idle de navegador com caçadas e coleção.": ["Browser idle Pokémon game with hunts and collecting.", "Pokémon idle de navegador con cazas y colección."],
   "RPG idle de blocos com mina, forja, chefes, castelos de guilda e mercado entre jogadores. Para maiores de 18 anos.": ["Blocky idle RPG with mining, forging, bosses, guild castles and a player market. 18+ only.", "RPG idle de bloques con mina, forja, jefes, castillos de gremio y mercado entre jugadores. Solo para mayores de 18 años."],
+  "Idle de Naruto feito por fãs: cace, sele ninjas, monte um time de 5 e negocie no mercado. Para maiores de 18 anos.": ["Fan-made idle Naruto game: hunt, seal ninjas, build a team of 5 and trade on the market. 18+ only.", "Idle de Naruto hecho por fans: caza, sella ninjas, arma un equipo de 5 y comercia en el mercado. Solo para mayores de 18 años."],
   "Idle de Digimon feito por fãs, com mercado entre jogadores, guildas e World Bosses.": ["Fan-made idle Digimon game with a player market, guilds and World Bosses.", "Idle de Digimon hecho por fans, con mercado entre jugadores, gremios y World Bosses."],
 
   // Game account rules
@@ -330,4 +331,13 @@ export const MESSAGES: Readonly<Record<string, readonly [en: string, es: string]
   "Pré-registro": ["Pre-registration", "Preinscripción"],
   "Multi-conta": ["Multi-account", "Multicuenta"],
   "Futebol": ["Football", "Fútbol"],
+
+  // Tab shortcuts
+  "Atalhos": ["Shortcuts", "Atajos"],
+  "Clique no atalho de uma aba e aperte as teclas. Vale Ctrl ou Alt com uma letra ou número, ou uma tecla de F1 a F10. Esc cancela.": ["Click a tab's shortcut and press the keys. Use Ctrl or Alt with a letter or number, or a key from F1 to F10. Esc cancels.", "Haz clic en el atajo de una pestaña y pulsa las teclas. Vale Ctrl o Alt con una letra o un número, o una tecla de F1 a F10. Esc cancela."],
+  "Use Ctrl ou Alt com uma letra ou número, ou uma tecla de F1 a F10": ["Use Ctrl or Alt with a letter or number, or a key from F1 to F10", "Usa Ctrl o Alt con una letra o un número, o una tecla de F1 a F10"],
+  "Aperte as teclas…": ["Press the keys…", "Pulsa las teclas…"],
+  "Sem atalho": ["No shortcut", "Sin atajo"],
+  "Tirar": ["Remove", "Quitar"],
+  "Padrão": ["Default", "Predeterminado"],
 };

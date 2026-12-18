@@ -100,6 +100,8 @@ export const IPC_CHANNELS = {
   hunteraUpdateAlertsConfig: 'idle-viewer:huntera-update-alerts-config',
   hunteraTestDiscordWebhook: 'idle-viewer:huntera-test-discord-webhook',
   setTabHidden: 'idle-viewer:set-tab-hidden',
+  setTabShortcut: 'idle-viewer:set-tab-shortcut',
+  setGamePinned: 'idle-viewer:set-game-pinned',
   setGameSummary: 'idle-viewer:set-game-summary',
   misterfcToggleEco: 'idle-viewer:misterfc-toggle-eco',
   misterfcToggleAllEco: 'idle-viewer:misterfc-toggle-all-eco',
@@ -205,6 +207,10 @@ export interface IdleViewerApi {
     webhookUrl?: string,
   ): Promise<{ ok: boolean; error?: string }>;
   setTabHidden(tab: OptionalTab, hidden: boolean): Promise<ViewerStateSnapshot>;
+  /** A shortcut such as 'Ctrl+1', null for none, or 'default' to go back to the default one. */
+  setTabShortcut(tab: string, shortcut: string | null | 'default'): Promise<ViewerStateSnapshot>;
+  /** False takes the game off the top bar; it keeps running and opens from the Catalog. */
+  setGamePinned(gameId: string, pinned: boolean): Promise<ViewerStateSnapshot>;
   setGameSummary(gameId: string, enabled: boolean): Promise<ViewerStateSnapshot>;
   misterfcToggleEco(profileId: ProfileId, enabled: boolean): Promise<ViewerStateSnapshot>;
   misterfcToggleAllEco(enabled: boolean): Promise<ViewerStateSnapshot>;

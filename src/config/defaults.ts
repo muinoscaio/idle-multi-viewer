@@ -1,4 +1,4 @@
-import { accountLimitFor } from '../shared/catalog';
+import { GAME_CATALOG, gameConfigFromCatalog } from '../shared/catalog';
 import type { LivesConfig } from '../shared/lives';
 import { DEFAULT_MAX_OPEN_LIVE_STREAMS } from '../shared/lives';
 import type { AppConfig, GameConfig, ProfileConfig } from '../shared/types';
@@ -35,6 +35,10 @@ export const DEFAULT_PROFILES: readonly ProfileConfig[] = [
   },
 ];
 
+/**
+ * The games older versions added on a first run. New installs no longer get them, but saved
+ * configs from those versions may lack fields, which are filled in from here.
+ */
 export const DEFAULT_GAMES: readonly GameConfig[] = [
   {
     id: 'pokeidle',
@@ -120,42 +124,22 @@ export const DEFAULT_GAMES: readonly GameConfig[] = [
   },
 ];
 
-export const DEFAULT_APP_CONFIG: AppConfig = {
-  version: 1,
-  activeGameId: 'pokeidle',
-  profiles: DEFAULT_PROFILES.map((profile) => ({ ...profile })),
-  games: DEFAULT_GAMES.map((game) => ({
-    ...game,
-    profileIds: [...game.profileIds],
-  })),
-  globalMuted: false,
-  minimizeToTray: true,
-  theme: 'dark',
-  language: 'pt-BR',
-  lives: {
-    ...DEFAULT_LIVES_CONFIG,
-    pinnedChannels: [],
-  },
-};
-
-/** Returns a fresh deep copy of the default application configuration. */
-export function createDefaultConfig(): AppConfig {
+/**
+ * Returns a fresh configuration for a first run. The hub starts with no games and the
+ * Catalog open, unless the installer was a game's own copy: then that game comes ready in Perfil 1.
+ */
+export function createDefaultConfig(initialGameId: string | null = null): AppConfig {
+  const entry = initialGameId ? GAME_CATALOG.find((g) => g.id === initialGameId) : undefined;
+  const games = entry ? [gameConfigFromCatalog(entry, [DEFAULT_PROFILES[0].id])] : [];
   return {
     version: 1,
-    activeGameId: DEFAULT_APP_CONFIG.activeGameId,
+    activeGameId: games[0]?.id ?? '',
     profiles: DEFAULT_PROFILES.map((profile) => ({ ...profile })),
-    games: DEFAULT_GAMES.map((game) => {
-      const maxProfiles = accountLimitFor(game.id);
-      return {
-        ...game,
-        profileIds: [...game.profileIds],
-        ...(maxProfiles !== undefined && { maxProfiles }),
-      };
-    }),
-    globalMuted: DEFAULT_APP_CONFIG.globalMuted,
-    minimizeToTray: DEFAULT_APP_CONFIG.minimizeToTray,
-    theme: DEFAULT_APP_CONFIG.theme,
-    language: DEFAULT_APP_CONFIG.language,
+    games,
+    globalMuted: false,
+    minimizeToTray: true,
+    theme: 'dark',
+    language: 'pt-BR',
     lives: {
       ...DEFAULT_LIVES_CONFIG,
       pinnedChannels: [],

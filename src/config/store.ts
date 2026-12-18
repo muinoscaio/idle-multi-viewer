@@ -33,6 +33,7 @@ import {
 } from './defaults';
 import { accountLimitFor } from '../shared/catalog';
 import { isValidZoom } from '../shared/zoom';
+import { CATALOG_TAB, isReservedShortcut, LIVES_TAB, normalizeShortcut } from '../shared/shortcuts';
 
 const MAX_GAME_PROFILES = 8;
 const VALID_LAYOUT_MODES = new Set<string>(LAYOUT_MODES);
@@ -300,6 +301,9 @@ function normalizeGame(
   if (typeof rawGame.autoOpenOnStart === 'boolean') {
     game.autoOpenOnStart = rawGame.autoOpenOnStart;
   }
+  if (rawGame.pinned === false) {
+    game.pinned = false;
+  }
   if (isValidZoom(rawGame.zoomFactor)) {
     game.zoomFactor = rawGame.zoomFactor;
   }
@@ -318,14 +322,7 @@ function normalizeGames(
   validProfileIds: Set<string>,
 ): GameConfig[] {
   if (!Array.isArray(rawGames)) {
-    return DEFAULT_GAMES.map((game) => ({
-      ...game,
-      profileIds: normalizeProfileIds(
-        game.profileIds,
-        validProfileIds,
-        game.profileIds,
-      ).slice(0, game.maxProfiles ?? MAX_GAME_PROFILES),
-    }));
+    return [];
   }
 
   const seenGameIds = new Set<string>();
@@ -336,17 +333,6 @@ function normalizeGames(
     if (game) {
       normalized.push(game);
     }
-  }
-
-  if (normalized.length === 0) {
-    return DEFAULT_GAMES.map((game) => ({
-      ...game,
-      profileIds: normalizeProfileIds(
-        game.profileIds,
-        validProfileIds,
-        game.profileIds,
-      ).slice(0, game.maxProfiles ?? MAX_GAME_PROFILES),
-    }));
   }
 
   return normalized;
@@ -469,7 +455,7 @@ export function validateAndNormalizeConfig(raw: unknown): AppConfig {
   const activeGameId =
     requestedActiveId && games.some((g) => g.id === requestedActiveId)
       ? requestedActiveId
-      : games[0].id;
+      : (games[0]?.id ?? '');
 
   const globalMuted =
     typeof raw.globalMuted === 'boolean' ? raw.globalMuted : false;
@@ -518,6 +504,20 @@ export function validateAndNormalizeConfig(raw: unknown): AppConfig {
   if (Array.isArray(raw.hiddenTabs)) {
     const hidden = new Set<unknown>(raw.hiddenTabs);
     result.hiddenTabs = OPTIONAL_TABS.filter((tab) => hidden.has(tab));
+  }
+  if (isPlainObject(raw.tabShortcuts)) {
+    const tabs = new Set([LIVES_TAB, CATALOG_TAB, ...games.map((g) => g.id)]);
+    const entries: [string, string | null][] = [];
+    for (const [tab, value] of Object.entries(raw.tabShortcuts)) {
+      if (!tabs.has(tab)) continue;
+      if (value === null) {
+        entries.push([tab, null]);
+        continue;
+      }
+      const shortcut = normalizeShortcut(value);
+      if (shortcut && !isReservedShortcut(shortcut)) entries.push([tab, shortcut]);
+    }
+    if (entries.length > 0) result.tabShortcuts = Object.fromEntries(entries);
   }
   return result;
 }

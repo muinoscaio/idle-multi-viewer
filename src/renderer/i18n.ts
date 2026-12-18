@@ -184,7 +184,6 @@ export interface RendererTranslations {
   maxProfilesLimit: (n: number) => string;
   btnDeleteGame: string;
   deleteGameSaveFirst: string;
-  deleteGameKeepOne: string;
   deleteGameTitle: string;
   btnCancel: string;
   btnSave: string;
@@ -331,8 +330,8 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
     nextLangTooltip: 'Idioma: Português (BR) — clique para alternar (PT / EN / ES)',
 
     livesTabName: 'Lives',
-    livesTabTooltipIdle: 'Central de Lives — Twitch e Kick (Ctrl+0)',
-    livesTabTooltipOpen: (n) => `Central de Lives — ${n} live(s) aberta(s) (Ctrl+0)`,
+    livesTabTooltipIdle: 'Central de Lives — Twitch e Kick',
+    livesTabTooltipOpen: (n) => `Central de Lives — ${n} live(s) aberta(s)`,
     tabsLeftTitle: 'Abas à esquerda',
     tabsRightTitle: 'Abas à direita',
     exitFocus: 'Sair Foco',
@@ -506,7 +505,6 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
         : `Limite de ${n} contas (regra oficial do jogo)`,
     btnDeleteGame: 'Excluir jogo',
     deleteGameSaveFirst: 'Salve o jogo antes de excluí-lo',
-    deleteGameKeepOne: 'Mantenha pelo menos 1 jogo cadastrado',
     deleteGameTitle: 'Excluir este jogo',
     btnCancel: 'Cancelar',
     btnSave: 'Salvar',
@@ -662,8 +660,8 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
     nextLangTooltip: 'Language: English — click to switch (PT / EN / ES)',
 
     livesTabName: 'Streams',
-    livesTabTooltipIdle: 'Streams Hub — Twitch & Kick (Ctrl+0)',
-    livesTabTooltipOpen: (n) => `Streams Hub — ${n} open stream(s) (Ctrl+0)`,
+    livesTabTooltipIdle: 'Streams Hub — Twitch & Kick',
+    livesTabTooltipOpen: (n) => `Streams Hub — ${n} open stream(s)`,
     tabsLeftTitle: 'Scroll tabs left',
     tabsRightTitle: 'Scroll tabs right',
     exitFocus: 'Exit Focus',
@@ -837,7 +835,6 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
         : `${n} accounts limit (official game rule)`,
     btnDeleteGame: 'Delete game',
     deleteGameSaveFirst: 'Save the game before deleting it',
-    deleteGameKeepOne: 'Keep at least 1 game saved',
     deleteGameTitle: 'Delete this game',
     btnCancel: 'Cancel',
     btnSave: 'Save',
@@ -993,8 +990,8 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
     nextLangTooltip: 'Idioma: Español — haz clic para cambiar (PT / EN / ES)',
 
     livesTabName: 'Directos',
-    livesTabTooltipIdle: 'Central de Directos — Twitch y Kick (Ctrl+0)',
-    livesTabTooltipOpen: (n) => `Central de Directos — ${n} directo(s) abierto(s) (Ctrl+0)`,
+    livesTabTooltipIdle: 'Central de Directos — Twitch y Kick',
+    livesTabTooltipOpen: (n) => `Central de Directos — ${n} directo(s) abierto(s)`,
     tabsLeftTitle: 'Desplazar pestañas a la izquierda',
     tabsRightTitle: 'Desplazar pestañas a la derecha',
     exitFocus: 'Salir Enfoque',
@@ -1168,7 +1165,6 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
         : `Límite de ${n} cuentas (regla oficial del juego)`,
     btnDeleteGame: 'Eliminar juego',
     deleteGameSaveFirst: 'Guarda el juego antes de eliminarlo',
-    deleteGameKeepOne: 'Mantén al menos 1 juego guardado',
     deleteGameTitle: 'Eliminar este juego',
     btnCancel: 'Cancelar',
     btnSave: 'Guardar',

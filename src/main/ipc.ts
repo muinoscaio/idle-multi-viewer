@@ -4,6 +4,14 @@ import { isValidHttpUrl, sanitizeConfigForExport, validateAndNormalizeConfig } f
 import { ACCOUNT_RULES_CHECKED_AT, accountLimitFor, GAME_CATALOG, type GameCatalog } from '../shared/catalog';
 import { isHunteraGame } from '../shared/huntera';
 import { isMisterFcGame } from '../shared/misterfc';
+import {
+  CATALOG_TAB,
+  isReservedShortcut,
+  LIVES_TAB,
+  normalizeShortcut,
+  resolveConfigShortcuts,
+  tabForShortcut,
+} from '../shared/shortcuts';
 import { applyLaunchAtLogin } from './startup';
 import { IPC_CHANNELS, type IpcChannel } from '../shared/ipc';
 import {
@@ -276,10 +284,15 @@ export function registerIpc(
       L`Configuração inválida`);
     validateProfiles(value.profiles);
     const games = value.games;
-    requireValid(Array.isArray(games) && games.length > 0 && games.every(isGame), L`Jogos inválidos`);
+    requireValid(Array.isArray(games) && games.every(isGame), L`Jogos inválidos`);
     const ids = new Set(games.map(({ id }) => id.trim()));
     requireValid(ids.size === games.length, L`IDs de jogo duplicados`);
-    requireValid(isText(value.activeGameId) && ids.has(value.activeGameId.trim()), L`Jogo ativo inválido`);
+    requireValid(
+      games.length === 0
+        ? typeof value.activeGameId === 'string'
+        : isText(value.activeGameId) && ids.has(value.activeGameId.trim()),
+      L`Jogo ativo inválido`,
+    );
     for (const entry of games) validateGameProfiles(entry, value.profiles);
     save(
       validateAndNormalizeConfig({
@@ -295,6 +308,7 @@ export function registerIpc(
         timers: value.timers ?? config().timers,
         summaryGameIds: value.summaryGameIds ?? config().summaryGameIds,
         hiddenTabs: value.hiddenTabs ?? config().hiddenTabs,
+        tabShortcuts: value.tabShortcuts ?? config().tabShortcuts,
       }),
     );
     syncHunteraEcoProfiles();
@@ -314,17 +328,17 @@ export function registerIpc(
     validateGameProfiles(value, current.profiles);
     validateAccountLimit(value, target.profileIds.length);
     // The edit form doesn't know about zoom, so saving it must not reset the zoom.
-    const { zoomFactor, zoomByProfile } = target;
-    const updated = { ...value, zoomFactor, zoomByProfile };
+    const { zoomFactor, zoomByProfile, pinned } = target;
+    const updated = { ...value, zoomFactor, zoomByProfile, pinned };
     save({ ...current, games: current.games.map((entry) => entry === target ? updated : entry) });
     syncHunteraEcoProfiles();
   });
   state(IPC_CHANNELS.deleteGame, async (id, clearGameData) => {
     const target = game(id);
     const current = config();
-    requireValid(current.games.length > 1, L`Mantenha pelo menos um jogo cadastrado`);
     save({ ...current, games: current.games.filter((entry) => entry !== target) });
     syncHunteraEcoProfiles();
+    if (config().games.length === 0) setActiveSection('catalog');
     if (clearGameData === true) {
       await panels.clearGameOriginData(target.url);
       void metrics.refresh(true);
@@ -610,6 +624,38 @@ export function registerIpc(
       L`URL de webhook inválida`,
     );
     return hunteraEco.testDiscordWebhook(webhookUrl as string | undefined);
+  });
+
+  state(IPC_CHANNELS.setGamePinned, (gameId, pinned) => {
+    requireValid(typeof pinned === 'boolean', L`Jogo inválido`);
+    const target = game(gameId);
+    const current = config();
+    const updated: GameConfig = { ...target };
+    if (pinned) delete updated.pinned;
+    else updated.pinned = false;
+    save({ ...current, games: current.games.map((entry) => (entry === target ? updated : entry)) });
+  });
+
+  state(IPC_CHANNELS.setTabShortcut, (tab, shortcut) => {
+    const current = config();
+    const tabs = [LIVES_TAB, CATALOG_TAB, ...current.games.map((g) => g.id)];
+    requireValid(typeof tab === 'string' && tabs.includes(tab), L`Aba inválida`);
+    const next: Record<string, string | null> = { ...(current.tabShortcuts ?? {}) };
+    if (shortcut === 'default') {
+      delete next[tab];
+    } else if (shortcut === null) {
+      next[tab] = null;
+    } else {
+      const normalized = normalizeShortcut(shortcut);
+      requireValid(normalized !== null, L`Use Ctrl ou Alt com uma letra ou número, ou uma tecla de F1 a F10`);
+      requireValid(!isReservedShortcut(normalized), L`Esse atalho já é usado pelo app ou pelos jogos`);
+      // The shortcut moves here: the tab that had it is left without one.
+      const holder = tabForShortcut(resolveConfigShortcuts(current), normalized);
+      if (holder && holder !== tab) next[holder] = null;
+      next[tab] = normalized;
+    }
+    // Back to the default for one tab can take a shortcut another tab still has: that one keeps it.
+    save({ ...current, tabShortcuts: next });
   });
 
   state(IPC_CHANNELS.setTabHidden, (tab, hidden) => {

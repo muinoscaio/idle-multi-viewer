@@ -72,7 +72,7 @@ const NEUTRAL_HTML = new Set([
 ]);
 const NEUTRAL_TAGS = new Set([
   'MMO', 'Bosses', 'RPG', 'Skills', 'Pixel Art', 'Multi-char', 'Text MMO', 'Web3', 'Ronin', 'Polygon',
-  'Chrome/Edge', 'Lives', '⚡ Eco Mode', 'Tibia-like', 'BR', 'Pokémon', 'Digimon', 'Idle', 'Party 4×',
+  'Chrome/Edge', 'Lives', '⚡ Eco Mode', 'Tibia-like', 'BR', 'Pokémon', 'Digimon', 'Naruto', 'Idle', 'Party 4×',
 ]);
 
 function htmlTexts(): Set<string> {

@@ -29,6 +29,7 @@ import {
 } from './sessions';
 import { L } from '../shared/messages';
 import { savedZoomFor, withGameZoom, withPanelZoom } from '../shared/zoom';
+import { resolveConfigShortcuts } from '../shared/shortcuts';
 
 interface Panel {
   view: WebContentsView;
@@ -95,7 +96,8 @@ export class PanelManager {
       webContents: WebContents,
       profileId: string,
     ) => void,
-    private readonly onSwitchToLives?: () => void,
+    /** A key pressed in a game; true when it was a tab shortcut and was handled. */
+    private readonly onTabShortcut?: (input: Electron.Input) => boolean,
     private readonly onGameLiveChannelLink?: (
       gameId: string,
       channel: { platform: LivePlatform; slug: string; url: string },
@@ -143,6 +145,7 @@ export class PanelManager {
       panelHeaderHeight: PANEL_HEADER_HEIGHT,
       panelRects: this.panelRects,
       panels: Object.fromEntries([...this.panels].map(([key, panel]) => [key, { ...panel.state }])),
+      tabShortcuts: resolveConfigShortcuts(this.config),
     };
   }
 
@@ -880,21 +883,7 @@ export class PanelManager {
         return;
       }
 
-      if ((input.control || input.meta) && !input.alt && !input.shift && input.key === '0') {
-        event.preventDefault();
-        this.onSwitchToLives?.();
-        return;
-      }
-
-      if ((input.control || input.meta) && !input.alt && !input.shift && /^[1-9]$/.test(input.key)) {
-        const targetGame = this.config.games[Number(input.key) - 1];
-        if (targetGame) {
-          event.preventDefault();
-          if (targetGame.id !== this.config.activeGameId) {
-            this.switchGame(targetGame.id);
-          }
-        }
-      }
+      if (this.onTabShortcut?.(input)) event.preventDefault();
     });
 
     this.onPanelCreated?.(game.id, webContents, profile.id);

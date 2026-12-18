@@ -102,3 +102,17 @@ test('buildLinuxAppImageLaunchPlan enables extract-and-run and no-sandbox when F
   });
   assert.deepEqual(restrictedPrivs, { args: ['--no-sandbox'], extractAndRun: true });
 });
+
+test('selectReleaseAsset updates with the main files, never with the copy made for one game', () => {
+  const copy = (name: string): GithubReleaseAsset => ({
+    name,
+    browser_download_url: `https://github.com/muinoscaio/idle-multi-viewer/releases/download/v1.2.2/${name}`,
+  });
+  const withCopiesFirst = [
+    copy('Idle-Multi-Viewer-huntera-Setup-Win64.exe'),
+    copy('Idle-Multi-Viewer-pokeidle-Linux-x86_64.AppImage'),
+    ...SAMPLE_ASSETS,
+  ];
+  assert.equal(selectReleaseAsset(withCopiesFirst, 'win32', false)?.name, 'Idle-Multi-Viewer-1.2.2-Setup-Win64.exe');
+  assert.equal(selectReleaseAsset(withCopiesFirst, 'linux', false)?.name, 'Idle-Multi-Viewer-1.2.2-Linux-x86_64.AppImage');
+});

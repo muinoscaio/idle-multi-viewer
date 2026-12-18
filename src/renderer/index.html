@@ -17,6 +17,7 @@
             <rect x="10" y="10" width="5.5" height="5.5" rx="1.2" />
           </svg>
           <span class="game-tab-name">Catálogo</span>
+          <span id="catalog-tab-key" class="game-tab-key hidden"></span>
           <span class="game-tab-end">
             <button id="btn-hide-catalog" type="button" class="game-tab-close" title="Esconder o Catálogo" aria-label="Esconder o Catálogo">×</button>
           </span>
@@ -27,10 +28,11 @@
           class="game-tab game-tab--lives"
           role="tab"
           tabindex="0"
-          title="Central de Lives — Twitch e Kick (Ctrl+0)"
+          title="Central de Lives — Twitch e Kick"
         >
           <span class="game-tab-dot" aria-hidden="true"></span>
           <span id="lives-tab-name" class="game-tab-name">Lives</span>
+          <span id="lives-tab-key" class="game-tab-key hidden"></span>
           <span class="game-tab-end">
             <span id="lives-tab-badge" class="game-tab-badge hidden">0</span>
             <button id="btn-hide-lives" type="button" class="game-tab-close" title="Esconder as Lives" aria-label="Esconder as Lives">×</button>
@@ -684,6 +686,16 @@
               >
                 Extensões
               </button>
+              <button
+                type="button"
+                id="modal-tab-shortcuts"
+                class="modal-tab"
+                role="tab"
+                aria-selected="false"
+                data-tab="shortcuts"
+              >
+                Atalhos
+              </button>
             </div>
           </div>
           <div class="modal-header-right">
@@ -933,6 +945,18 @@
               </div>
 
               <div id="extensions-list" class="extensions-list"></div>
+            </div>
+          </section>
+
+          <section
+            id="tab-shortcuts"
+            class="tab-panel hidden"
+            role="tabpanel"
+            aria-labelledby="modal-tab-shortcuts"
+          >
+            <div class="shortcuts-layout">
+              <p class="shortcuts-intro">Clique no atalho de uma aba e aperte as teclas. Vale Ctrl ou Alt com uma letra ou número, ou uma tecla de F1 a F10. Esc cancela.</p>
+              <div id="shortcuts-list" class="shortcuts-list"></div>
             </div>
           </section>
         </div>

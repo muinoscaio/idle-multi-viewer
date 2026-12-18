@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { createDefaultConfig } from '../config/defaults';
+import { createDefaultConfig, DEFAULT_GAMES } from '../config/defaults';
+import { catalogGameFromFileName } from '../shared/catalog';
+import { configFromOldVersion } from './fixtures';
 import {
   loadConfig,
   sanitizeConfigForExport,
@@ -18,7 +20,7 @@ describe('config store', () => {
   it('keeps the zoom of each game and screen after closing the app', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'idle-zoom-'));
     const file = path.join(dir, 'config.json');
-    const base = createDefaultConfig();
+    const base = configFromOldVersion();
     const change = (config: AppConfig, edit: (game: AppConfig['games'][number]) => AppConfig['games'][number]) => ({
       ...config,
       games: config.games.map((game) => (game.id === 'pokeidle' ? edit(game) : game)),
@@ -42,7 +44,7 @@ describe('config store', () => {
   });
 
   it('never switches off profiles of someone already over an account limit', () => {
-    const base = createDefaultConfig();
+    const base = configFromOldVersion();
     const defaultFarm = base.games.find((g) => g.id === 'farmricochet');
     assert.ok(defaultFarm, 'farmricochet should be present in defaults');
     assert.equal(defaultFarm.maxProfiles, 1);
@@ -72,7 +74,7 @@ describe('config store', () => {
   });
 
   it('rejects unsafe URLs for custom games and replaces unsafe URLs on built-in games with safe defaults', () => {
-    const base = createDefaultConfig();
+    const base = configFromOldVersion();
     const raw = {
       ...base,
       games: [
@@ -174,7 +176,7 @@ describe('config store', () => {
   });
 
   it('prevents duplicate normalized partitions across profiles', () => {
-    const base = createDefaultConfig();
+    const base = configFromOldVersion();
     const raw = {
       ...base,
       profiles: [
@@ -210,7 +212,7 @@ describe('config store', () => {
   });
 
   it('caps every game to at most 8 profiles while respecting explicit maxProfiles on custom games', () => {
-    const base = createDefaultConfig();
+    const base = configFromOldVersion();
     const nineProfiles = [
       ...base.profiles,
       ...[5, 6, 7, 8, 9].map((n) => ({
@@ -263,7 +265,7 @@ describe('config store', () => {
   });
 
   it('sanitizes exported configs by stripping Discord webhook URLs', () => {
-    const base = createDefaultConfig();
+    const base = configFromOldVersion();
     const exported = sanitizeConfigForExport({
       ...base,
       hunteraAlerts: {
@@ -297,7 +299,7 @@ describe('config store', () => {
     assert.equal(byId.get('pokeaway'), 4);
     assert.equal(byId.get('melvoridle'), null);
 
-    const base = createDefaultConfig();
+    const base = configFromOldVersion();
     const saved = validateAndNormalizeConfig({
       ...base,
       games: [
@@ -317,7 +319,7 @@ describe('config store', () => {
   });
 
   it('applies the account limit to every preconfigured tab and to saved installs', () => {
-    const normalized = validateAndNormalizeConfig(createDefaultConfig());
+    const normalized = validateAndNormalizeConfig(configFromOldVersion());
     const limits = new Map(normalized.games.map((g) => [g.id, g.maxProfiles]));
     assert.equal(limits.get('misterfc'), 1);
     assert.equal(limits.get('valoridle'), 1);
@@ -330,9 +332,9 @@ describe('config store', () => {
   });
 
   it('keeps only known tabs in the hidden list and shows every tab by default', () => {
-    assert.equal(validateAndNormalizeConfig(createDefaultConfig()).hiddenTabs, undefined);
+    assert.equal(validateAndNormalizeConfig(configFromOldVersion()).hiddenTabs, undefined);
     const config = validateAndNormalizeConfig({
-      ...createDefaultConfig(),
+      ...configFromOldVersion(),
       hiddenTabs: ['lives', 'games', 'lives', 7, 'catalog'],
     });
     assert.deepEqual(config.hiddenTabs, ['catalog', 'lives']);
@@ -340,7 +342,7 @@ describe('config store', () => {
 
   it('lists every idle game under Idle, even when it is in other lists too', () => {
     const idle = GAME_CATALOG.filter((g) => g.categories.includes('idle')).map((g) => g.id);
-    assert.equal(idle.length, 18);
+    assert.equal(idle.length, 19);
     for (const id of ['farmricochet', 'idlemmo', 'milkywayidle', 'idleon']) assert.ok(idle.includes(id), id);
     assert.ok(GAME_CATALOG.find((g) => g.id === 'farmricochet')?.categories.includes('web3'));
     for (const game of GAME_CATALOG) assert.ok(game.categories.length > 0, game.id);
@@ -355,52 +357,57 @@ describe('config store', () => {
   });
 
   it('uses the same link in the catalog as in the preconfigured tabs', () => {
-    for (const game of createDefaultConfig().games) {
+    for (const game of DEFAULT_GAMES) {
       const entry = GAME_CATALOG.find((g) => g.id === game.id);
       assert.equal(entry?.url, game.url, game.id);
     }
   });
 
-  it('includes Poke Away, MisterFC, MineIdle, ValorIdle and Huntera natively in default games', () => {
-    const base = createDefaultConfig();
-    const pokeaway = base.games.find((g) => g.id === 'pokeaway');
-    assert.ok(pokeaway, 'pokeaway should be present in default games');
-    assert.equal(pokeaway.name, 'Poke Away');
-    assert.equal(pokeaway.url, 'https://pokeaway.online/game?ref=3MXdloCto08nR5ND');
-    assert.equal(pokeaway.layoutMode, 'single-full');
-    assert.deepEqual(pokeaway.profileIds, ['profile-1']);
+  it('starts a new hub with no games, so the Catalog is the first screen', () => {
+    const fresh = createDefaultConfig();
+    assert.deepEqual(fresh.games, []);
+    assert.equal(fresh.activeGameId, '');
+    const normalized = validateAndNormalizeConfig(fresh);
+    assert.deepEqual(normalized.games, []);
+    assert.equal(normalized.activeGameId, '');
+    assert.equal(validateAndNormalizeConfig({}).games.length, 0);
+  });
 
-    const misterfc = base.games.find((g) => g.id === 'misterfc');
-    assert.ok(misterfc, 'misterfc should be present in default games');
-    assert.equal(misterfc.name, 'MisterFC');
-    assert.equal(misterfc.url, 'https://misterfc.io/?ref=MFC2K');
-    assert.equal(misterfc.layoutMode, 'single-full');
-    assert.deepEqual(misterfc.profileIds, ['profile-1']);
+  it('keeps the games of hubs set up by older versions', () => {
+    const old = validateAndNormalizeConfig(configFromOldVersion());
+    assert.equal(old.games.length, 10);
+    assert.equal(old.activeGameId, 'pokeidle');
+  });
 
-    const mineidle = base.games.find((g) => g.id === 'mineidle');
-    assert.ok(mineidle, 'mineidle should be present in default games');
-    assert.equal(mineidle.name, 'MineIdle');
-    assert.equal(mineidle.url, 'https://mineidle.com.br/?ref=muinos');
-    assert.equal(mineidle.layoutMode, 'single-full');
-    assert.deepEqual(mineidle.profileIds, ['profile-1']);
-
-    const valoridle = base.games.find((g) => g.id === 'valoridle');
-    assert.ok(valoridle, 'valoridle should be present in default games');
-    assert.equal(valoridle.name, 'ValorIdle');
-    assert.equal(valoridle.url, 'https://valoridle.com.br/?ref=YX7FNM9');
-    assert.equal(valoridle.layoutMode, 'single-full');
-    assert.deepEqual(valoridle.profileIds, ['profile-1']);
-
-    const huntera = base.games.find((g) => g.id === 'huntera');
-    assert.ok(huntera, 'huntera should be present in default games');
-    assert.equal(huntera.name, 'Huntera');
+  it('starts with only the game named in its installer, in Perfil 1', () => {
+    const fresh = createDefaultConfig('huntera');
+    assert.equal(fresh.activeGameId, 'huntera');
+    assert.equal(fresh.games.length, 1);
+    const [huntera] = fresh.games;
     assert.equal(huntera.url, 'https://huntera.com.br/?r=Muinos');
-    assert.equal(huntera.layoutMode, 'single-full');
     assert.deepEqual(huntera.profileIds, ['profile-1']);
+    assert.equal(huntera.layoutMode, 'single-full');
+    assert.equal(huntera.maxProfiles, 4);
+    assert.equal(createDefaultConfig('farmricochet').games[0].launchMode, 'external');
+    assert.deepEqual(createDefaultConfig('not-a-game').games, []);
+    assert.deepEqual(validateAndNormalizeConfig(fresh).games, fresh.games);
+  });
+
+  it('reads the game from the downloaded file name, even renamed by the browser', () => {
+    const id = (name: string) => catalogGameFromFileName(name)?.id ?? null;
+    assert.equal(id('Idle-Multi-Viewer-huntera-Setup-Win64.exe'), 'huntera');
+    assert.equal(id('C:\\Users\\x\\Downloads\\Idle-Multi-Viewer-pokeidle-Setup-Win64 (1).exe'), 'pokeidle');
+    assert.equal(id('/home/x/Idle-Multi-Viewer-narutoidle-Linux-x86_64.AppImage'), 'narutoidle');
+    assert.equal(id('Idle-Multi-Viewer-1.4.8-Setup-Win64.exe'), null);
+    assert.equal(id('Idle-Multi-Viewer-1.4.8-Portable-Win64.exe'), null);
+    for (const entry of GAME_CATALOG) {
+      assert.ok(!['idle', 'multi', 'viewer', 'setup', 'win64', 'linux', 'x86', '64', 'appimage', 'exe', 'portable'].includes(entry.id), entry.id);
+      assert.match(entry.id, /^[a-z][a-z0-9]*$/, entry.id);
+    }
   });
 
   it('defaults theme to dark, preserves light, and handles legacy configs without theme', () => {
-    const base = createDefaultConfig();
+    const base = configFromOldVersion();
     assert.equal(base.theme, 'dark');
 
     const legacy = validateAndNormalizeConfig({ ...base, theme: undefined });
@@ -411,5 +418,22 @@ describe('config store', () => {
 
     const invalid = validateAndNormalizeConfig({ ...base, theme: 'neon' });
     assert.equal(invalid.theme, 'dark');
+  });
+});
+
+describe('installer game', () => {
+  it('finds the game in the portable exe, the AppImage or the name the Windows installer saved', () => {
+    const { detectInstallerGameId, INSTALLER_NAME_FILE } = require('../main/installer-game') as typeof import('../main/installer-game');
+    assert.equal(detectInstallerGameId({ PORTABLE_EXECUTABLE_FILE: 'D:\\Idle-Multi-Viewer-mineidle-Portable-Win64.exe' }, undefined), 'mineidle');
+    assert.equal(detectInstallerGameId({ APPIMAGE: '/opt/Idle-Multi-Viewer-pokeafk-Linux-x86_64.AppImage' }, undefined), 'pokeafk');
+    assert.equal(detectInstallerGameId({ APPIMAGE: '/opt/Idle-Multi-Viewer-1.4.8-Linux-x86_64.AppImage' }, undefined), null);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'imv-installer-'));
+    try {
+      assert.equal(detectInstallerGameId({}, dir), null);
+      fs.writeFileSync(path.join(dir, INSTALLER_NAME_FILE), 'Idle-Multi-Viewer-huntera-Setup-Win64.exe');
+      assert.equal(detectInstallerGameId({}, dir), 'huntera');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

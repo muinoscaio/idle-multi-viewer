@@ -31,6 +31,10 @@ interface CatalogStrings {
   empty: string;
   clear: string;
   failed: string;
+  myGames: string;
+  open: (game: string) => string;
+  pin: (game: string) => string;
+  unpin: (game: string) => string;
 }
 
 const STRINGS: Record<AppLanguage, CatalogStrings> = {
@@ -69,6 +73,10 @@ const STRINGS: Record<AppLanguage, CatalogStrings> = {
     empty: 'Nenhum jogo combina com essa busca.',
     clear: 'Limpar busca e filtros',
     failed: 'Não foi possível carregar o catálogo.',
+    myGames: 'Meus jogos',
+    open: (game) => `Abrir ${game}`,
+    pin: (game) => `Fixar ${game} na barra de cima`,
+    unpin: (game) => `Tirar ${game} da barra de cima (continua rodando e abre por aqui)`,
   },
   en: {
     tab: 'Catalog',
@@ -105,6 +113,10 @@ const STRINGS: Record<AppLanguage, CatalogStrings> = {
     empty: 'No games match this search.',
     clear: 'Clear search and filters',
     failed: 'Could not load the catalog.',
+    myGames: 'My games',
+    open: (game) => `Open ${game}`,
+    pin: (game) => `Pin ${game} to the top bar`,
+    unpin: (game) => `Take ${game} off the top bar (it keeps running and opens from here)`,
   },
   es: {
     tab: 'Catálogo',
@@ -141,6 +153,10 @@ const STRINGS: Record<AppLanguage, CatalogStrings> = {
     empty: 'Ningún juego coincide con la búsqueda.',
     clear: 'Limpiar búsqueda y filtros',
     failed: 'No se pudo cargar el catálogo.',
+    myGames: 'Mis juegos',
+    open: (game) => `Abrir ${game}`,
+    pin: (game) => `Fijar ${game} en la barra superior`,
+    unpin: (game) => `Quitar ${game} de la barra superior (sigue funcionando y se abre desde aquí)`,
   },
 };
 
@@ -152,6 +168,22 @@ function hostOf(url: string): string {
   } catch {
     return '';
   }
+}
+
+/** A pin, filled while the game is on the top bar. */
+function pinIcon(filled: boolean): SVGSVGElement {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', 'M5.5 1.5h5l-.8 4.2 2.8 2.8v1.5H8.75V15L8 15.75 7.25 15v-5H3.5V8.5l2.8-2.8z');
+  path.setAttribute('fill', filled ? 'currentColor' : 'none');
+  path.setAttribute('stroke', 'currentColor');
+  path.setAttribute('stroke-width', '1.3');
+  path.setAttribute('stroke-linejoin', 'round');
+  svg.append(path);
+  return svg;
 }
 
 /** Ignores accents and case so "pokemon" finds "Pokémon". */
@@ -189,6 +221,7 @@ export class CatalogView {
   private readonly filtersEl = el('div', 'cat-filters');
   private readonly gridEl = el('div', 'cat-grid');
   private readonly detailEl = el('aside', 'cat-detail');
+  private readonly mineEl = el('div', 'cat-mine');
 
   constructor(
     private readonly root: HTMLElement,
@@ -204,6 +237,7 @@ export class CatalogView {
         'div',
         'cat-inner',
         el('header', 'cat-heading', this.titleEl, this.subtitleEl),
+        this.mineEl,
         el('div', 'cat-head', this.filtersEl, this.searchEl),
         el('div', 'cat-body', this.gridEl, this.detailEl),
       ),
@@ -237,7 +271,8 @@ export class CatalogView {
     // State updates arrive constantly: rebuilding only on real changes keeps hover, focus and images steady.
     const signature = JSON.stringify([
       state.config.language,
-      state.config.games.map((g) => [g.id, g.url, g.profileIds]),
+      state.config.games.map((g) => [g.id, g.name, g.url, g.profileIds, g.pinned, g.accentColor]),
+      state.tabShortcuts,
       state.config.profiles.map((p) => [p.id, p.label]),
       this.entries.length,
     ]);
@@ -247,7 +282,43 @@ export class CatalogView {
     this.subtitleEl.textContent = this.strings.subtitle;
     this.searchEl.placeholder = this.strings.search;
     this.searchEl.setAttribute('aria-label', this.strings.search);
+    this.renderMine(state);
     this.renderContent();
+  }
+
+  /** The hub's own games, so one taken off the top bar is still a click away. */
+  private renderMine(state: ViewerStateSnapshot): void {
+    const games = state.config.games;
+    this.mineEl.classList.toggle('hidden', games.length === 0);
+    this.mineEl.replaceChildren(
+      el('span', 'cat-mine-title', this.strings.myGames),
+      ...games.map((game) => {
+        const pinned = game.pinned !== false;
+        const shortcut = state.tabShortcuts[game.id];
+        const open = el(
+          'button',
+          'cat-mine-open',
+          el('span', 'game-tab-dot'),
+          el('span', 'cat-mine-name', game.name),
+          shortcut ? el('span', 'game-tab-key', `(${shortcut})`) : null,
+        );
+        open.type = 'button';
+        open.title = this.strings.open(game.name);
+        open.addEventListener('click', () => this.run(this.api.switchGame(game.id)));
+
+        const pin = el('button', 'cat-mine-pin', pinIcon(pinned));
+        pin.type = 'button';
+        pin.setAttribute('aria-pressed', String(pinned));
+        pin.title = pinned ? this.strings.unpin(game.name) : this.strings.pin(game.name);
+        pin.setAttribute('aria-label', pin.title);
+        pin.addEventListener('click', () => this.run(this.api.setGamePinned(game.id, !pinned)));
+
+        const chip = el('div', 'cat-mine-chip', open, pin);
+        chip.classList.toggle('is-off-bar', !pinned);
+        if (game.accentColor) chip.style.setProperty('--tab-accent', game.accentColor);
+        return chip;
+      }),
+    );
   }
 
   /** Drops the cards and covers when the tab is left, so it only uses memory while open. */
@@ -256,6 +327,7 @@ export class CatalogView {
     this.signature = '';
     this.entries = [];
     this.filtersEl.replaceChildren();
+    this.mineEl.replaceChildren();
     this.gridEl.replaceChildren();
     this.detailEl.replaceChildren();
   }

@@ -104,6 +104,8 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   hunteraUpdateAlertsConfig: 'idle-viewer:huntera-update-alerts-config',
   hunteraTestDiscordWebhook: 'idle-viewer:huntera-test-discord-webhook',
   setTabHidden: 'idle-viewer:set-tab-hidden',
+  setTabShortcut: 'idle-viewer:set-tab-shortcut',
+  setGamePinned: 'idle-viewer:set-game-pinned',
   setGameSummary: 'idle-viewer:set-game-summary',
   misterfcToggleEco: 'idle-viewer:misterfc-toggle-eco',
   misterfcToggleAllEco: 'idle-viewer:misterfc-toggle-all-eco',
@@ -433,6 +435,14 @@ const api: IdleViewerApi = {
 
   setTabHidden(tab: OptionalTab, hidden: boolean): Promise<ViewerStateSnapshot> {
     return ipcRenderer.invoke(IPC_CHANNELS.setTabHidden, tab, hidden);
+  },
+
+  setTabShortcut(tab: string, shortcut: string | null | 'default'): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.setTabShortcut, tab, shortcut);
+  },
+
+  setGamePinned(gameId: string, pinned: boolean): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.setGamePinned, gameId, pinned);
   },
 
   setGameSummary(gameId: string, enabled: boolean): Promise<ViewerStateSnapshot> {

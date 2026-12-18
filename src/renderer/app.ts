@@ -39,6 +39,7 @@ import {
   type RendererTranslations,
 } from './i18n.js';
 import { L, setMessageLanguage, StaticTexts } from './messages.js';
+import { isModifierOnly, shortcutFromKeyEvent } from './shortcut-keys.js';
 
 function isHunteraGame(game: { id: string; url: string } | undefined | null): boolean {
   if (!game) return false;
@@ -261,10 +262,25 @@ function createPanelButton(
   return button;
 }
 
+type ModalTab = 'games' | 'profiles' | 'extensions' | 'shortcuts';
+
+/** ' (Ctrl+1)' for a tooltip, or nothing when the tab has no shortcut. */
+function shortcutHint(shortcut: string | undefined): string {
+  return shortcut ? ` (${shortcut})` : '';
+}
+
+/** Shows '(Ctrl+1)' next to a tab's name, so the way to open it is in sight. */
+function setShortcutLabel(el: HTMLElement, shortcut: string | undefined): void {
+  el.textContent = shortcut ? `(${shortcut})` : '';
+  el.classList.toggle('hidden', !shortcut);
+}
+
 class IdleViewerController {
   private readonly api: IdleViewerApi;
   private state: ViewerStateSnapshot | null = null;
-  private activeModalTab: 'games' | 'profiles' | 'extensions' = 'games';
+  private activeModalTab: ModalTab = 'games';
+  /** The tab whose shortcut is being recorded in the Atalhos settings, if any. */
+  private capturingShortcutTab: string | null = null;
   private draggedGameId: string | null = null;
   private readonly catalogView: CatalogView;
   /** Captured before anything renders, while the document still holds its Portuguese source. */
@@ -471,6 +487,11 @@ class IdleViewerController {
   private readonly tabGamesEl = getRequiredElement<HTMLElement>('tab-games');
   private readonly tabProfilesEl = getRequiredElement<HTMLElement>('tab-profiles');
   private readonly tabExtensionsEl = getRequiredElement<HTMLElement>('tab-extensions');
+  private readonly modalTabShortcuts = getRequiredElement<HTMLButtonElement>('modal-tab-shortcuts');
+  private readonly tabShortcutsEl = getRequiredElement<HTMLElement>('tab-shortcuts');
+  private readonly shortcutsListEl = getRequiredElement<HTMLElement>('shortcuts-list');
+  private readonly catalogTabKeyEl = getRequiredElement<HTMLElement>('catalog-tab-key');
+  private readonly livesTabKeyEl = getRequiredElement<HTMLElement>('lives-tab-key');
   private readonly toggleMinimizeTray = getRequiredElement<HTMLInputElement>('toggle-minimize-tray');
   private readonly toggleLaunchLogin = getRequiredElement<HTMLInputElement>('toggle-launch-login');
   private readonly toggleAutoRecover = getRequiredElement<HTMLInputElement>('toggle-auto-recover');
@@ -675,9 +696,8 @@ class IdleViewerController {
     // 2. Top-bar tab tooltips (Lives + every game tab)
     const openLivesCount = state.lives.openChannelIds.length;
     const livesBaseTip =
-      openLivesCount > 0
-        ? tr.livesTabTooltipOpen(openLivesCount)
-        : tr.livesTabTooltipIdle;
+      (openLivesCount > 0 ? tr.livesTabTooltipOpen(openLivesCount) : tr.livesTabTooltipIdle) +
+      shortcutHint(state.tabShortcuts.lives);
     const livesHasProc = metrics.lives.processCount > 0 || metrics.lives.ramBytes > 0;
     this.btnLivesTab.title = livesHasProc
       ? `${livesBaseTip}\nCPU ${formatCpuCompact(metrics.lives.cpuPercent)} · RAM ${formatBytesCompact(metrics.lives.ramBytes)}`
@@ -1982,6 +2002,11 @@ class IdleViewerController {
     this.modalTabExtensions.addEventListener('click', () => {
       this.switchModalTab('extensions');
     });
+    this.modalTabShortcuts.addEventListener('click', () => {
+      this.switchModalTab('shortcuts');
+    });
+    // Capture phase, so a key being recorded never also closes the modal or opens a tab.
+    window.addEventListener('keydown', (event) => this.recordShortcut(event), { capture: true });
 
     this.btnAddGame.addEventListener('click', () => {
       this.startNewGameDraft();
@@ -2133,19 +2158,101 @@ class IdleViewerController {
       return;
     }
 
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key === '0') {
-      event.preventDefault();
-      this.runAction(this.api.setActiveSection('lives'));
+    const shortcut = shortcutFromKeyEvent(event);
+    const shortcuts = this.state.tabShortcuts;
+    const tab = shortcut ? Object.keys(shortcuts).find((t) => shortcuts[t] === shortcut) : undefined;
+    if (!tab) return;
+    event.preventDefault();
+    if (tab === 'lives' || tab === 'catalog') {
+      this.runAction(this.api.setActiveSection(tab));
+    } else {
+      this.runAction(this.api.switchGame(tab));
+    }
+  }
+
+  /** Records the keys for the tab picked in the Atalhos settings. */
+  private recordShortcut(event: KeyboardEvent): void {
+    const tab = this.capturingShortcutTab;
+    if (!tab || event.type !== 'keydown') return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (isModifierOnly(event)) return;
+    if (event.key === 'Escape') {
+      this.capturingShortcutTab = null;
+      this.renderShortcutsEditor();
       return;
     }
+    if (event.key === 'Backspace' || event.key === 'Delete') {
+      this.saveTabShortcut(tab, null);
+      return;
+    }
+    const shortcut = shortcutFromKeyEvent(event);
+    if (!shortcut) {
+      this.showToast(L`Use Ctrl ou Alt com uma letra ou número, ou uma tecla de F1 a F10`, 'error');
+      return;
+    }
+    this.saveTabShortcut(tab, shortcut);
+  }
 
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && /^[1-9]$/.test(event.key)) {
-      const index = Number(event.key) - 1;
-      const game = this.state.config.games[index];
-      if (game) {
-        event.preventDefault();
-        this.runAction(this.api.switchGame(game.id));
-      }
+  private saveTabShortcut(tab: string, shortcut: string | null | 'default'): void {
+    this.capturingShortcutTab = null;
+    this.runAction(
+      this.api.setTabShortcut(tab, shortcut).then((next) => {
+        this.render(next);
+        this.renderShortcutsEditor();
+      }),
+    );
+  }
+
+  private renderShortcutsEditor(): void {
+    const state = this.state;
+    if (!state) return;
+    const custom = state.config.tabShortcuts ?? {};
+    const rows: Array<{ id: string; name: string; color?: string }> = [
+      { id: 'lives', name: this.tr().livesTabName },
+      { id: 'catalog', name: L`Catálogo` },
+      ...state.config.games.map((g) => ({ id: g.id, name: g.name, color: g.accentColor })),
+    ];
+    this.shortcutsListEl.textContent = '';
+    for (const row of rows) {
+      const current = state.tabShortcuts[row.id];
+      const item = document.createElement('div');
+      item.className = 'shortcut-row';
+      if (row.color) item.style.setProperty('--tab-accent', row.color);
+
+      const name = document.createElement('span');
+      name.className = 'shortcut-row-name';
+      name.textContent = row.name;
+
+      const key = document.createElement('button');
+      key.type = 'button';
+      key.className = 'shortcut-key';
+      key.dataset.shortcutTab = row.id;
+      const recording = this.capturingShortcutTab === row.id;
+      key.classList.toggle('is-recording', recording);
+      key.classList.toggle('is-empty', !current && !recording);
+      key.textContent = recording ? L`Aperte as teclas…` : (current ?? L`Sem atalho`);
+      key.addEventListener('click', () => {
+        this.capturingShortcutTab = recording ? null : row.id;
+        this.renderShortcutsEditor();
+      });
+
+      const clear = document.createElement('button');
+      clear.type = 'button';
+      clear.className = 'btn btn-ghost btn-sm';
+      clear.textContent = L`Tirar`;
+      clear.disabled = !current;
+      clear.addEventListener('click', () => this.saveTabShortcut(row.id, null));
+
+      const reset = document.createElement('button');
+      reset.type = 'button';
+      reset.className = 'btn btn-ghost btn-sm';
+      reset.textContent = L`Padrão`;
+      reset.disabled = !Object.hasOwn(custom, row.id);
+      reset.addEventListener('click', () => this.saveTabShortcut(row.id, 'default'));
+
+      item.append(name, key, clear, reset);
+      this.shortcutsListEl.append(item);
     }
   }
 
@@ -2187,10 +2294,6 @@ class IdleViewerController {
 
   private async openDeleteGameConfirm(game: GameConfig): Promise<void> {
     if (!this.state) return;
-    if (this.state.config.games.length <= 1) {
-      this.showToast(this.tr().deleteGameKeepOne);
-      return;
-    }
     this.metricsModalOpen = false;
     this.metricsModalEl.classList.add('hidden');
     this.pendingDeleteGame = game;
@@ -2231,7 +2334,7 @@ class IdleViewerController {
     }
   }
 
-  private async openModal(initialTab: 'games' | 'profiles' | 'extensions' = 'games'): Promise<void> {
+  private async openModal(initialTab: ModalTab = 'games'): Promise<void> {
     if (!this.state) return;
     this.metricsModalOpen = false;
     this.metricsModalEl.classList.add('hidden');
@@ -2296,11 +2399,17 @@ class IdleViewerController {
     this.gameNameInput.focus();
   }
 
-  private switchModalTab(tab: 'games' | 'profiles' | 'extensions'): void {
+  private switchModalTab(tab: ModalTab): void {
     this.activeModalTab = tab;
+    this.capturingShortcutTab = null;
     const isGames = tab === 'games';
     const isProfiles = tab === 'profiles';
     const isExtensions = tab === 'extensions';
+    const isShortcuts = tab === 'shortcuts';
+    this.modalTabShortcuts.classList.toggle('active', isShortcuts);
+    this.modalTabShortcuts.setAttribute('aria-selected', String(isShortcuts));
+    this.tabShortcutsEl.classList.toggle('hidden', !isShortcuts);
+    if (isShortcuts) this.renderShortcutsEditor();
     this.modalTabGames.classList.toggle('active', isGames);
     this.modalTabGames.setAttribute('aria-selected', String(isGames));
     this.modalTabProfiles.classList.toggle('active', isProfiles);
@@ -2406,6 +2515,7 @@ class IdleViewerController {
       }
     } else if (showSettingsModal) {
       this.renderExtensionsEditor();
+      if (this.activeModalTab === 'shortcuts') this.renderShortcutsEditor();
       this.modalEl.classList.remove('hidden');
     } else {
       this.modalEl.classList.add('hidden');
@@ -2450,20 +2560,24 @@ class IdleViewerController {
     this.btnLivesTab.classList.toggle('active', state.activeSection === 'lives');
     this.btnLivesTab.classList.toggle('has-open-lives', openLivesCount > 0);
     this.btnLivesTab.title =
-      openLivesCount > 0
-        ? tr.livesTabTooltipOpen(openLivesCount)
-        : tr.livesTabTooltipIdle;
+      (openLivesCount > 0 ? tr.livesTabTooltipOpen(openLivesCount) : tr.livesTabTooltipIdle) +
+      shortcutHint(state.tabShortcuts.lives);
+    setShortcutLabel(this.livesTabKeyEl, state.tabShortcuts.lives);
+    setShortcutLabel(this.catalogTabKeyEl, state.tabShortcuts.catalog);
     this.livesTabBadgeEl.textContent = String(openLivesCount);
     this.livesTabBadgeEl.classList.toggle('hidden', openLivesCount === 0);
 
     const prevScrollLeft = this.gameTabsEl.scrollLeft;
     this.gameTabsEl.textContent = '';
 
-    const canRemoveTab = state.config.games.length > 1;
     let activeTabEl: HTMLElement | null = null;
     state.config.games.forEach((game, index) => {
+      // A game taken off the bar only shows while it is the one open.
+      const offBar = game.pinned === false;
+      if (offBar && game.id !== activeGame?.id) return;
       const tab = document.createElement('div');
       tab.className = 'game-tab';
+      tab.classList.toggle('is-off-bar', offBar);
       tab.setAttribute('role', 'tab');
       tab.tabIndex = 0;
       tab.dataset.gameTab = game.id;
@@ -2476,8 +2590,8 @@ class IdleViewerController {
       if (game.accentColor) {
         tab.style.setProperty('--tab-accent', game.accentColor);
       }
-      const shortcutHint = index < 9 ? ` (Ctrl+${index + 1})` : '';
-      const baseTitle = tr.gameTabTitle(game.name, game.profileIds.length, shortcutHint);
+      const tabShortcut = state.tabShortcuts[game.id];
+      const baseTitle = tr.gameTabTitle(game.name, game.profileIds.length, shortcutHint(tabShortcut));
       tab.dataset.baseTitle = baseTitle;
       tab.title = baseTitle;
 
@@ -2488,6 +2602,10 @@ class IdleViewerController {
       name.className = 'game-tab-name';
       name.textContent = game.name;
 
+      const key = document.createElement('span');
+      key.className = 'game-tab-key';
+      setShortcutLabel(key, tabShortcut);
+
       const endSlot = document.createElement('span');
       endSlot.className = 'game-tab-end';
 
@@ -2496,21 +2614,19 @@ class IdleViewerController {
       badge.textContent = String(game.profileIds.length);
       endSlot.appendChild(badge);
 
-      if (canRemoveTab) {
-        const closeBtn = document.createElement('button');
-        closeBtn.type = 'button';
-        closeBtn.className = 'game-tab-close';
-        closeBtn.textContent = '×';
-        closeBtn.title = tr.tabRemoveTitle(game.name);
-        closeBtn.setAttribute('aria-label', tr.tabRemoveTitle(game.name));
-        closeBtn.addEventListener('click', (event) => {
-          event.stopPropagation();
-          this.runAction(this.openDeleteGameConfirm(game));
-        });
-        endSlot.appendChild(closeBtn);
-      }
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'game-tab-close';
+      closeBtn.textContent = '×';
+      closeBtn.title = tr.tabRemoveTitle(game.name);
+      closeBtn.setAttribute('aria-label', tr.tabRemoveTitle(game.name));
+      closeBtn.addEventListener('click', (event) => {
+        event.stopPropagation();
+        this.runAction(this.openDeleteGameConfirm(game));
+      });
+      endSlot.appendChild(closeBtn);
 
-      tab.append(dot, name, endSlot);
+      tab.append(dot, name, key, endSlot);
 
       tab.addEventListener('click', () => {
         this.runAction(this.api.switchGame(game.id));
@@ -2666,6 +2782,7 @@ class IdleViewerController {
         activeGame.id === 'farmricochet' ||
         activeGame.id === 'uoidle' ||
         activeGame.id === 'pokeaway' ||
+        activeGame.id === 'pokeafk' ||
         activeGame.id === 'misterfc' ||
         activeGame.id === 'mineidle');
     const isHunteraActive = isGames && isHunteraGame(activeGame);
@@ -3133,6 +3250,7 @@ class IdleViewerController {
         { id: 'farmricochet', name: 'Farm Ricochet', msg: L`Usa sua sessão logada do jogo para listar canais da Twitch e Kick.` },
         { id: 'uoidle', name: 'UOIdle', msg: L`Detecta lives oficiais na Kick e na Twitch.` },
         { id: 'pokeaway', name: 'Poke Away', msg: L`Detecta parceiros ao vivo na Twitch e na Kick pela aba aberta do jogo.` },
+        { id: 'pokeafk', name: 'PokeAFK', msg: L`Detecta parceiros ao vivo na Twitch e na Kick pela aba aberta do jogo.` },
         { id: 'misterfc', name: 'MisterFC', msg: L`Detecta streamers parceiros oficiais na Twitch pela aba aberta do jogo.` },
         { id: 'mineidle', name: 'MineIdle', msg: L`Monitora os canais parceiros oficiais na Twitch e na Kick.` },
       ].filter((item) => activeIds.size === 0 || activeIds.has(item.id));
@@ -3948,14 +4066,8 @@ class IdleViewerController {
     this.renderProfileCheckboxes(draft);
 
     const tr = this.tr();
-    const canDelete = draft.id !== null && this.state.config.games.length > 1;
-    this.btnDeleteGame.disabled = !canDelete;
-    this.btnDeleteGame.title =
-      draft.id === null
-        ? tr.deleteGameSaveFirst
-        : this.state.config.games.length <= 1
-          ? tr.deleteGameKeepOne
-          : tr.deleteGameTitle;
+    this.btnDeleteGame.disabled = draft.id === null;
+    this.btnDeleteGame.title = draft.id === null ? tr.deleteGameSaveFirst : tr.deleteGameTitle;
   }
 
   private renderLayoutOptions(draft: GameDraft): void {
@@ -4397,7 +4509,6 @@ class IdleViewerController {
 
   private async handleDeleteGame(): Promise<void> {
     if (!this.state || !this.gameDraft?.id) return;
-    if (this.state.config.games.length <= 1) return;
 
     this.hideError(this.gameFormErrorEl);
     try {

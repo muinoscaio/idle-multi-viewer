@@ -63,6 +63,11 @@ export function isTrustedGithubDownloadUrl(rawUrl: string): boolean {
   }
 }
 
+/** The per-game copies (Idle-Multi-Viewer-huntera-Setup-Win64.exe) are for first installs, not updates. */
+function isGameCopy(name: string): boolean {
+  return /^Idle-Multi-Viewer-[a-z][a-z0-9]*-(Setup-Win64\.exe|Linux-x86_64\.AppImage)$/i.test(name);
+}
+
 export function selectReleaseAsset(
   assets: readonly GithubReleaseAsset[],
   platform: NodeJS.Platform,
@@ -72,7 +77,8 @@ export function selectReleaseAsset(
     (asset) =>
       typeof asset.name === 'string' &&
       typeof asset.browser_download_url === 'string' &&
-      isTrustedGithubDownloadUrl(asset.browser_download_url),
+      isTrustedGithubDownloadUrl(asset.browser_download_url) &&
+      !isGameCopy(asset.name),
   );
 
   if (platform === 'win32') {

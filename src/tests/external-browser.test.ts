@@ -80,7 +80,8 @@ test('buildExternalBrowserArgs builds grid bounds, mute and app/normal window fl
 });
 
 test('config store defaults Farm Ricochet to external Chrome/Edge mode and preserves explicit user override', () => {
-  const defaultCfg = validateAndNormalizeConfig({});
+  // A saved tab with only its id takes the rest from the game's defaults.
+  const defaultCfg = validateAndNormalizeConfig({ games: [{ id: 'farmricochet' }, { id: 'pokeidle' }] });
   const farmDefault = defaultCfg.games.find((g) => g.id === 'farmricochet');
   const pokeDefault = defaultCfg.games.find((g) => g.id === 'pokeidle');
   assert.equal(farmDefault?.launchMode, 'external');
