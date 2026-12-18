@@ -224,6 +224,19 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     },
   },
   {
+    id: 'legendsidle',
+    name: 'Legends Idle',
+    url: 'https://legendsidle.lol/',
+    accentColor: '#c8aa6e',
+    categories: ['idle'],
+    description: 'Idle de LoL feito por fã: seu campeão caça sozinho com o kit do jogo, até com a aba fechada. Está em alpha.',
+    tags: ['BR', 'LoL', 'Alpha'],
+    accounts: {
+      limit: null,
+      note: 'Não encontramos uma regra sobre várias contas. Confirme no jogo antes de usar mais de uma.',
+    },
+  },
+  {
     id: 'valoridle',
     name: 'ValorIdle',
     url: 'https://valoridle.com.br/?ref=YX7FNM9',
