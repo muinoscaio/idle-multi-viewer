@@ -226,7 +226,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
   {
     id: 'legendsidle',
     name: 'Legends Idle',
-    url: 'https://legendsidle.lol/',
+    url: 'https://legendsidle.lol/?ref=C8226151',
     accentColor: '#c8aa6e',
     categories: ['idle'],
     description: 'Idle de LoL feito por fã: seu campeão caça sozinho com o kit do jogo, até com a aba fechada. Está em alpha.',
