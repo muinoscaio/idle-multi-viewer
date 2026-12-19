@@ -245,8 +245,8 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     description: 'RPG idle brasileiro de navegador com progressão contínua.',
     tags: ['BR', 'RPG', 'Idle'],
     accounts: {
-      limit: 1,
-      note: 'Cada pessoa usa a própria conta. Várias contas para ganhar vantagem são proibidas.',
+      limit: 4,
+      note: 'Até 4 contas por pessoa.',
     },
   },
   {

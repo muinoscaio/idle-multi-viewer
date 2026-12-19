@@ -322,7 +322,7 @@ describe('config store', () => {
     const normalized = validateAndNormalizeConfig(configFromOldVersion());
     const limits = new Map(normalized.games.map((g) => [g.id, g.maxProfiles]));
     assert.equal(limits.get('misterfc'), 1);
-    assert.equal(limits.get('valoridle'), 1);
+    assert.equal(limits.get('valoridle'), 4);
     assert.equal(limits.get('farmricochet'), 1);
     assert.equal(limits.get('uoidle'), 3);
     assert.equal(limits.get('huntera'), 4);
