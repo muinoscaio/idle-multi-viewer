@@ -1,5 +1,6 @@
 import { app, type BaseWindow } from 'electron';
 import { L } from '../shared/messages';
+import { acquireInstanceLock } from './single-instance';
 import { createMainWindow } from './window';
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -21,6 +22,11 @@ app.commandLine.appendSwitch('js-flags', '--max-old-space-size=256');
 // A second launch (e.g. clicking the icon while the hub sits in the tray) brings back the open hub:
 // two hubs would share, and lock, the same logins.
 if (!app.requestSingleInstanceLock()) {
+  app.exit(0);
+} else if (!acquireInstanceLock(app.getPath('userData'))) {
+  // Another live hub holds the PID lock (e.g. a windowless tray process whose
+  // Electron lock was already released). Yield instead of sharing profiles.
+  app.releaseSingleInstanceLock();
   app.exit(0);
 } else {
   let window: BaseWindow | undefined;

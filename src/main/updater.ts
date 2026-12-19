@@ -14,6 +14,7 @@ import {
   type UpdateSnapshot,
 } from '../shared/updater';
 import { L } from '../shared/messages';
+import { releaseInstanceLock } from './single-instance';
 
 interface GithubReleaseResponse {
   tag_name?: string;
@@ -349,6 +350,7 @@ export class AppUpdater {
 
       // The new version starts before this one is gone, so let it become the only hub.
       app.releaseSingleInstanceLock();
+      releaseInstanceLock();
       const child = spawn(targetToLaunch, plan.args, {
         detached: true,
         stdio: 'ignore',
@@ -362,6 +364,7 @@ export class AppUpdater {
     if (process.platform === 'win32' && /\.exe$/i.test(filePath)) {
       if (isPortable) {
         app.releaseSingleInstanceLock();
+        releaseInstanceLock();
         const child = spawn(filePath, [], { detached: true, stdio: 'ignore' });
         child.unref();
         app.quit();
