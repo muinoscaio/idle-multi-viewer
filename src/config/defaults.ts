@@ -11,6 +11,7 @@ export const DEFAULT_LIVES_CONFIG: LivesConfig = {
   sessionProfileId: 'profile-1',
   pinnedChannels: [],
   selectionStrategy: 'fair',
+  platformFilter: 'both',
   redeemThresholds: { twitch: 300, kick: 200 },
   pointsByChannel: {},
 };

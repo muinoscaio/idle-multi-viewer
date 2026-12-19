@@ -16,6 +16,7 @@ import {
 import { applyLaunchAtLogin } from './startup';
 import { IPC_CHANNELS, type IpcChannel } from '../shared/ipc';
 import {
+  isLivePlatformFilter,
   isLiveSelectionStrategy,
   LIVES_PARTITION,
   MAX_OPEN_LIVE_STREAMS,
@@ -503,6 +504,10 @@ export function registerIpc(
   state(IPC_CHANNELS.livesSetSelectionStrategy, (value) => {
     requireValid(isLiveSelectionStrategy(value), L`Modo de escolha de lives inválido`);
     lives.setSelectionStrategy(value);
+  });
+  state(IPC_CHANNELS.livesSetPlatformFilter, (value) => {
+    requireValid(isLivePlatformFilter(value), L`Plataforma de lives inválida`);
+    lives.setPlatformFilter(value);
   });
   state(IPC_CHANNELS.livesSetEnabledGames, (value) => {
     requireValid(

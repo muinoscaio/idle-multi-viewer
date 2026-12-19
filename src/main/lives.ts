@@ -5,6 +5,7 @@ import {
   DEFAULT_MAX_OPEN_LIVE_STREAMS,
   DEFAULT_REDEEM_THRESHOLDS,
   filterLiveChannelsByEnabledGames,
+  filterLiveChannelsByPlatform,
   getSupportedLiveGameIds,
   isAllowedLiveExternalUrl,
   LIVES_PARTITION,
@@ -20,6 +21,7 @@ import {
   type LivePanelRect,
   type LivePanelRuntimeState,
   type LivePlatform,
+  type LivePlatformFilter,
   type LivePlayerStatus,
   type LiveSelectionStrategy,
   type LivesConfig,
@@ -134,6 +136,7 @@ export function getDefaultLivesConfig(): LivesConfig {
     sessionProfileId: 'profile-1',
     pinnedChannels: [],
     selectionStrategy: 'fair',
+    platformFilter: 'both',
     redeemThresholds: { ...DEFAULT_REDEEM_THRESHOLDS },
     pointsByChannel: {},
   };
@@ -242,6 +245,7 @@ export class LiveManager {
       hibernatedCount: this.hibernatedChannels.length,
       maxOpenStreams: cfg.maxOpenStreams,
       selectionStrategy: cfg.selectionStrategy ?? 'fair',
+      platformFilter: cfg.platformFilter ?? 'both',
       redeemThresholds: cfg.redeemThresholds ?? { ...DEFAULT_REDEEM_THRESHOLDS },
       sessionProfileId,
       supportedGameIds,
@@ -468,6 +472,10 @@ export class LiveManager {
       ? channels.filter((c) => c.gameIds.includes(filterGameId))
       : filterLiveChannelsByEnabledGames(channels, enabledGameIds);
     const liveCandidates = scopedChannels.filter((c) => c.live === true);
+    const platformFiltered = filterLiveChannelsByPlatform(
+      liveCandidates,
+      this.livesConfig.platformFilter ?? 'both',
+    );
     const fallbackPinned =
       !filterGameId && liveCandidates.length === 0
         ? channels.filter((c) => c.pinned)
@@ -478,9 +486,9 @@ export class LiveManager {
     // can show its balance. Balances persist in the config, so later loads
     // stay fast; the points strategies also rank by these values.
     let probedCount = 0;
-    if (liveCandidates.length > 0) {
+    if (platformFiltered.length > 0) {
       const known = this.livesConfig.pointsByChannel ?? {};
-      const missing = liveCandidates.filter(
+      const missing = platformFiltered.filter(
         (c) => auth[c.platform] === 'authenticated' && typeof known[c.id] !== 'number',
       );
       const toProbe = missing.slice(0, MAX_POINTS_PROBES_PER_LOAD);
@@ -506,13 +514,13 @@ export class LiveManager {
         ? ` ${L`Saldo de pontos lido em ${probedCount} canal(is) (veja a lista de canais).`}`
         : '';
     const { selected: balancedLive, skippedUnauthenticatedPlatforms } =
-      selectTargetLiveChannels(liveCandidates, auth, maxOpen, {
+      selectTargetLiveChannels(platformFiltered, auth, maxOpen, {
         strategy: this.livesConfig.selectionStrategy ?? 'fair',
         pointsByChannel: this.livesConfig.pointsByChannel,
         redeemThresholds: this.livesConfig.redeemThresholds,
       });
     const targetList =
-      liveCandidates.length > 0 ? balancedLive : fallbackPinned.slice(0, maxOpen);
+      platformFiltered.length > 0 ? balancedLive : fallbackPinned.slice(0, maxOpen);
 
     if (targetList.length === 0) {
       const gameLabel = filterGameId
@@ -1057,6 +1065,11 @@ export class LiveManager {
   setSelectionStrategy(strategy: LiveSelectionStrategy): void {
     if (this.livesConfig.selectionStrategy === strategy) return;
     this.updateLivesConfig((prev) => ({ ...prev, selectionStrategy: strategy }));
+  }
+
+  setPlatformFilter(filter: LivePlatformFilter): void {
+    if ((this.livesConfig.platformFilter ?? 'both') === filter) return;
+    this.updateLivesConfig((prev) => ({ ...prev, platformFilter: filter }));
   }
 
   private recordChannelPoints(channelId: string, points: number): void {

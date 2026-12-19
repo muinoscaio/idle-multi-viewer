@@ -8,6 +8,7 @@ import type {
   OptionalTab,
   LiveLayoutMode,
   LivePlatform,
+  LivePlatformFilter,
   LiveSelectionStrategy,
   LoadOnlineLivesResult,
 } from './lives';
@@ -86,6 +87,7 @@ export const IPC_CHANNELS = {
   livesSetSessionProfile: 'idle-viewer:lives-set-session-profile',
   livesSetMaxOpenStreams: 'idle-viewer:lives-set-max-open-streams',
   livesSetSelectionStrategy: 'idle-viewer:lives-set-selection-strategy',
+  livesSetPlatformFilter: 'idle-viewer:lives-set-platform-filter',
   livesSetEnabledGames: 'idle-viewer:lives-set-enabled-games',
   livesOpenExternal: 'idle-viewer:lives-open-external',
   updateCheck: 'idle-viewer:update-check',
@@ -191,6 +193,7 @@ export interface IdleViewerApi {
   livesSetSessionProfile(profileId: ProfileId | null): Promise<ViewerStateSnapshot>;
   livesSetMaxOpenStreams(maxOpenStreams: number): Promise<ViewerStateSnapshot>;
   livesSetSelectionStrategy(strategy: LiveSelectionStrategy): Promise<ViewerStateSnapshot>;
+  livesSetPlatformFilter(filter: LivePlatformFilter): Promise<ViewerStateSnapshot>;
   livesSetEnabledGames(gameIds: string[] | null): Promise<ViewerStateSnapshot>;
   livesOpenExternal(channelId: string): Promise<void>;
   checkForUpdates(manual?: boolean): Promise<UpdateSnapshot>;

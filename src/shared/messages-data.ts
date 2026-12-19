@@ -276,6 +276,7 @@ export const MESSAGES: Readonly<Record<string, readonly [en: string, es: string]
   "Perfil de sessão inválido": ["Invalid session profile", "Perfil de sesión no válido"],
   "Limite de lives inválido": ["Invalid stream limit", "Límite de directos no válido"],
   "Modo de escolha de lives inválido": ["Invalid stream selection mode", "Modo de selección de directos no válido"],
+  "Plataforma de lives inválida": ["Invalid stream platform", "Plataforma de directos no válida"],
   "Saldo de pontos lido em {0} canal(is) (veja a lista de canais).": ["Points balance read on {0} channel(s) (see the channel list).", "Saldo de puntos leído en {0} canal(es) (consulta la lista de canales)."],
   "Filtro de jogos das lives inválido": ["Invalid stream game filter", "Filtro de juegos de los directos no válido"],
   "Extensão inválida": ["Invalid extension", "Extensión no válida"],

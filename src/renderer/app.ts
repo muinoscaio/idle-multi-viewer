@@ -7,6 +7,7 @@ import type {
   LiveChannel,
   LivePanelRect,
   LivePlatform,
+  LivePlatformFilter,
   LiveSelectionStrategy,
   LivesSnapshot,
   OptionalTab,
@@ -434,6 +435,7 @@ class IdleViewerController {
   private readonly livesSessionSelect = getRequiredElement<HTMLSelectElement>('lives-session-select');
   private readonly livesMaxSelect = getRequiredElement<HTMLSelectElement>('lives-max-select');
   private readonly livesStrategySelect = getRequiredElement<HTMLSelectElement>('lives-strategy-select');
+  private readonly livesPlatformSelect = getRequiredElement<HTMLSelectElement>('lives-platform-select');
   private readonly btnLivesGamesFilter = getRequiredElement<HTMLButtonElement>('btn-lives-games-filter');
   private readonly livesGamesFilterLabelEl = getRequiredElement<HTMLElement>('lives-games-filter-label');
   private readonly livesGamesFilterHeadingEl = getRequiredElement<HTMLElement>('lives-games-filter-heading');
@@ -1878,6 +1880,14 @@ class IdleViewerController {
       );
     });
 
+    this.livesPlatformSelect.addEventListener('change', () => {
+      const filter = this.livesPlatformSelect.value as LivePlatformFilter;
+      this.runAction(
+        this.api.livesSetPlatformFilter(filter),
+        L`Erro ao alterar a plataforma das lives.`,
+      );
+    });
+
     this.livesAddForm.addEventListener('submit', (event) => {
       event.preventDefault();
       const raw = this.livesAddInput.value.trim();
@@ -3078,6 +3088,20 @@ class IdleViewerController {
     const strategy = lives.selectionStrategy ?? 'fair';
     if (this.livesStrategySelect.value !== strategy) {
       this.livesStrategySelect.value = strategy;
+    }
+
+    const platformLabels: Record<string, string> = {
+      both: L`Twitch + Kick`,
+      twitch: L`Só Twitch`,
+      kick: L`Só Kick`,
+    };
+    for (const opt of [...this.livesPlatformSelect.options]) {
+      opt.textContent = platformLabels[opt.value] ?? opt.value;
+    }
+    this.livesPlatformSelect.title = L`Plataformas das lives ao carregar online`;
+    const platformFilter = lives.platformFilter ?? 'both';
+    if (this.livesPlatformSelect.value !== platformFilter) {
+      this.livesPlatformSelect.value = platformFilter;
     }
 
     const liveNowCount = lives.discoveredChannels.filter((c) => c.live === true).length;

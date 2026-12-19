@@ -7,6 +7,7 @@ import {
   buildLiveChannelId,
   DEFAULT_MAX_OPEN_LIVE_STREAMS,
   DEFAULT_REDEEM_THRESHOLDS,
+  isLivePlatformFilter,
   isLiveSelectionStrategy,
   GAMES_WITH_LIVE_DISCOVERY,
   LIVES_ISOLATED_PROFILE_KEY,
@@ -426,6 +427,9 @@ function normalizeLivesConfig(
   const selectionStrategy = isLiveSelectionStrategy(rawLives.selectionStrategy)
     ? rawLives.selectionStrategy
     : 'fair';
+  const platformFilter = isLivePlatformFilter(rawLives.platformFilter)
+    ? rawLives.platformFilter
+    : 'both';
   const rawThresholds = isPlainObject(rawLives.redeemThresholds) ? rawLives.redeemThresholds : {};
   const thresholdFor = (platform: LivePlatform): number => {
     const value = rawThresholds[platform];
@@ -461,6 +465,7 @@ function normalizeLivesConfig(
     pinnedChannels,
     selectionStrategy,
     redeemThresholds,
+    platformFilter,
   };
   if (Object.keys(pointsByChannel).length > 0) {
     result.pointsByChannel = pointsByChannel;

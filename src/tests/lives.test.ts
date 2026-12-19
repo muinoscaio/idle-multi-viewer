@@ -6,6 +6,7 @@ import { BOTTOM_BAR_HEIGHT, PANEL_HEADER_HEIGHT, TOP_BAR_HEIGHT } from '../main/
 import {
   buildLiveChannelId,
   filterLiveChannelsByEnabledGames,
+  filterLiveChannelsByPlatform,
   GAMES_WITH_LIVE_DISCOVERY,
   isAllowedLiveExternalUrl,
   LIVES_ISOLATED_PROFILE_KEY,
@@ -232,6 +233,7 @@ describe('computeLivePanelRects', () => {
         maxOpenStreams: 6,
         pinnedChannels: [],
         selectionStrategy: 'nearest-redeem',
+        platformFilter: 'kick',
         redeemThresholds: { twitch: 450 },
         pointsByChannel: {
           'twitch:Gaules': 290.6,
@@ -244,6 +246,7 @@ describe('computeLivePanelRects', () => {
       },
     });
     assert.equal(cfg.lives?.selectionStrategy, 'nearest-redeem');
+    assert.equal(cfg.lives?.platformFilter, 'kick');
     assert.deepEqual(cfg.lives?.redeemThresholds, { twitch: 450, kick: 200 });
     assert.deepEqual(cfg.lives?.pointsByChannel, { 'twitch:gaules': 291, 'kick:muke': 190 });
 
@@ -255,10 +258,12 @@ describe('computeLivePanelRects', () => {
         maxOpenStreams: 6,
         pinnedChannels: [],
         selectionStrategy: 'bogus',
+        platformFilter: 'youtube',
         redeemThresholds: { twitch: 0, kick: 'soon' },
       },
     });
     assert.equal(fallback.lives?.selectionStrategy, 'fair');
+    assert.equal(fallback.lives?.platformFilter, 'both');
     assert.deepEqual(fallback.lives?.redeemThresholds, { twitch: 300, kick: 200 });
     assert.equal(fallback.lives?.pointsByChannel, undefined);
   });
@@ -410,6 +415,34 @@ describe('config store lives support', () => {
     assert.ok(allSix.selected.some((c) => c.id === 'twitch:uo_t1'));
     assert.ok(allSix.selected.some((c) => c.id === 'kick:uo_k1'));
     assert.deepEqual(allSix.skippedUnauthenticatedPlatforms, []);
+  });
+
+  it('filters live candidates by platform', () => {
+    const mk = (platform: 'twitch' | 'kick', slug: string): LiveChannel => ({
+      id: `${platform}:${slug}`,
+      platform,
+      slug,
+      name: slug,
+      url: platform === 'twitch' ? `https://www.twitch.tv/${slug}` : `https://kick.com/${slug}`,
+      gameIds: ['pokeidle'],
+      live: true,
+      pinned: false,
+      source: 'auto',
+      updatedAt: 1,
+    });
+    const candidates = [mk('twitch', 'a'), mk('kick', 'b'), mk('twitch', 'c')];
+    assert.deepEqual(
+      filterLiveChannelsByPlatform(candidates, 'both').map((c) => c.id),
+      ['twitch:a', 'kick:b', 'twitch:c'],
+    );
+    assert.deepEqual(
+      filterLiveChannelsByPlatform(candidates, 'twitch').map((c) => c.id),
+      ['twitch:a', 'twitch:c'],
+    );
+    assert.deepEqual(
+      filterLiveChannelsByPlatform(candidates, 'kick').map((c) => c.id),
+      ['kick:b'],
+    );
   });
 
   it('opens the highest-balance channels first in most-points mode', () => {

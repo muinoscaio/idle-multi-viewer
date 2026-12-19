@@ -20,6 +20,21 @@ export function isLiveSelectionStrategy(value: unknown): value is LiveSelectionS
   return value === 'fair' || value === 'most-points' || value === 'nearest-redeem';
 }
 
+/** Which platforms "Carregar Lives Online" may open streams from. */
+export type LivePlatformFilter = 'both' | LivePlatform;
+
+export function isLivePlatformFilter(value: unknown): value is LivePlatformFilter {
+  return value === 'both' || value === 'twitch' || value === 'kick';
+}
+
+export function filterLiveChannelsByPlatform(
+  channels: readonly LiveChannel[],
+  filter: LivePlatformFilter,
+): LiveChannel[] {
+  if (filter === 'both') return [...channels];
+  return channels.filter((channel) => channel.platform === filter);
+}
+
 /** Channel-points balance that counts as "ready to redeem" per platform. */
 export const DEFAULT_REDEEM_THRESHOLDS: Record<LivePlatform, number> = { twitch: 300, kick: 200 };
 
@@ -59,6 +74,8 @@ export interface LivesConfig {
   redeemThresholds?: Record<LivePlatform, number>;
   /** Last known channel-points balance per channel id (`platform:slug`), read from open panels. */
   pointsByChannel?: Record<string, number>;
+  /** Restrict loading to one platform; omitted means both. */
+  platformFilter?: LivePlatformFilter;
 }
 
 export interface LiveChannel {
@@ -379,6 +396,7 @@ export interface LivesSnapshot {
   maxOpenStreams: number;
   selectionStrategy: LiveSelectionStrategy;
   redeemThresholds: Record<LivePlatform, number>;
+  platformFilter: LivePlatformFilter;
   sessionProfileId: string | null;
   /** Game IDs with live discovery that exist in the user's hub. */
   supportedGameIds: string[];

@@ -358,4 +358,9 @@ export const MESSAGES: Readonly<Record<string, readonly [en: string, es: string]
   "Pontos: perto do resgate": ["Points: close to redeem", "Puntos: cerca del canje"],
   "Como escolher quais lives abrir ao carregar online": ["How to choose which streams to open when loading online", "Cómo elegir qué directos abrir al cargar online"],
   "Erro ao alterar o modo de escolha das lives.": ["Error changing the stream selection mode.", "Error al cambiar el modo de selección de directos."],
+  "Twitch + Kick": ["Twitch + Kick", "Twitch + Kick"],
+  "Só Twitch": ["Only Twitch", "Solo Twitch"],
+  "Só Kick": ["Only Kick", "Solo Kick"],
+  "Plataformas das lives ao carregar online": ["Stream platforms when loading online", "Plataformas de los directos al cargar online"],
+  "Erro ao alterar a plataforma das lives.": ["Error changing the stream platform.", "Error al cambiar la plataforma de los directos."],
 };
