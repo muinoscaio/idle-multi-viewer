@@ -351,4 +351,11 @@ export const MESSAGES: Readonly<Record<string, readonly [en: string, es: string]
   "Nem todo jogo guarda o e-mail no computador. Onde aparece, é o e-mail da sessão salva naquele perfil.": ["Not every game stores the email on the computer. Where it appears, it's the email of the session saved in that profile.", "No todos los juegos guardan el correo en la computadora. Donde aparece, es el correo de la sesión guardada en ese perfil."],
   "nenhum e-mail detectado": ["no email detected", "ningún correo detectado"],
   "Nenhum e-mail encontrado nos dados salvos dos perfis.": ["No email found in the profiles' saved data.", "No se encontró ningún correo en los datos guardados de los perfiles."],
+
+  // Lives selection strategy
+  "Pontos: equilibrar": ["Points: balanced", "Puntos: equilibrado"],
+  "Pontos: mais pontos": ["Points: most points", "Puntos: más puntos"],
+  "Pontos: perto do resgate": ["Points: close to redeem", "Puntos: cerca del canje"],
+  "Como escolher quais lives abrir ao carregar online": ["How to choose which streams to open when loading online", "Cómo elegir qué directos abrir al cargar online"],
+  "Erro ao alterar o modo de escolha das lives.": ["Error changing the stream selection mode.", "Error al cambiar el modo de selección de directos."],
 };

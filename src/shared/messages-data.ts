@@ -275,6 +275,7 @@ export const MESSAGES: Readonly<Record<string, readonly [en: string, es: string]
   "Estado do catálogo inválido": ["Invalid catalog state", "Estado del catálogo no válido"],
   "Perfil de sessão inválido": ["Invalid session profile", "Perfil de sesión no válido"],
   "Limite de lives inválido": ["Invalid stream limit", "Límite de directos no válido"],
+  "Modo de escolha de lives inválido": ["Invalid stream selection mode", "Modo de selección de directos no válido"],
   "Filtro de jogos das lives inválido": ["Invalid stream game filter", "Filtro de juegos de los directos no válido"],
   "Extensão inválida": ["Invalid extension", "Extensión no válida"],
   "Estado de extensão inválido": ["Invalid extension state", "Estado de extensión no válido"],

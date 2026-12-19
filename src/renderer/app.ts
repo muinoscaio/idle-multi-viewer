@@ -7,6 +7,7 @@ import type {
   LiveChannel,
   LivePanelRect,
   LivePlatform,
+  LiveSelectionStrategy,
   LivesSnapshot,
   OptionalTab,
 } from '../shared/lives.js';
@@ -432,6 +433,7 @@ class IdleViewerController {
   private readonly livesAuthKickLabelEl = getRequiredElement<HTMLElement>('lives-auth-kick-label');
   private readonly livesSessionSelect = getRequiredElement<HTMLSelectElement>('lives-session-select');
   private readonly livesMaxSelect = getRequiredElement<HTMLSelectElement>('lives-max-select');
+  private readonly livesStrategySelect = getRequiredElement<HTMLSelectElement>('lives-strategy-select');
   private readonly btnLivesGamesFilter = getRequiredElement<HTMLButtonElement>('btn-lives-games-filter');
   private readonly livesGamesFilterLabelEl = getRequiredElement<HTMLElement>('lives-games-filter-label');
   private readonly livesGamesFilterHeadingEl = getRequiredElement<HTMLElement>('lives-games-filter-heading');
@@ -1868,6 +1870,14 @@ class IdleViewerController {
       );
     });
 
+    this.livesStrategySelect.addEventListener('change', () => {
+      const strategy = this.livesStrategySelect.value as LiveSelectionStrategy;
+      this.runAction(
+        this.api.livesSetSelectionStrategy(strategy),
+        L`Erro ao alterar o modo de escolha das lives.`,
+      );
+    });
+
     this.livesAddForm.addEventListener('submit', (event) => {
       event.preventDefault();
       const raw = this.livesAddInput.value.trim();
@@ -3056,6 +3066,20 @@ class IdleViewerController {
       this.livesMaxSelect.value = String(nearestMax);
     }
 
+    const strategyLabels: Record<string, string> = {
+      fair: L`Pontos: equilibrar`,
+      'most-points': L`Pontos: mais pontos`,
+      'nearest-redeem': L`Pontos: perto do resgate`,
+    };
+    for (const opt of [...this.livesStrategySelect.options]) {
+      opt.textContent = strategyLabels[opt.value] ?? opt.value;
+    }
+    this.livesStrategySelect.title = L`Como escolher quais lives abrir ao carregar online`;
+    const strategy = lives.selectionStrategy ?? 'fair';
+    if (this.livesStrategySelect.value !== strategy) {
+      this.livesStrategySelect.value = strategy;
+    }
+
     const liveNowCount = lives.discoveredChannels.filter((c) => c.live === true).length;
     const hasOpenLives = lives.openChannelIds.length > 0;
     const showingCatalog = !hasOpenLives || lives.catalogOpen;
@@ -3378,6 +3402,13 @@ class IdleViewerController {
       offPill.className = 'live-status-pill live-status-pill--offline';
       offPill.textContent = 'Offline';
       meta.appendChild(offPill);
+    }
+
+    if (typeof channel.points === 'number') {
+      const pointsPill = document.createElement('span');
+      pointsPill.className = 'live-status-pill live-status-pill--points';
+      pointsPill.textContent = `${channel.points} pts`;
+      meta.appendChild(pointsPill);
     }
 
     if (isMultiGame) {

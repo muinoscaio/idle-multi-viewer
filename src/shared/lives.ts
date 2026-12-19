@@ -7,6 +7,22 @@ export const OPTIONAL_TABS: readonly OptionalTab[] = ['catalog', 'lives'];
 
 export type LivePlatform = 'twitch' | 'kick';
 
+/** How "Carregar Lives Online" picks which streams to open. */
+export type LiveSelectionStrategy = 'fair' | 'most-points' | 'nearest-redeem';
+
+export const LIVE_SELECTION_STRATEGIES: readonly LiveSelectionStrategy[] = [
+  'fair',
+  'most-points',
+  'nearest-redeem',
+];
+
+export function isLiveSelectionStrategy(value: unknown): value is LiveSelectionStrategy {
+  return value === 'fair' || value === 'most-points' || value === 'nearest-redeem';
+}
+
+/** Channel-points balance that counts as "ready to redeem" per platform. */
+export const DEFAULT_REDEEM_THRESHOLDS: Record<LivePlatform, number> = { twitch: 300, kick: 200 };
+
 export type LiveLayoutMode = 'hidden' | 'mini' | 'grid';
 
 export type LivePlayerStatus = 'playing' | 'player-muted' | 'paused' | 'unknown';
@@ -37,6 +53,12 @@ export interface LivesConfig {
   /** Per-profile game IDs selected for loading online lives (key = profileId or '__isolated__'; omitted = all supported games). */
   enabledGamesByProfile?: Record<string, string[]>;
   pinnedChannels: PinnedLiveChannel[];
+  /** Which streams "Carregar Lives Online" prioritizes (points strategies use channels' balances). */
+  selectionStrategy?: LiveSelectionStrategy;
+  /** Points balance per platform that counts as redeem-ready for the nearest-redeem strategy. */
+  redeemThresholds?: Record<LivePlatform, number>;
+  /** Last known channel-points balance per channel id (`platform:slug`), read from open panels. */
+  pointsByChannel?: Record<string, number>;
 }
 
 export interface LiveChannel {
@@ -48,6 +70,8 @@ export interface LiveChannel {
   gameIds: string[];
   live: boolean | null;
   viewers?: number;
+  /** Last known platform channel-points balance for this channel, when read from an open panel. */
+  points?: number;
   rewardsReady?: boolean;
   pinned: boolean;
   source: 'auto' | 'manual';
@@ -353,6 +377,8 @@ export interface LivesSnapshot {
   ecoMode: boolean;
   hibernatedCount: number;
   maxOpenStreams: number;
+  selectionStrategy: LiveSelectionStrategy;
+  redeemThresholds: Record<LivePlatform, number>;
   sessionProfileId: string | null;
   /** Game IDs with live discovery that exist in the user's hub. */
   supportedGameIds: string[];
@@ -437,10 +463,56 @@ export function parseLiveChannelInput(
  * When at least one live platform is already authenticated, prioritizes
  * authenticated platforms first.
  */
+export interface LiveSelectionOptions {
+  strategy?: LiveSelectionStrategy;
+  pointsByChannel?: Record<string, number>;
+  redeemThresholds?: Partial<Record<LivePlatform, number>>;
+}
+
+function knownPoints(
+  channel: LiveChannel,
+  pointsByChannel: Record<string, number> | undefined,
+): number | undefined {
+  const value = pointsByChannel?.[channel.id] ?? channel.points;
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
+}
+
+/**
+ * Orders live candidates by channel-points balance. Channels whose balance was
+ * never read keep their discovery order at the end, so an unread channel never
+ * jumps ahead of a measured one.
+ */
+export function rankLiveChannelsByPoints(
+  candidates: readonly LiveChannel[],
+  pointsByChannel: Record<string, number> | undefined,
+  strategy: Exclude<LiveSelectionStrategy, 'fair'>,
+  redeemThresholds?: Partial<Record<LivePlatform, number>>,
+): LiveChannel[] {
+  const thresholds = { ...DEFAULT_REDEEM_THRESHOLDS, ...redeemThresholds };
+  return candidates
+    .map((channel, index) => ({ channel, index, points: knownPoints(channel, pointsByChannel) }))
+    .sort((a, b) => {
+      if (strategy === 'most-points') {
+        const byPoints = (b.points ?? -1) - (a.points ?? -1);
+        return byPoints !== 0 ? byPoints : a.index - b.index;
+      }
+      const distance = (entry: { channel: LiveChannel; points: number | undefined }): number =>
+        entry.points === undefined
+          ? Number.POSITIVE_INFINITY
+          : Math.max(0, thresholds[entry.channel.platform] - entry.points);
+      const byDistance = distance(a) - distance(b);
+      if (byDistance !== 0) return byDistance;
+      const byPoints = (b.points ?? -1) - (a.points ?? -1);
+      return byPoints !== 0 ? byPoints : a.index - b.index;
+    })
+    .map((entry) => entry.channel);
+}
+
 export function selectTargetLiveChannels(
   liveCandidates: readonly LiveChannel[],
   auth: Record<LivePlatform, LiveAuthStatus>,
   maxOpen: number,
+  options?: LiveSelectionOptions,
 ): { selected: LiveChannel[]; skippedUnauthenticatedPlatforms: LivePlatform[] } {
   const limit = Math.max(1, maxOpen);
   if (liveCandidates.length === 0) {
@@ -464,6 +536,16 @@ export function selectTargetLiveChannels(
   const activePlatforms = authedPlatforms.length > 0 ? authedPlatforms : platformsWithLives;
   const skippedUnauthenticatedPlatforms =
     authedPlatforms.length > 0 ? unauthedPlatforms : [];
+
+  if (options?.strategy === 'most-points' || options?.strategy === 'nearest-redeem') {
+    const ranked = rankLiveChannelsByPoints(
+      liveCandidates.filter((c) => activePlatforms.includes(c.platform)),
+      options.pointsByChannel,
+      options.strategy,
+      options.redeemThresholds,
+    );
+    return { selected: ranked.slice(0, limit), skippedUnauthenticatedPlatforms };
+  }
 
   const selected: LiveChannel[] = [];
   const seen = new Set<string>();

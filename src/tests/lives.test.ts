@@ -208,6 +208,60 @@ describe('computeLivePanelRects', () => {
     });
     assert.equal(overflowCfg.lives?.maxOpenStreams, 6);
   });
+
+  it('normalizes the lives selection strategy, redeem thresholds, and channel points', () => {
+    const base = {
+      version: 1,
+      activeGameId: 'pokeidle',
+      profiles: [{ id: 'profile-1', label: 'P1', partition: 'persist:profile-1' }],
+      games: [
+        {
+          id: 'pokeidle',
+          name: 'PokeIdle',
+          url: 'https://pokeidle.io/',
+          profileIds: ['profile-1'],
+          layoutMode: 'single-full',
+        },
+      ],
+    };
+    const cfg = validateAndNormalizeConfig({
+      ...base,
+      lives: {
+        layoutMode: 'mini',
+        muteByDefault: true,
+        maxOpenStreams: 6,
+        pinnedChannels: [],
+        selectionStrategy: 'nearest-redeem',
+        redeemThresholds: { twitch: 450 },
+        pointsByChannel: {
+          'twitch:Gaules': 290.6,
+          'kick:muke': 190,
+          'evil:x': 10,
+          'twitch:bad slug': 10,
+          'kick:nope': -5,
+          'twitch:nan': 'lots',
+        },
+      },
+    });
+    assert.equal(cfg.lives?.selectionStrategy, 'nearest-redeem');
+    assert.deepEqual(cfg.lives?.redeemThresholds, { twitch: 450, kick: 200 });
+    assert.deepEqual(cfg.lives?.pointsByChannel, { 'twitch:gaules': 291, 'kick:muke': 190 });
+
+    const fallback = validateAndNormalizeConfig({
+      ...base,
+      lives: {
+        layoutMode: 'mini',
+        muteByDefault: true,
+        maxOpenStreams: 6,
+        pinnedChannels: [],
+        selectionStrategy: 'bogus',
+        redeemThresholds: { twitch: 0, kick: 'soon' },
+      },
+    });
+    assert.equal(fallback.lives?.selectionStrategy, 'fair');
+    assert.deepEqual(fallback.lives?.redeemThresholds, { twitch: 300, kick: 200 });
+    assert.equal(fallback.lives?.pointsByChannel, undefined);
+  });
 });
 
 describe('config store lives support', () => {
@@ -356,6 +410,98 @@ describe('config store lives support', () => {
     assert.ok(allSix.selected.some((c) => c.id === 'twitch:uo_t1'));
     assert.ok(allSix.selected.some((c) => c.id === 'kick:uo_k1'));
     assert.deepEqual(allSix.skippedUnauthenticatedPlatforms, []);
+  });
+
+  it('opens the highest-balance channels first in most-points mode', () => {
+    const mk = (platform: 'twitch' | 'kick', slug: string, points?: number): LiveChannel => ({
+      id: `${platform}:${slug}`,
+      platform,
+      slug,
+      name: slug,
+      url: platform === 'twitch' ? `https://www.twitch.tv/${slug}` : `https://kick.com/${slug}`,
+      gameIds: ['pokeidle'],
+      live: true,
+      pinned: false,
+      source: 'auto',
+      updatedAt: 1,
+      ...(points !== undefined ? { points } : {}),
+    });
+    const candidates = [
+      mk('twitch', 'low'),
+      mk('kick', 'high'),
+      mk('twitch', 'unknown'),
+      mk('kick', 'mid', 250),
+    ];
+    const both = selectTargetLiveChannels(
+      candidates,
+      { twitch: 'authenticated', kick: 'authenticated' },
+      4,
+      {
+        strategy: 'most-points',
+        pointsByChannel: { 'twitch:low': 10, 'kick:high': 900 },
+      },
+    );
+    assert.deepEqual(both.selected.map((c) => c.id), [
+      'kick:high',
+      'kick:mid',
+      'twitch:low',
+      'twitch:unknown',
+    ]);
+
+    const twitchOnly = selectTargetLiveChannels(
+      candidates,
+      { twitch: 'authenticated', kick: 'anonymous' },
+      4,
+      {
+        strategy: 'most-points',
+        pointsByChannel: { 'twitch:low': 10, 'kick:high': 900 },
+      },
+    );
+    assert.deepEqual(twitchOnly.selected.map((c) => c.id), ['twitch:low', 'twitch:unknown']);
+    assert.deepEqual(twitchOnly.skippedUnauthenticatedPlatforms, ['kick']);
+  });
+
+  it('opens redeem-ready then closest-to-threshold channels first in nearest-redeem mode', () => {
+    const mk = (platform: 'twitch' | 'kick', slug: string): LiveChannel => ({
+      id: `${platform}:${slug}`,
+      platform,
+      slug,
+      name: slug,
+      url: platform === 'twitch' ? `https://www.twitch.tv/${slug}` : `https://kick.com/${slug}`,
+      gameIds: ['pokeidle'],
+      live: true,
+      pinned: false,
+      source: 'auto',
+      updatedAt: 1,
+    });
+    const candidates = [
+      mk('twitch', 'a'),
+      mk('twitch', 'b'),
+      mk('kick', 'c'),
+      mk('kick', 'd'),
+      mk('twitch', 'e'),
+    ];
+    const result = selectTargetLiveChannels(
+      candidates,
+      { twitch: 'authenticated', kick: 'authenticated' },
+      5,
+      {
+        strategy: 'nearest-redeem',
+        pointsByChannel: {
+          'twitch:a': 290,
+          'twitch:b': 500,
+          'kick:c': 190,
+          'kick:d': 50,
+        },
+      },
+    );
+    assert.deepEqual(result.selected.map((c) => c.id), [
+      'twitch:b',
+      'twitch:a',
+      'kick:c',
+      'kick:d',
+      'twitch:e',
+    ]);
   });
 
   it('reads only the partner channels from the PokeAFK answer', () => {

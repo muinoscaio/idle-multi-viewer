@@ -16,6 +16,7 @@ import {
 import { applyLaunchAtLogin } from './startup';
 import { IPC_CHANNELS, type IpcChannel } from '../shared/ipc';
 import {
+  isLiveSelectionStrategy,
   LIVES_PARTITION,
   MAX_OPEN_LIVE_STREAMS,
   OPTIONAL_TABS,
@@ -498,6 +499,10 @@ export function registerIpc(
       L`Limite de lives inválido`,
     );
     lives.setMaxOpenStreams(value);
+  });
+  state(IPC_CHANNELS.livesSetSelectionStrategy, (value) => {
+    requireValid(isLiveSelectionStrategy(value), L`Modo de escolha de lives inválido`);
+    lives.setSelectionStrategy(value);
   });
   state(IPC_CHANNELS.livesSetEnabledGames, (value) => {
     requireValid(

@@ -10,6 +10,9 @@ export const DEFAULT_LIVES_CONFIG: LivesConfig = {
   maxOpenStreams: DEFAULT_MAX_OPEN_LIVE_STREAMS,
   sessionProfileId: 'profile-1',
   pinnedChannels: [],
+  selectionStrategy: 'fair',
+  redeemThresholds: { twitch: 300, kick: 200 },
+  pointsByChannel: {},
 };
 
 export const DEFAULT_PROFILES: readonly ProfileConfig[] = [

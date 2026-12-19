@@ -6,6 +6,8 @@ import { normalizeReminderTimers } from '../shared/timers';
 import {
   buildLiveChannelId,
   DEFAULT_MAX_OPEN_LIVE_STREAMS,
+  DEFAULT_REDEEM_THRESHOLDS,
+  isLiveSelectionStrategy,
   GAMES_WITH_LIVE_DISCOVERY,
   LIVES_ISOLATED_PROFILE_KEY,
   LIVES_PARTITION,
@@ -421,6 +423,35 @@ function normalizeLivesConfig(
     }
   }
 
+  const selectionStrategy = isLiveSelectionStrategy(rawLives.selectionStrategy)
+    ? rawLives.selectionStrategy
+    : 'fair';
+  const rawThresholds = isPlainObject(rawLives.redeemThresholds) ? rawLives.redeemThresholds : {};
+  const thresholdFor = (platform: LivePlatform): number => {
+    const value = rawThresholds[platform];
+    return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 1_000_000
+      ? value
+      : DEFAULT_REDEEM_THRESHOLDS[platform];
+  };
+  const redeemThresholds: Record<LivePlatform, number> = {
+    twitch: thresholdFor('twitch'),
+    kick: thresholdFor('kick'),
+  };
+
+  const pointsByChannel: Record<string, number> = {};
+  if (isPlainObject(rawLives.pointsByChannel)) {
+    for (const [rawKey, rawValue] of Object.entries(rawLives.pointsByChannel)) {
+      if (Object.keys(pointsByChannel).length >= 500) break;
+      const [platformRaw, slugRaw] = rawKey.split(':');
+      const platform: LivePlatform | null =
+        platformRaw === 'twitch' || platformRaw === 'kick' ? platformRaw : null;
+      const slug = asNonEmptyString(slugRaw);
+      if (!platform || !slug || !/^[a-zA-Z0-9_-]{2,40}$/.test(slug)) continue;
+      if (typeof rawValue !== 'number' || !Number.isFinite(rawValue) || rawValue < 0) continue;
+      pointsByChannel[buildLiveChannelId(platform, slug)] = Math.round(rawValue);
+    }
+  }
+
   const result: LivesConfig = {
     layoutMode,
     muteByDefault,
@@ -428,7 +459,12 @@ function normalizeLivesConfig(
     maxOpenStreams,
     sessionProfileId,
     pinnedChannels,
+    selectionStrategy,
+    redeemThresholds,
   };
+  if (Object.keys(pointsByChannel).length > 0) {
+    result.pointsByChannel = pointsByChannel;
+  }
   if (Object.keys(enabledGamesByProfile).length > 0) {
     result.enabledGamesByProfile = enabledGamesByProfile;
   }

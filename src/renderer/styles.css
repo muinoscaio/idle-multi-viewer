@@ -2096,6 +2096,12 @@ select:focus-visible {
   color: var(--danger);
 }
 
+.live-status-pill--points {
+  background-color: var(--surface-elevated);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
 .live-status-pill--offline {
   background-color: var(--surface-elevated);
   border: 1px solid var(--border);

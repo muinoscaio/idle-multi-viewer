@@ -3,6 +3,7 @@ import {
   buildLiveChannelId,
   buildLiveChannelUrl,
   DEFAULT_MAX_OPEN_LIVE_STREAMS,
+  DEFAULT_REDEEM_THRESHOLDS,
   filterLiveChannelsByEnabledGames,
   getSupportedLiveGameIds,
   isAllowedLiveExternalUrl,
@@ -20,6 +21,7 @@ import {
   type LivePanelRuntimeState,
   type LivePlatform,
   type LivePlayerStatus,
+  type LiveSelectionStrategy,
   type LivesConfig,
   type LivesSnapshot,
   type LiveSourceDiagnostic,
@@ -40,11 +42,32 @@ interface LivePanel {
   bounds: Rectangle;
   displayed: boolean;
   compactCssKey?: string;
+  lastPointsScrapeAt?: number;
 }
 
 const MINI_ZOOM = 0.55;
 const FULL_ZOOM = 1.0;
 const PLAYER_POLL_MS = 8000;
+
+/**
+ * Best-effort channel-points balance readers for open panels. Platforms move
+ * these widgets often, so a missing balance simply stays unknown (the points
+ * strategies fall back to discovery order for that channel).
+ */
+const CHANNEL_POINTS_SCRIPTS: Record<LivePlatform, string> = {
+  twitch:
+    "(()=>{const parse=(t)=>{const n=parseInt(String(t||'').replace(/[^0-9]/g,''),10);return Number.isFinite(n)?n:null;};"
+    + "const el=document.querySelector('[data-a-target=\"channel-points-balance\"]');"
+    + "if(el)return parse(el.textContent);"
+    + "const labelled=document.querySelector('[aria-label*=\"Channel Points\" i],[title*=\"Channel Points\" i]');"
+    + "return labelled?parse(labelled.getAttribute('aria-label')||labelled.title||labelled.textContent):null;})()",
+  kick:
+    "(()=>{const parse=(t)=>{const n=parseInt(String(t||'').replace(/[^0-9]/g,''),10);return Number.isFinite(n)?n:null;};"
+    + "const els=[...document.querySelectorAll('[aria-label*=\"point\" i],[title*=\"point\" i],[data-testid*=\"point\" i]')];"
+    + "for(const el of els){const n=parse(el.getAttribute('aria-label')||el.title||el.textContent);if(n!==null)return n;}"
+    + "return null;})()",
+};
+const POINTS_SCRAPE_INTERVAL_MS = 45_000;
 
 /**
  * Per-Session set of WebContents IDs currently running in Live Eco Mode.
@@ -108,6 +131,9 @@ export function getDefaultLivesConfig(): LivesConfig {
     maxOpenStreams: DEFAULT_MAX_OPEN_LIVE_STREAMS,
     sessionProfileId: 'profile-1',
     pinnedChannels: [],
+    selectionStrategy: 'fair',
+    redeemThresholds: { ...DEFAULT_REDEEM_THRESHOLDS },
+    pointsByChannel: {},
   };
 }
 
@@ -213,16 +239,22 @@ export class LiveManager {
       ecoMode: cfg.ecoMode ?? true,
       hibernatedCount: this.hibernatedChannels.length,
       maxOpenStreams: cfg.maxOpenStreams,
+      selectionStrategy: cfg.selectionStrategy ?? 'fair',
+      redeemThresholds: cfg.redeemThresholds ?? { ...DEFAULT_REDEEM_THRESHOLDS },
       sessionProfileId,
       supportedGameIds,
       enabledGameIds,
       auth: { ...this.authStatus },
       isDiscovering: this.isDiscovering,
       lastDiscoveredAt: this.lastDiscoveredAt,
-      discoveredChannels: this.discoveredChannels.map((ch) => ({
-        ...ch,
-        pinned: pinnedIds.has(ch.id),
-      })),
+      discoveredChannels: this.discoveredChannels.map((ch) => {
+        const points = cfg.pointsByChannel?.[ch.id];
+        return {
+          ...ch,
+          pinned: pinnedIds.has(ch.id),
+          ...(typeof points === 'number' ? { points } : {}),
+        };
+      }),
       sources: this.sources.map((s) => ({ ...s })),
       openChannelIds: [...this.openOrder],
       focusedChannelId: this.focusedChannelId,
@@ -439,7 +471,11 @@ export class LiveManager {
         ? channels.filter((c) => c.pinned)
         : [];
     const { selected: balancedLive, skippedUnauthenticatedPlatforms } =
-      selectTargetLiveChannels(liveCandidates, auth, maxOpen);
+      selectTargetLiveChannels(liveCandidates, auth, maxOpen, {
+        strategy: this.livesConfig.selectionStrategy ?? 'fair',
+        pointsByChannel: this.livesConfig.pointsByChannel,
+        redeemThresholds: this.livesConfig.redeemThresholds,
+      });
     const targetList =
       liveCandidates.length > 0 ? balancedLive : fallbackPinned.slice(0, maxOpen);
 
@@ -983,6 +1019,38 @@ export class LiveManager {
     this.openOrder.length = 0;
   }
 
+  setSelectionStrategy(strategy: LiveSelectionStrategy): void {
+    if (this.livesConfig.selectionStrategy === strategy) return;
+    this.updateLivesConfig((prev) => ({ ...prev, selectionStrategy: strategy }));
+  }
+
+  private recordChannelPoints(channelId: string, points: number): void {
+    if (this.livesConfig.pointsByChannel?.[channelId] === points) return;
+    this.updateLivesConfig((prev) => ({
+      ...prev,
+      pointsByChannel: { ...(prev.pointsByChannel ?? {}), [channelId]: points },
+    }));
+  }
+
+  private async scrapeChannelPoints(panel: LivePanel): Promise<void> {
+    const wc = panel.view.webContents;
+    if (wc.isDestroyed() || panel.state.isCrashed) return;
+    const now = Date.now();
+    if (panel.lastPointsScrapeAt && now - panel.lastPointsScrapeAt < POINTS_SCRAPE_INTERVAL_MS) return;
+    panel.lastPointsScrapeAt = now;
+    try {
+      const value = await Promise.race([
+        wc.executeJavaScript(CHANNEL_POINTS_SCRIPTS[panel.state.platform]),
+        new Promise<unknown>((resolve) => setTimeout(() => resolve(null), 3000)),
+      ]);
+      if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
+        this.recordChannelPoints(panel.state.channelId, Math.round(value));
+      }
+    } catch {
+      // Transient navigation errors: keep the last known balance.
+    }
+  }
+
   private async pollPlayerStatuses(): Promise<void> {
     if (this.panels.size === 0) return;
     let changed = false;
@@ -1009,6 +1077,7 @@ export class LiveManager {
         } catch {
           // ignore transient navigation errors
         }
+        await this.scrapeChannelPoints(panel);
       }),
     );
     if (changed) this.onStateChange();
