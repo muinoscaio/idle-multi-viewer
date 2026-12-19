@@ -1,5 +1,6 @@
 import * as fs from 'node:fs/promises';
-import { dialog, ipcMain, type IpcMainInvokeEvent, type WebContents } from 'electron';
+import * as path from 'node:path';
+import { app, dialog, ipcMain, type IpcMainInvokeEvent, type WebContents } from 'electron';
 import { isValidHttpUrl, sanitizeConfigForExport, validateAndNormalizeConfig } from '../config/store';
 import { ACCOUNT_RULES_CHECKED_AT, accountLimitFor, GAME_CATALOG, type GameCatalog } from '../shared/catalog';
 import { isHunteraGame } from '../shared/huntera';
@@ -33,6 +34,7 @@ import {
 } from '../shared/types';
 import type { ExtensionManager } from './extensions';
 import { listInstalledBrowserProfiles } from './external-browser';
+import { detectProfileAccounts } from './profile-accounts';
 import type { HunteraEcoManager } from './huntera-eco';
 import type { LiveManager } from './lives';
 import type { ResourceMonitor } from './metrics';
@@ -204,6 +206,8 @@ export function registerIpc(
     return panels.openGameInExternalBrowser(target.id, validProfileId, normalWindow === true);
   });
   handle(IPC_CHANNELS.listBrowserProfiles, () => listInstalledBrowserProfiles());
+  handle(IPC_CHANNELS.listDetectedProfileAccounts, () =>
+    detectProfileAccounts(path.join(app.getPath('userData'), 'Partitions'), config().profiles));
 
   const panelAction = (action: (gameId: string, profileId: string) => unknown): Handler => (gameId, profileId) => {
     const target = game(gameId);

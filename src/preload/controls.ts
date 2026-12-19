@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 import type { GameCatalog } from '../shared/catalog';
 import type { InstalledExtensionInfo } from '../shared/extensions';
 import type { DetectedBrowserProfile } from '../shared/external-browser';
+import type { DetectedProfileAccounts } from '../shared/profile-accounts';
 import type { HunteraEcoAlertsConfig } from '../shared/huntera';
 import type { CreateReminderTimerInput } from '../shared/timers';
 import type { IPC_CHANNELS as SharedIpcChannels, IdleViewerApi } from '../shared/ipc';
@@ -40,6 +41,7 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   setGameLaunchMode: 'idle-viewer:set-game-launch-mode',
   openGameExternal: 'idle-viewer:open-game-external',
   listBrowserProfiles: 'idle-viewer:list-browser-profiles',
+  listDetectedProfileAccounts: 'idle-viewer:list-detected-profile-accounts',
   reloadPanel: 'idle-viewer:reload-panel',
   reloadActiveGame: 'idle-viewer:reload-active-game',
   hibernateInactiveGames: 'idle-viewer:hibernate-inactive-games',
@@ -167,6 +169,10 @@ const api: IdleViewerApi = {
 
   listBrowserProfiles(): Promise<DetectedBrowserProfile[]> {
     return ipcRenderer.invoke(IPC_CHANNELS.listBrowserProfiles);
+  },
+
+  listDetectedProfileAccounts(): Promise<DetectedProfileAccounts[]> {
+    return ipcRenderer.invoke(IPC_CHANNELS.listDetectedProfileAccounts);
   },
 
   reloadPanel(gameId: string, profileId: ProfileId): Promise<void> {

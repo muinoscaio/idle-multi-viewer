@@ -11,6 +11,7 @@ import type {
   LoadOnlineLivesResult,
 } from './lives';
 import type { SystemMetricsSnapshot } from './metrics';
+import type { DetectedProfileAccounts } from './profile-accounts';
 import type { UpdateSnapshot } from './updater';
 import type {
   AppConfig,
@@ -36,6 +37,7 @@ export const IPC_CHANNELS = {
   setGameLaunchMode: 'idle-viewer:set-game-launch-mode',
   openGameExternal: 'idle-viewer:open-game-external',
   listBrowserProfiles: 'idle-viewer:list-browser-profiles',
+  listDetectedProfileAccounts: 'idle-viewer:list-detected-profile-accounts',
   reloadPanel: 'idle-viewer:reload-panel',
   reloadActiveGame: 'idle-viewer:reload-active-game',
   hibernateInactiveGames: 'idle-viewer:hibernate-inactive-games',
@@ -131,6 +133,7 @@ export interface IdleViewerApi {
     normalWindow?: boolean,
   ): Promise<ExternalBrowserLaunchSummary>;
   listBrowserProfiles(): Promise<DetectedBrowserProfile[]>;
+  listDetectedProfileAccounts(): Promise<DetectedProfileAccounts[]>;
   reloadPanel(gameId: string, profileId: ProfileId): Promise<void>;
   reloadActiveGame(): Promise<void>;
   hibernateInactiveGames(): Promise<number>;

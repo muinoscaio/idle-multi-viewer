@@ -2,6 +2,7 @@ import type { DetectedBrowserProfile } from '../shared/external-browser.js';
 import type { HunteraEcoProfileSnapshot } from '../shared/huntera.js';
 import type { MisterFcEcoProfileSnapshot } from '../shared/misterfc.js';
 import type { IdleViewerApi } from '../shared/ipc.js';
+import type { DetectedProfileAccounts } from '../shared/profile-accounts.js';
 import type {
   LiveChannel,
   LivePanelRect,
@@ -525,6 +526,11 @@ class IdleViewerController {
   private readonly btnAddProfile = getRequiredElement<HTMLButtonElement>('btn-add-profile');
   private readonly btnExportConfig = getRequiredElement<HTMLButtonElement>('btn-export-config');
   private readonly btnImportConfig = getRequiredElement<HTMLButtonElement>('btn-import-config');
+  private readonly btnDetectAccounts = getRequiredElement<HTMLButtonElement>('btn-detect-accounts');
+  private readonly detectedAccountsTitleEl = getRequiredElement<HTMLElement>('detected-accounts-title');
+  private readonly detectedAccountsNoteEl = getRequiredElement<HTMLElement>('detected-accounts-note');
+  private readonly detectedAccountsListEl = getRequiredElement<HTMLElement>('detected-accounts-list');
+  private detectedAccountsScanned = false;
   private readonly profilesFormErrorEl = getRequiredElement<HTMLElement>('profiles-form-error');
   private readonly btnCancelProfiles = getRequiredElement<HTMLButtonElement>('btn-cancel-profiles');
 
@@ -2065,6 +2071,10 @@ class IdleViewerController {
         partition: `persist:profile-${nextNum}`,
       });
       this.renderProfilesEditor();
+    });
+
+    this.btnDetectAccounts.addEventListener('click', () => {
+      this.runAction(this.handleDetectProfileAccounts());
     });
 
     this.btnExportConfig.addEventListener('click', () => {
@@ -4310,8 +4320,84 @@ class IdleViewerController {
     }
   }
 
+  private applyDetectedAccountsLabels(): void {
+    this.detectedAccountsTitleEl.textContent = L`Contas detectadas nos perfis`;
+    this.detectedAccountsNoteEl.textContent = L`Nem todo jogo guarda o e-mail no computador. Onde aparece, é o e-mail da sessão salva naquele perfil.`;
+    this.btnDetectAccounts.textContent = L`↻ Verificar e-mails salvos`;
+    if (!this.detectedAccountsScanned && this.detectedAccountsListEl.childElementCount === 0) {
+      this.detectedAccountsListEl.textContent = L`Clique em verificar para procurar o e-mail salvo em cada perfil.`;
+    }
+  }
+
+  private async handleDetectProfileAccounts(): Promise<void> {
+    this.btnDetectAccounts.disabled = true;
+    this.detectedAccountsListEl.textContent = L`Verificando…`;
+    try {
+      const data = await this.api.listDetectedProfileAccounts();
+      this.detectedAccountsScanned = true;
+      this.renderDetectedProfileAccounts(data);
+    } catch {
+      this.detectedAccountsScanned = true;
+      this.renderDetectedProfileAccounts([]);
+    } finally {
+      this.btnDetectAccounts.disabled = false;
+    }
+  }
+
+  private renderDetectedProfileAccounts(data: DetectedProfileAccounts[]): void {
+    this.detectedAccountsListEl.textContent = '';
+    const state = this.state;
+    if (!state) return;
+    const byId = new Map(data.map((entry) => [entry.profileId, entry]));
+    const gameNameByHost = new Map<string, string>();
+    for (const game of state.config.games) {
+      try {
+        gameNameByHost.set(new URL(game.url).hostname.toLowerCase(), game.name);
+      } catch {
+        // Skip games whose saved URL cannot be parsed.
+      }
+    }
+    let any = false;
+    for (const profile of state.config.profiles) {
+      const found = byId.get(profile.id);
+      const head = document.createElement('div');
+      head.className = 'detected-account-row';
+      const label = document.createElement('span');
+      label.className = 'detected-account-profile';
+      label.textContent = profile.label;
+      head.appendChild(label);
+      if (!found || found.accounts.length === 0) {
+        const empty = document.createElement('span');
+        empty.className = 'detected-account-empty';
+        empty.textContent = L`nenhum e-mail detectado`;
+        head.appendChild(empty);
+        this.detectedAccountsListEl.appendChild(head);
+        continue;
+      }
+      any = true;
+      this.detectedAccountsListEl.appendChild(head);
+      for (const account of found.accounts) {
+        const row = document.createElement('div');
+        row.className = 'detected-account-row';
+        const name = document.createElement('span');
+        name.textContent = gameNameByHost.get(account.host) ?? account.host;
+        const emails = document.createElement('span');
+        emails.textContent = account.emails.join(', ');
+        row.append(name, emails);
+        this.detectedAccountsListEl.appendChild(row);
+      }
+    }
+    if (!any) {
+      const note = document.createElement('div');
+      note.className = 'detected-account-row';
+      note.textContent = L`Nenhum e-mail encontrado nos dados salvos dos perfis.`;
+      this.detectedAccountsListEl.appendChild(note);
+    }
+  }
+
   private renderProfilesEditor(): void {
     const tr = this.tr();
+    this.applyDetectedAccountsLabels();
     this.profilesListEl.textContent = '';
 
     for (const profile of this.profileDrafts) {

@@ -342,4 +342,13 @@ export const MESSAGES: Readonly<Record<string, readonly [en: string, es: string]
   "Sem atalho": ["No shortcut", "Sin atajo"],
   "Tirar": ["Remove", "Quitar"],
   "Padrão": ["Default", "Predeterminado"],
+
+  // Detected profile accounts (Settings → Profiles)
+  "Contas detectadas nos perfis": ["Accounts detected in profiles", "Cuentas detectadas en los perfiles"],
+  "↻ Verificar e-mails salvos": ["↻ Check saved emails", "↻ Buscar correos guardados"],
+  "Verificando…": ["Checking…", "Comprobando…"],
+  "Clique em verificar para procurar o e-mail salvo em cada perfil.": ["Click check to look for the email saved in each profile.", "Haz clic en buscar para encontrar el correo guardado en cada perfil."],
+  "Nem todo jogo guarda o e-mail no computador. Onde aparece, é o e-mail da sessão salva naquele perfil.": ["Not every game stores the email on the computer. Where it appears, it's the email of the session saved in that profile.", "No todos los juegos guardan el correo en la computadora. Donde aparece, es el correo de la sesión guardada en ese perfil."],
+  "nenhum e-mail detectado": ["no email detected", "ningún correo detectado"],
+  "Nenhum e-mail encontrado nos dados salvos dos perfis.": ["No email found in the profiles' saved data.", "No se encontró ningún correo en los datos guardados de los perfiles."],
 };
