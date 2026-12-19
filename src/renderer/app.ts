@@ -3021,9 +3021,12 @@ class IdleViewerController {
     const busy = this.isLoadingOnlineLives || Boolean(this.state?.lives.isDiscovering);
     this.btnLivesLoadOnline.disabled = busy;
     this.btnGameLoadLives.disabled = busy;
+    const probe = this.state?.lives.pointsProbe;
     this.livesLoadLabelEl.textContent = busy
       ? tr.livesLoadOnlineSearching
-      : tr.livesLoadOnline;
+      : probe
+        ? `${tr.livesPointsProbing} ${probe.done}/${probe.total}`
+        : tr.livesLoadOnline;
     this.gameLoadLivesLabelEl.textContent = busy ? tr.gameLivesSearching : tr.gameLivesBtn;
   }
 

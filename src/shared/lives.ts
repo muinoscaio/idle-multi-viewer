@@ -404,6 +404,8 @@ export interface LivesSnapshot {
   enabledGameIds: string[];
   auth: Record<LivePlatform, LiveAuthStatus>;
   isDiscovering: boolean;
+  /** Background channel-points probe progress, null when idle. */
+  pointsProbe?: { done: number; total: number } | null;
   lastDiscoveredAt: number | null;
   discoveredChannels: LiveChannel[];
   sources: LiveSourceDiagnostic[];
@@ -719,3 +721,15 @@ export function shouldBlockLiveEcoRequest(rawUrl: string): boolean {
     return false;
   }
 }
+
+/**
+ * Parses a points label such as "1234", "1.234", "12,3K", "1,2 mil" or "3M".
+ * Exported as source so the same logic runs inside the stream pages and tests.
+ */
+export const POINTS_PARSE_SOURCE =
+  "(t)=>{const s=String(t||'').toLowerCase().replace(/\\s+/g,' ');"
+  + "const m=s.match(/(\\d[\\d.,]*)\\s*(k|mil|mi|m|b)?(?![a-z])/);if(!m)return null;"
+  + "let num=m[1];const suf=m[2]||'';"
+  + "if(suf){num=num.replace(',', '.');const v=parseFloat(num);if(!Number.isFinite(v))return null;"
+  + "const mult=suf==='k'||suf==='mil'?1e3:suf==='b'?1e9:1e6;return Math.round(v*mult);}"
+  + "const n=parseInt(num.replace(/[^0-9]/g,''),10);return Number.isFinite(n)?n:null;}";

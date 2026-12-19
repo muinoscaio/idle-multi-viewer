@@ -6,6 +6,7 @@ import {
   DEFAULT_REDEEM_THRESHOLDS,
   filterLiveChannelsByEnabledGames,
   filterLiveChannelsByPlatform,
+  POINTS_PARSE_SOURCE,
   getSupportedLiveGameIds,
   isAllowedLiveExternalUrl,
   LIVES_PARTITION,
@@ -58,13 +59,13 @@ const PLAYER_POLL_MS = 8000;
  */
 const CHANNEL_POINTS_SCRIPTS: Record<LivePlatform, string> = {
   twitch:
-    "(()=>{const parse=(t)=>{const n=parseInt(String(t||'').replace(/[^0-9]/g,''),10);return Number.isFinite(n)?n:null;};"
-    + "const el=document.querySelector('[data-a-target=\"channel-points-balance\"]');"
+    "(()=>{const parse="+POINTS_PARSE_SOURCE+";"
+    + "const el=document.querySelector('[data-a-target=\"channel-points-balance\"],[data-test-selector=\"community-points-summary\"] [data-test-selector=\"balance-string\"],[data-test-selector=\"community-points-summary\"] button');"
     + "if(el)return parse(el.textContent);"
     + "const labelled=document.querySelector('[aria-label*=\"Channel Points\" i],[title*=\"Channel Points\" i]');"
     + "return labelled?parse(labelled.getAttribute('aria-label')||labelled.title||labelled.textContent):null;})()",
   kick:
-    "(()=>{const parse=(t)=>{const n=parseInt(String(t||'').replace(/[^0-9]/g,''),10);return Number.isFinite(n)?n:null;};"
+    "(()=>{const parse="+POINTS_PARSE_SOURCE+";"
     + "const els=[...document.querySelectorAll('[aria-label*=\"point\" i],[title*=\"point\" i],[data-testid*=\"point\" i]')];"
     + "for(const el of els){const n=parse(el.getAttribute('aria-label')||el.title||el.textContent);if(n!==null)return n;}"
     + "return null;})()",
@@ -158,6 +159,9 @@ export class LiveManager {
     kick: 'unknown',
   };
   private isDiscovering = false;
+  /** Progress of the background balance probe shown on the Lives toolbar. */
+  private pointsProbe: { done: number; total: number } | null = null;
+  private pointsProbeChain: Promise<number> = Promise.resolve(0);
   private lastDiscoveredAt: number | null = null;
   private discoveredChannels: LiveChannel[] = [];
   private sources: LiveSourceDiagnostic[] = [];
@@ -252,6 +256,7 @@ export class LiveManager {
       enabledGameIds,
       auth: { ...this.authStatus },
       isDiscovering: this.isDiscovering,
+      pointsProbe: this.pointsProbe ? { ...this.pointsProbe } : null,
       lastDiscoveredAt: this.lastDiscoveredAt,
       discoveredChannels: this.discoveredChannels.map((ch) => {
         const points = cfg.pointsByChannel?.[ch.id];
@@ -418,7 +423,7 @@ export class LiveManager {
     return status;
   }
 
-  async discoverChannels(force = true): Promise<LiveChannel[]> {
+  async discoverChannels(force = true, probePoints = true): Promise<LiveChannel[]> {
     this.isDiscovering = true;
     this.onStateChange();
     try {
@@ -430,6 +435,14 @@ export class LiveManager {
       this.discoveredChannels = result.channels;
       this.sources = result.sources;
       this.lastDiscoveredAt = result.discoveredAt;
+      if (probePoints) {
+        // Fill in card balances in the background so the list shows up now.
+        const live = filterLiveChannelsByPlatform(
+          result.channels.filter((c) => c.live === true),
+          this.livesConfig.platformFilter ?? 'both',
+        );
+        void this.probeMissingPoints(live);
+      }
       return result.channels;
     } finally {
       this.isDiscovering = false;
@@ -446,7 +459,7 @@ export class LiveManager {
    */
   async loadOnlineLives(filterGameId?: string): Promise<LoadOnlineLivesResult> {
     const [channels, auth] = await Promise.all([
-      this.discoverChannels(true),
+      this.discoverChannels(true, false),
       this.refreshAuth(),
     ]);
 
@@ -485,30 +498,7 @@ export class LiveManager {
     // authenticated platforms only) before choosing, so every channel card
     // can show its balance. Balances persist in the config, so later loads
     // stay fast; the points strategies also rank by these values.
-    let probedCount = 0;
-    if (platformFiltered.length > 0) {
-      const known = this.livesConfig.pointsByChannel ?? {};
-      const missing = platformFiltered.filter(
-        (c) => auth[c.platform] === 'authenticated' && typeof known[c.id] !== 'number',
-      );
-      const toProbe = missing.slice(0, MAX_POINTS_PROBES_PER_LOAD);
-      if (toProbe.length > 0) {
-        this.isDiscovering = true;
-        this.onStateChange();
-      }
-      try {
-        for (const channel of toProbe) {
-          const points = await this.probeChannelPoints(channel);
-          if (points !== null) {
-            probedCount += 1;
-            this.recordChannelPoints(channel.id, points);
-          }
-        }
-      } finally {
-        this.isDiscovering = false;
-      }
-      if (probedCount > 0 || toProbe.length > 0) this.onStateChange();
-    }
+    const probedCount = await this.probeMissingPoints(platformFiltered);
     const pointsProbeHint =
       probedCount > 0
         ? ` ${L`Saldo de pontos lido em ${probedCount} canal(is) (veja a lista de canais).`}`
@@ -1072,6 +1062,47 @@ export class LiveManager {
     this.updateLivesConfig((prev) => ({ ...prev, platformFilter: filter }));
   }
 
+  /**
+   * Probes the balance of channels not measured yet (authenticated platforms
+   * only, capped per call). Calls are serialized so a list refresh and a
+   * load never open duplicate probe windows. Returns balances read.
+   */
+  private probeMissingPoints(channels: LiveChannel[]): Promise<number> {
+    const run = async (): Promise<number> => {
+      const auth = this.authStatus.twitch === 'unknown' && this.authStatus.kick === 'unknown'
+        ? await this.refreshAuth().catch(() => ({ ...this.authStatus }))
+        : { ...this.authStatus };
+      const known = this.livesConfig.pointsByChannel ?? {};
+      const toProbe = channels
+        .filter((c) => auth[c.platform] === 'authenticated' && typeof known[c.id] !== 'number')
+        .slice(0, MAX_POINTS_PROBES_PER_LOAD);
+      if (toProbe.length === 0) return 0;
+      let read = 0;
+      this.pointsProbe = { done: 0, total: toProbe.length };
+      this.onStateChange();
+      try {
+        for (const channel of toProbe) {
+          if (typeof this.livesConfig.pointsByChannel?.[channel.id] !== 'number') {
+            const points = await this.probeChannelPoints(channel);
+            if (points !== null) {
+              read += 1;
+              this.recordChannelPoints(channel.id, points);
+            }
+          }
+          this.pointsProbe = { done: (this.pointsProbe?.done ?? 0) + 1, total: toProbe.length };
+          this.onStateChange();
+        }
+      } finally {
+        this.pointsProbe = null;
+        this.onStateChange();
+      }
+      return read;
+    };
+    const next = this.pointsProbeChain.then(run, run);
+    this.pointsProbeChain = next.catch(() => 0);
+    return next;
+  }
+
   private recordChannelPoints(channelId: string, points: number): void {
     if (this.livesConfig.pointsByChannel?.[channelId] === points) return;
     this.updateLivesConfig((prev) => ({
@@ -1087,8 +1118,9 @@ export class LiveManager {
    */
   private async probeChannelPoints(channel: LiveChannel): Promise<number | null> {
     const session = getLivesSession(this.currentPartition());
-    const blockedSet = ensureLiveEcoRequestHook(session);
-    const ecoBlocked = (this.livesConfig.ecoMode ?? true) && this.livesConfig.layoutMode !== 'grid';
+    // Deliberately NOT eco-blocked: the points widget lives in the chat
+    // column, and blocking chat requests can keep it from ever rendering.
+    ensureLiveEcoRequestHook(session);
     const win = new BrowserWindow({
       show: false,
       width: 1280,
@@ -1102,7 +1134,6 @@ export class LiveManager {
       },
     });
     const { webContents } = win;
-    if (ecoBlocked) blockedSet.add(webContents.id);
     const readBalance = async (): Promise<number | null> => {
       try {
         const value = await Promise.race([
@@ -1134,7 +1165,6 @@ export class LiveManager {
     } catch {
       return null;
     } finally {
-      if (ecoBlocked) blockedSet.delete(webContents.id);
       if (!win.isDestroyed()) win.close();
     }
   }

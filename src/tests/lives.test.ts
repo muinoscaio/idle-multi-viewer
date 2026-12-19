@@ -7,6 +7,7 @@ import {
   buildLiveChannelId,
   filterLiveChannelsByEnabledGames,
   filterLiveChannelsByPlatform,
+  POINTS_PARSE_SOURCE,
   GAMES_WITH_LIVE_DISCOVERY,
   isAllowedLiveExternalUrl,
   LIVES_ISOLATED_PROFILE_KEY,
@@ -687,5 +688,22 @@ describe('config store lives support', () => {
       ['a', 'c'],
     );
     assert.deepEqual(filterLiveChannelsByEnabledGames(channels, []), []);
+  });
+});
+
+describe('channel points label parsing', () => {
+  // eslint-disable-next-line no-eval
+  const parse = eval(POINTS_PARSE_SOURCE) as (t: unknown) => number | null;
+  it('reads plain, grouped and abbreviated balances', () => {
+    assert.equal(parse('1234'), 1234);
+    assert.equal(parse('1.234'), 1234);
+    assert.equal(parse('12,3K'), 12300);
+    assert.equal(parse('1.2k'), 1200);
+    assert.equal(parse('1,2 mil pontos'), 1200);
+    assert.equal(parse('3M'), 3000000);
+    assert.equal(parse('Saldo: 850 pontos'), 850);
+    assert.equal(parse('5 minutes'), 5);
+    assert.equal(parse('sem numero'), null);
+    assert.equal(parse(null), null);
   });
 });

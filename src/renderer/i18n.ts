@@ -75,6 +75,7 @@ export interface RendererTranslations {
   // Lives toolbar & workspace
   livesLoadOnline: string;
   livesLoadOnlineSearching: string;
+  livesPointsProbing: string;
   livesLoadOnlineTitle: string;
   livesChannelsBtn: string;
   livesChannelsLiveBtn: (count: number) => string;
@@ -390,6 +391,7 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
 
     livesLoadOnline: 'Carregar Lives Online',
     livesLoadOnlineSearching: 'Buscando lives...',
+    livesPointsProbing: 'Lendo pontos',
     livesLoadOnlineTitle: 'Validar login e abrir automaticamente as lives parceiras ao vivo distribuídas entre jogos e plataformas',
     livesChannelsBtn: 'Canais',
     livesChannelsLiveBtn: (n) => `Canais (${n} live)`,
@@ -720,6 +722,7 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
 
     livesLoadOnline: 'Load Live Streams',
     livesLoadOnlineSearching: 'Searching streams...',
+    livesPointsProbing: 'Reading points',
     livesLoadOnlineTitle: 'Verify login and automatically open live partner streams across games & platforms',
     livesChannelsBtn: 'Channels',
     livesChannelsLiveBtn: (n) => `Channels (${n} live)`,
@@ -1050,6 +1053,7 @@ export const TRANSLATIONS: Record<AppLanguage, RendererTranslations> = {
 
     livesLoadOnline: 'Cargar Directos Online',
     livesLoadOnlineSearching: 'Buscando directos...',
+    livesPointsProbing: 'Leyendo puntos',
     livesLoadOnlineTitle: 'Validar sesión y abrir automáticamente los directos asociados en vivo entre juegos y plataformas',
     livesChannelsBtn: 'Canales',
     livesChannelsLiveBtn: (n) => `Canales (${n} en vivo)`,
