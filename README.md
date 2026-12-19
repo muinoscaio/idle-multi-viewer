@@ -161,6 +161,7 @@ O hub abre vazio, e você escolhe os jogos no **Catálogo** (dá para **editar q
 - **Digital Frontier Idle** (`https://play.digitalfrontieridle.com/?mode=signup&ref=33443627`)
 - **Naruto Idle Online** (`https://narutoidleonline.com/?ref=muinos`)
 - **Legends Idle** (`https://legendsidle.lol/?ref=C8226151`)
+- **MultiPoke Idle** (`https://multipoke.io/?ref=snemexfr`)
 
 As capas do Catálogo são as imagens de divulgação oficiais de cada jogo e pertencem aos respectivos donos.
 

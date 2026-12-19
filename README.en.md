@@ -135,6 +135,7 @@ The hub starts empty and you pick the games in the **Catalog**. You can **edit a
 - **Digital Frontier Idle** (`https://play.digitalfrontieridle.com/?mode=signup&ref=33443627`)
 - **Naruto Idle Online** (`https://narutoidleonline.com/?ref=muinos`)
 - **Legends Idle** (`https://legendsidle.lol/?ref=C8226151`)
+- **MultiPoke Idle** (`https://multipoke.io/?ref=snemexfr`)
 
 The catalog covers are each game's official promotional art and belong to their owners.
 

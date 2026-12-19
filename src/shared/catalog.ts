@@ -13,7 +13,7 @@ export interface GameAccountRule {
 export type RmtPayout = 'Pix' | 'USDT' | 'USDC' | 'FLOWER' | 'PIXEL';
 
 /** When the account rules below were last read on each game's own terms. */
-export const ACCOUNT_RULES_CHECKED_AT = '2026-12-17';
+export const ACCOUNT_RULES_CHECKED_AT = '2026-12-18';
 
 export interface GameCatalogEntry {
   id: string;
@@ -194,6 +194,20 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     accounts: {
       limit: 3,
       note: 'Pode ter várias contas, com até 3 conectadas ao mesmo tempo.',
+    },
+  },
+  {
+    id: 'multipoke',
+    name: 'MultiPoke Idle',
+    url: 'https://multipoke.io/?ref=snemexfr',
+    accentColor: '#fb7185',
+    categories: ['idle'],
+    description:
+      'Idle de Pokémon feito por fãs: cace com um trio de criaturas, dispute ginásios e negocie no mercado global. Em beta.',
+    tags: ['BR', 'Pokémon', 'Mercado'],
+    accounts: {
+      limit: 4,
+      note: 'Até 4 treinadores por jogador, todos na mesma conta.',
     },
   },
   {
