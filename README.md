@@ -26,6 +26,7 @@ Hub desktop multi-perfil em **Electron + TypeScript** para rodar, organizar e al
 
 ## Principais recursos
 
+- **🆕 MultiPoke Idle no catálogo (`v1.4.12`):** idle de Pokémon feito por fãs, em beta, com trio de criaturas, ginásios disputados e mercado global. Até 4 treinadores por conta, respeitando a regra do jogo. Sem RMT: o mercado é só com moeda do jogo.
 - **🎯 ValorIdle com até 4 contas (`v1.4.11`):** a regra do jogo agora permite 4 contas por pessoa, e o hub libera os 4 perfis. Quem já tem o jogo na barra não precisa recriar nada, é só marcar os perfis extras.
 - **⚔️ Legends Idle no catálogo (`v1.4.10`):** idle de LoL feito por fã, em alpha. O catálogo agora tem 24 jogos, e o Legends Idle já tem instalador próprio.
 - **⌨️ Atalho em cada aba, jogos fora da barra e instalador por jogo (`v1.4.8`):**
