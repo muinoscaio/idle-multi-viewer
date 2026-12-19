@@ -1,4 +1,4 @@
-import { BaseWindow, BrowserWindow, shell, WebContentsView, type Rectangle, type Session } from 'electron';
+import { app, BaseWindow, BrowserWindow, shell, WebContentsView, type Rectangle, type Session } from 'electron';
 import {
   buildLiveChannelId,
   buildLiveChannelUrl,
@@ -38,6 +38,8 @@ import { computeLivePanelRects, LIVES_TOOLBAR_HEIGHT } from './live-layout';
 import { PopupManager, restrictWebNavigation } from './popups';
 import { getCleanChromeUserAgent } from './sessions';
 import { L } from '../shared/messages';
+import { appendFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 interface LivePanel {
   view: WebContentsView;
@@ -58,18 +60,27 @@ const PLAYER_POLL_MS = 8000;
  * strategies fall back to discovery order for that channel).
  */
 const CHANNEL_POINTS_SCRIPTS: Record<LivePlatform, string> = {
+  // Read only leaf text nodes and keep the LAST number: the summary widget
+  // renders an unrelated "100" before the balance, and the full textContent
+  // glued them together (e.g. "100" + "5700" -> 1005700).
   twitch:
     "(()=>{const parse="+POINTS_PARSE_SOURCE+";"
-    + "const el=document.querySelector('[data-a-target=\"channel-points-balance\"],[data-test-selector=\"community-points-summary\"] [data-test-selector=\"balance-string\"],[data-test-selector=\"community-points-summary\"] button');"
-    + "if(el)return parse(el.textContent);"
-    + "const labelled=document.querySelector('[aria-label*=\"Channel Points\" i],[title*=\"Channel Points\" i]');"
-    + "return labelled?parse(labelled.getAttribute('aria-label')||labelled.title||labelled.textContent):null;})()",
+    + "const ok=/^\\d[\\d.,]*\\s*(mil|mi|k|m)?$/i;"
+    + "const leafNum=(root)=>{if(!root)return null;const all=[root,...root.querySelectorAll('*')];"
+    + "let last=null;for(const el of all){if(el.children.length)continue;const t=(el.textContent||'').trim();if(t&&ok.test(t))last=parse(t);}return last;};"
+    + "for(const sel of ['[data-test-selector=\"balance-string\"]','[data-a-target=\"channel-points-balance\"]','[data-test-selector=\"copo-balance-string\"]']){"
+    + "const n=leafNum(document.querySelector(sel));if(n!==null)return n;}"
+    + "return leafNum(document.querySelector('[data-test-selector=\"community-points-summary\"]'));})()",
   kick:
     "(()=>{const parse="+POINTS_PARSE_SOURCE+";"
     + "const els=[...document.querySelectorAll('[aria-label*=\"point\" i],[title*=\"point\" i],[data-testid*=\"point\" i]')];"
     + "for(const el of els){const n=parse(el.getAttribute('aria-label')||el.title||el.textContent);if(n!==null)return n;}"
     + "return null;})()",
 };
+/** Snapshot of the Twitch points widget, logged to diagnose wrong balances. */
+const TWITCH_POINTS_DEBUG_SCRIPT =
+  "(()=>{const el=document.querySelector('[data-test-selector=\"community-points-summary\"]');"
+  + "return el?el.outerHTML.slice(0,4000):'(no community-points-summary)';})()";
 const POINTS_SCRAPE_INTERVAL_MS = 45_000;
 /** How many not-yet-measured channels a points-strategy load may probe per click. */
 const MAX_POINTS_PROBES_PER_LOAD = 16;
@@ -1158,7 +1169,10 @@ export class LiveManager {
       for (let attempt = 0; attempt < 8; attempt += 1) {
         if (webContents.isDestroyed()) return null;
         const points = await readBalance();
-        if (points !== null) return points;
+        if (points !== null) {
+          if (channel.platform === 'twitch') void this.logTwitchPointsWidget(webContents, channel.id, points);
+          return points;
+        }
         await new Promise((resolve) => setTimeout(resolve, 1000));
       }
       return null;
@@ -1166,6 +1180,24 @@ export class LiveManager {
       return null;
     } finally {
       if (!win.isDestroyed()) win.close();
+    }
+  }
+
+  /** Appends the raw Twitch widget HTML next to the parsed value (diagnostics). */
+  private async logTwitchPointsWidget(
+    wc: Electron.WebContents,
+    channelId: string,
+    points: number,
+  ): Promise<void> {
+    try {
+      if (wc.isDestroyed()) return;
+      const html = await wc.executeJavaScript(TWITCH_POINTS_DEBUG_SCRIPT);
+      await appendFile(
+        join(app.getPath('userData'), 'points-debug.log'),
+        `${new Date().toISOString()} ${channelId} parsed=${points}\n${String(html)}\n\n`,
+      );
+    } catch {
+      // Diagnostics only.
     }
   }
 

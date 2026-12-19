@@ -74,6 +74,8 @@ export interface LivesConfig {
   redeemThresholds?: Record<LivePlatform, number>;
   /** Last known channel-points balance per channel id (`platform:slug`), read from open panels. */
   pointsByChannel?: Record<string, number>;
+  /** Version of the stored balances; older Twitch values are discarded. */
+  pointsSchema?: number;
   /** Restrict loading to one platform; omitted means both. */
   platformFilter?: LivePlatformFilter;
 }

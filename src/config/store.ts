@@ -38,6 +38,9 @@ import { accountLimitFor } from '../shared/catalog';
 import { isValidZoom } from '../shared/zoom';
 import { CATALOG_TAB, isReservedShortcut, LIVES_TAB, normalizeShortcut } from '../shared/shortcuts';
 
+/** Bump when stored channel-point values must be re-read. */
+const POINTS_SCHEMA = 2;
+
 const MAX_GAME_PROFILES = 8;
 const VALID_LAYOUT_MODES = new Set<string>(LAYOUT_MODES);
 const DEFAULT_GAMES_BY_ID = new Map<string, GameConfig>(
@@ -452,6 +455,8 @@ function normalizeLivesConfig(
       const slug = asNonEmptyString(slugRaw);
       if (!platform || !slug || !/^[a-zA-Z0-9_-]{2,40}$/.test(slug)) continue;
       if (typeof rawValue !== 'number' || !Number.isFinite(rawValue) || rawValue < 0) continue;
+      // Schema < 2 stored Twitch balances parsed from glued text (wrong); drop them.
+      if (platform === 'twitch' && rawLives.pointsSchema !== POINTS_SCHEMA) continue;
       pointsByChannel[buildLiveChannelId(platform, slug)] = Math.round(rawValue);
     }
   }
@@ -466,6 +471,7 @@ function normalizeLivesConfig(
     selectionStrategy,
     redeemThresholds,
     platformFilter,
+    pointsSchema: POINTS_SCHEMA,
   };
   if (Object.keys(pointsByChannel).length > 0) {
     result.pointsByChannel = pointsByChannel;

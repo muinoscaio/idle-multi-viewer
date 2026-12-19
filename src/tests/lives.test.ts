@@ -236,6 +236,7 @@ describe('computeLivePanelRects', () => {
         selectionStrategy: 'nearest-redeem',
         platformFilter: 'kick',
         redeemThresholds: { twitch: 450 },
+        pointsSchema: 2,
         pointsByChannel: {
           'twitch:Gaules': 290.6,
           'kick:muke': 190,
@@ -250,6 +251,20 @@ describe('computeLivePanelRects', () => {
     assert.equal(cfg.lives?.platformFilter, 'kick');
     assert.deepEqual(cfg.lives?.redeemThresholds, { twitch: 450, kick: 200 });
     assert.deepEqual(cfg.lives?.pointsByChannel, { 'twitch:gaules': 291, 'kick:muke': 190 });
+
+    // Old configs (no schema) had Twitch balances parsed from glued text: drop them.
+    const legacy = validateAndNormalizeConfig({
+      ...base,
+      lives: {
+        layoutMode: 'mini',
+        muteByDefault: true,
+        maxOpenStreams: 6,
+        pinnedChannels: [],
+        pointsByChannel: { 'twitch:rodil': 100610, 'kick:yoda': 290 },
+      },
+    });
+    assert.deepEqual(legacy.lives?.pointsByChannel, { 'kick:yoda': 290 });
+    assert.equal(legacy.lives?.pointsSchema, 2);
 
     const fallback = validateAndNormalizeConfig({
       ...base,
