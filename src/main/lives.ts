@@ -473,24 +473,33 @@ export class LiveManager {
         ? channels.filter((c) => c.pinned)
         : [];
 
-    // Points strategies rank by balance, so measure the channels we have not
-    // read yet (hidden probe windows, authenticated platforms only) before
-    // choosing. Balances persist in the config, so later loads stay fast.
-    const strategy = this.livesConfig.selectionStrategy ?? 'fair';
+    // Measure channels we have not read yet (hidden probe windows,
+    // authenticated platforms only) before choosing, so every channel card
+    // can show its balance. Balances persist in the config, so later loads
+    // stay fast; the points strategies also rank by these values.
     let probedCount = 0;
-    if (strategy !== 'fair' && liveCandidates.length > 0) {
+    if (liveCandidates.length > 0) {
       const known = this.livesConfig.pointsByChannel ?? {};
       const missing = liveCandidates.filter(
         (c) => auth[c.platform] === 'authenticated' && typeof known[c.id] !== 'number',
       );
-      for (const channel of missing.slice(0, MAX_POINTS_PROBES_PER_LOAD)) {
-        const points = await this.probeChannelPoints(channel);
-        if (points !== null) {
-          probedCount += 1;
-          this.recordChannelPoints(channel.id, points);
-        }
+      const toProbe = missing.slice(0, MAX_POINTS_PROBES_PER_LOAD);
+      if (toProbe.length > 0) {
+        this.isDiscovering = true;
+        this.onStateChange();
       }
-      if (probedCount > 0) this.onStateChange();
+      try {
+        for (const channel of toProbe) {
+          const points = await this.probeChannelPoints(channel);
+          if (points !== null) {
+            probedCount += 1;
+            this.recordChannelPoints(channel.id, points);
+          }
+        }
+      } finally {
+        this.isDiscovering = false;
+      }
+      if (probedCount > 0 || toProbe.length > 0) this.onStateChange();
     }
     const pointsProbeHint =
       probedCount > 0
