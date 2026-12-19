@@ -1,4 +1,4 @@
-import { BaseWindow, shell, WebContentsView, type Rectangle, type Session } from 'electron';
+import { BaseWindow, BrowserWindow, shell, WebContentsView, type Rectangle, type Session } from 'electron';
 import {
   buildLiveChannelId,
   buildLiveChannelUrl,
@@ -68,6 +68,8 @@ const CHANNEL_POINTS_SCRIPTS: Record<LivePlatform, string> = {
     + "return null;})()",
 };
 const POINTS_SCRAPE_INTERVAL_MS = 45_000;
+/** How many not-yet-measured channels a points-strategy load may probe per click. */
+const MAX_POINTS_PROBES_PER_LOAD = 16;
 
 /**
  * Per-Session set of WebContents IDs currently running in Live Eco Mode.
@@ -470,6 +472,30 @@ export class LiveManager {
       !filterGameId && liveCandidates.length === 0
         ? channels.filter((c) => c.pinned)
         : [];
+
+    // Points strategies rank by balance, so measure the channels we have not
+    // read yet (hidden probe windows, authenticated platforms only) before
+    // choosing. Balances persist in the config, so later loads stay fast.
+    const strategy = this.livesConfig.selectionStrategy ?? 'fair';
+    let probedCount = 0;
+    if (strategy !== 'fair' && liveCandidates.length > 0) {
+      const known = this.livesConfig.pointsByChannel ?? {};
+      const missing = liveCandidates.filter(
+        (c) => auth[c.platform] === 'authenticated' && typeof known[c.id] !== 'number',
+      );
+      for (const channel of missing.slice(0, MAX_POINTS_PROBES_PER_LOAD)) {
+        const points = await this.probeChannelPoints(channel);
+        if (points !== null) {
+          probedCount += 1;
+          this.recordChannelPoints(channel.id, points);
+        }
+      }
+      if (probedCount > 0) this.onStateChange();
+    }
+    const pointsProbeHint =
+      probedCount > 0
+        ? ` ${L`Saldo de pontos lido em ${probedCount} canal(is) (veja a lista de canais).`}`
+        : '';
     const { selected: balancedLive, skippedUnauthenticatedPlatforms } =
       selectTargetLiveChannels(liveCandidates, auth, maxOpen, {
         strategy: this.livesConfig.selectionStrategy ?? 'fair',
@@ -559,7 +585,7 @@ export class LiveManager {
           openedCount,
           liveFoundCount: liveCandidates.length,
           authPrompted,
-          message: L`${openedCount} live(s) ao vivo aberta(s) com áudio mutado no app.${skippedHint}`,
+          message: L`${openedCount} live(s) ao vivo aberta(s) com áudio mutado no app.${pointsProbeHint}${skippedHint}`,
         };
       }
       if (alreadyOpenCount > 0) {
@@ -1030,6 +1056,65 @@ export class LiveManager {
       ...prev,
       pointsByChannel: { ...(prev.pointsByChannel ?? {}), [channelId]: points },
     }));
+  }
+
+  /**
+   * Loads a channel page in a hidden window just to read its points balance.
+   * Returns null when the widget never renders (login wall, channel without
+   * points, platform markup changed) — the channel then ranks as unknown.
+   */
+  private async probeChannelPoints(channel: LiveChannel): Promise<number | null> {
+    const session = getLivesSession(this.currentPartition());
+    const blockedSet = ensureLiveEcoRequestHook(session);
+    const ecoBlocked = (this.livesConfig.ecoMode ?? true) && this.livesConfig.layoutMode !== 'grid';
+    const win = new BrowserWindow({
+      show: false,
+      width: 1280,
+      height: 800,
+      webPreferences: {
+        session,
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+        backgroundThrottling: false,
+      },
+    });
+    const { webContents } = win;
+    if (ecoBlocked) blockedSet.add(webContents.id);
+    const readBalance = async (): Promise<number | null> => {
+      try {
+        const value = await Promise.race([
+          webContents.executeJavaScript(CHANNEL_POINTS_SCRIPTS[channel.platform]),
+          new Promise<unknown>((resolve) => setTimeout(() => resolve(null), 3000)),
+        ]);
+        return typeof value === 'number' && Number.isFinite(value) && value >= 0
+          ? Math.round(value)
+          : null;
+      } catch {
+        return null;
+      }
+    };
+    try {
+      webContents.setUserAgent(getCleanChromeUserAgent(webContents.getUserAgent()));
+      await Promise.race([
+        win.loadURL(channel.url),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('probe timeout')), 15_000),
+        ),
+      ]);
+      for (let attempt = 0; attempt < 8; attempt += 1) {
+        if (webContents.isDestroyed()) return null;
+        const points = await readBalance();
+        if (points !== null) return points;
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      if (ecoBlocked) blockedSet.delete(webContents.id);
+      if (!win.isDestroyed()) win.close();
+    }
   }
 
   private async scrapeChannelPoints(panel: LivePanel): Promise<void> {
