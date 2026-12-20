@@ -476,7 +476,14 @@ class IdleViewerController {
   private readonly btnLivesHeroRefresh = getRequiredElement<HTMLButtonElement>('btn-lives-hero-refresh');
   private readonly livesSourcesListEl = getRequiredElement<HTMLElement>('lives-sources-list');
   private readonly livesLastUpdatedEl = getRequiredElement<HTMLElement>('lives-last-updated');
+  private readonly livesChannelsCountEl = getRequiredElement<HTMLElement>('lives-channels-count');
+  private readonly livesChannelsSearchEl = getRequiredElement<HTMLInputElement>('lives-channels-search');
+  private readonly livesChannelsPlatformFilterEl = getRequiredElement<HTMLElement>('lives-channels-platform-filter');
+  private readonly livesChannelsSortEl = getRequiredElement<HTMLElement>('lives-channels-sort');
   private readonly livesChannelsGridEl = getRequiredElement<HTMLElement>('lives-channels-grid');
+  private livesCatalogQuery = '';
+  private livesCatalogPlatform: 'all' | 'twitch' | 'kick' = 'all';
+  private livesCatalogSort: 'default' | 'points' = 'default';
   private isLoadingOnlineLives = false;
   private lastSeenLiveNotificationId = 0;
   private lastRenderedGameId: string | null = null;
@@ -879,16 +886,24 @@ class IdleViewerController {
     for (const gid of supported) {
       const game = gamesById.get(gid);
       const selected = enabledSet.has(gid);
+      const src = lives.sources.find((s) => s.gameId === gid);
       const chip = document.createElement('button');
       chip.type = 'button';
       chip.className = `live-game-chip${selected ? ' is-selected' : ''}`;
       chip.setAttribute('aria-pressed', String(selected));
+      chip.style.setProperty('--chip-color', game?.accentColor ?? '#3b82f6');
       const dot = document.createElement('span');
       dot.className = 'live-game-chip-dot';
       dot.style.backgroundColor = game?.accentColor ?? '#3b82f6';
       const label = document.createElement('span');
       label.textContent = `${selected ? '✓ ' : ''}${game?.name ?? gid}`;
       chip.append(dot, label);
+      if (src && src.liveCount > 0) {
+        const count = document.createElement('span');
+        count.className = 'live-game-chip-count';
+        count.textContent = String(src.liveCount);
+        chip.appendChild(count);
+      }
       chip.addEventListener('click', () => this.toggleLiveEnabledGame(gid));
       this.livesGamesFilterChipsEl.appendChild(chip);
     }
@@ -1842,6 +1857,29 @@ class IdleViewerController {
     });
     this.btnLivesHeroRefresh.addEventListener('click', () => {
       this.runAction(this.api.livesDiscover(true), L`Erro ao atualizar lista de lives.`);
+    });
+
+    this.livesChannelsSearchEl.addEventListener('input', () => {
+      this.livesCatalogQuery = this.livesChannelsSearchEl.value.trim().toLowerCase();
+      if (this.state) this.renderLivesDiscoveryPanel(this.state.lives);
+    });
+
+    this.livesChannelsPlatformFilterEl.addEventListener('click', (event) => {
+      const btn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-platform-filter]');
+      if (!btn) return;
+      const next = btn.dataset.platformFilter;
+      if (next !== 'all' && next !== 'twitch' && next !== 'kick') return;
+      this.livesCatalogPlatform = next;
+      if (this.state) this.renderLivesDiscoveryPanel(this.state.lives);
+    });
+
+    this.livesChannelsSortEl.addEventListener('click', (event) => {
+      const btn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-sort]');
+      if (!btn) return;
+      const next = btn.dataset.sort;
+      if (next !== 'default' && next !== 'points') return;
+      this.livesCatalogSort = next;
+      if (this.state) this.renderLivesDiscoveryPanel(this.state.lives);
     });
 
     this.btnLivesAuthTwitch.addEventListener('click', () => {
@@ -3222,7 +3260,7 @@ class IdleViewerController {
       if (!panel) continue;
 
       const card = document.createElement('div');
-      card.className = 'live-running-card';
+      card.className = `live-running-card live-running-card--${panel.platform}`;
 
       const top = document.createElement('div');
       top.className = 'live-running-card-top';
@@ -3303,6 +3341,7 @@ class IdleViewerController {
   }
 
   private renderLivesDiscoveryPanel(lives: LivesSnapshot): void {
+    const gamesById = new Map((this.state?.config.games ?? []).map((g) => [g.id, g]));
     this.livesSourcesListEl.textContent = '';
     if (lives.sources.length === 0) {
       const activeIds = new Set((this.state?.config.games ?? []).map((g) => g.id));
@@ -3318,30 +3357,45 @@ class IdleViewerController {
       for (const item of defaults) {
         const card = document.createElement('div');
         card.className = 'live-source-card';
+        const gameColor = gamesById.get(item.id)?.accentColor;
+        if (gameColor) card.style.setProperty('--source-color', gameColor);
         const top = document.createElement('div');
         top.className = 'live-source-card-top';
+        const titleWrap = document.createElement('span');
+        titleWrap.className = 'live-source-title';
+        const dot = document.createElement('span');
+        dot.className = 'live-source-dot';
         const name = document.createElement('span');
         name.className = 'live-source-name';
         name.textContent = item.name;
+        titleWrap.append(dot, name);
         const badge = document.createElement('span');
         badge.className = 'live-source-badge';
         badge.textContent = L`Pronto`;
-        top.append(name, badge);
+        top.append(titleWrap, badge);
         const msg = document.createElement('div');
         msg.className = 'live-source-msg';
         msg.textContent = item.msg;
+        msg.title = item.msg;
         card.append(top, msg);
         this.livesSourcesListEl.appendChild(card);
       }
     } else {
       for (const src of lives.sources) {
         const card = document.createElement('div');
-        card.className = 'live-source-card';
+        card.className = `live-source-card${src.liveCount > 0 ? ' has-live' : ''}`;
+        const gameColor = gamesById.get(src.gameId)?.accentColor;
+        if (gameColor) card.style.setProperty('--source-color', gameColor);
         const top = document.createElement('div');
         top.className = 'live-source-card-top';
+        const titleWrap = document.createElement('span');
+        titleWrap.className = 'live-source-title';
+        const dot = document.createElement('span');
+        dot.className = 'live-source-dot';
         const name = document.createElement('span');
         name.className = 'live-source-name';
         name.textContent = src.gameName;
+        titleWrap.append(dot, name);
         const badge = document.createElement('span');
         badge.className =
           src.liveCount > 0
@@ -3359,10 +3413,11 @@ class IdleViewerController {
                 : src.status === 'waiting-game'
                   ? L`Abrir jogo`
                   : L`Indisponível`;
-        top.append(name, badge);
+        top.append(titleWrap, badge);
         const msg = document.createElement('div');
         msg.className = 'live-source-msg';
         msg.textContent = src.message ?? '';
+        msg.title = src.message ?? '';
         card.append(top, msg);
         this.livesSourcesListEl.appendChild(card);
       }
@@ -3378,6 +3433,32 @@ class IdleViewerController {
       this.livesLastUpdatedEl.textContent = '';
     }
 
+    // Update localized filter/sort controls in the Channels section header
+    this.livesChannelsSearchEl.placeholder = L`Filtrar canal ou jogo...`;
+    for (const btn of this.livesChannelsPlatformFilterEl.querySelectorAll<HTMLButtonElement>('[data-platform-filter]')) {
+      const value = btn.dataset.platformFilter;
+      if (value === 'all') btn.textContent = L`Todas`;
+      const active = value === this.livesCatalogPlatform;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+    for (const btn of this.livesChannelsSortEl.querySelectorAll<HTMLButtonElement>('[data-sort]')) {
+      const value = btn.dataset.sort;
+      if (value === 'default') btn.textContent = L`Mais viewers`;
+      if (value === 'points') btn.textContent = L`Mais pontos`;
+      const active = value === this.livesCatalogSort;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+
+    const totalLive = lives.discoveredChannels.filter((c) => c.live === true).length;
+    if (lives.discoveredChannels.length > 0) {
+      this.livesChannelsCountEl.textContent = L`${totalLive} ao vivo`;
+      this.livesChannelsCountEl.classList.remove('hidden');
+    } else {
+      this.livesChannelsCountEl.classList.add('hidden');
+    }
+
     this.livesChannelsGridEl.textContent = '';
     if (lives.discoveredChannels.length === 0) {
       const note = document.createElement('div');
@@ -3388,54 +3469,111 @@ class IdleViewerController {
       return;
     }
 
-    for (const channel of lives.discoveredChannels) {
-      this.livesChannelsGridEl.appendChild(this.buildDiscoveredChannelCard(channel));
+    const q = this.livesCatalogQuery;
+    let visibleChannels = lives.discoveredChannels.filter((channel) => {
+      if (this.livesCatalogPlatform !== 'all' && channel.platform !== this.livesCatalogPlatform) {
+        return false;
+      }
+      if (!q) return true;
+      if (channel.name.toLowerCase().includes(q) || channel.slug.toLowerCase().includes(q)) {
+        return true;
+      }
+      return channel.gameIds.some((gid) => {
+        const gName = gamesById.get(gid)?.name?.toLowerCase() ?? gid.toLowerCase();
+        return gName.includes(q);
+      });
+    });
+
+    if (this.livesCatalogSort === 'points') {
+      visibleChannels = [...visibleChannels].sort((a, b) => {
+        const aLive = a.live === true ? 1 : 0;
+        const bLive = b.live === true ? 1 : 0;
+        if (aLive !== bLive) return bLive - aLive;
+        const aPts = typeof a.points === 'number' ? a.points : -1;
+        const bPts = typeof b.points === 'number' ? b.points : -1;
+        if (aPts !== bPts) return bPts - aPts;
+        return (b.viewers ?? -1) - (a.viewers ?? -1);
+      });
+    }
+
+    if (visibleChannels.length === 0) {
+      const note = document.createElement('div');
+      note.className = 'live-empty-note';
+      note.textContent = L`Nenhum canal corresponde ao filtro atual.`;
+      this.livesChannelsGridEl.appendChild(note);
+      return;
+    }
+
+    const openSet = new Set(lives.openChannelIds);
+    for (const channel of visibleChannels) {
+      this.livesChannelsGridEl.appendChild(
+        this.buildDiscoveredChannelCard(channel, openSet.has(channel.id), lives.redeemThresholds),
+      );
     }
   }
 
-  private buildDiscoveredChannelCard(channel: LiveChannel): HTMLElement {
+  private buildDiscoveredChannelCard(
+    channel: LiveChannel,
+    isOpen: boolean,
+    redeemThresholds: Record<LivePlatform, number>,
+  ): HTMLElement {
     const realGames = channel.gameIds.filter((gid) => gid !== 'manual');
     const isMultiGame = realGames.length >= 2;
+    const isLive = channel.live === true;
     const card = document.createElement('div');
-    card.className = 'live-channel-card';
-    if (channel.live === true) card.classList.add('is-live');
+    card.className = `live-channel-card live-channel-card--${channel.platform}`;
+    if (isLive) card.classList.add('is-live');
+    if (isOpen) card.classList.add('is-open');
     if (isMultiGame) card.classList.add('is-multi-game');
 
     const top = document.createElement('div');
     top.className = 'live-channel-card-top';
+
+    const identity = document.createElement('div');
+    identity.className = 'live-channel-identity';
+
+    const dot = document.createElement('span');
+    dot.className = isLive ? 'live-indicator-dot is-live' : 'live-indicator-dot';
+    dot.setAttribute('aria-hidden', 'true');
 
     const name = document.createElement('span');
     name.className = 'live-channel-name';
     name.textContent = channel.name;
     name.title = channel.url;
 
+    identity.append(dot, name);
+    if (isOpen) {
+      const openBadge = document.createElement('span');
+      openBadge.className = 'live-open-badge';
+      openBadge.textContent = L`Aberta`;
+      identity.appendChild(openBadge);
+    }
+
     const plat = document.createElement('span');
     plat.className = `live-platform-pill live-platform-pill--${channel.platform}`;
     plat.textContent = channel.platform === 'twitch' ? 'Twitch' : 'Kick';
 
-    top.append(name, plat);
+    top.append(identity, plat);
 
     const meta = document.createElement('div');
     meta.className = 'live-channel-meta';
 
-    if (channel.live === true) {
-      const livePill = document.createElement('span');
-      livePill.className = 'live-status-pill live-status-pill--online';
-      livePill.textContent =
-        typeof channel.viewers === 'number' ? L`AO VIVO · ${channel.viewers}` : L`AO VIVO`;
-      meta.appendChild(livePill);
+    const tags = document.createElement('div');
+    tags.className = 'live-channel-tags';
+
+    if (isLive) {
+      const liveText = document.createElement('span');
+      liveText.className = 'live-viewers-chip';
+      liveText.textContent =
+        typeof channel.viewers === 'number'
+          ? L`AO VIVO · ${channel.viewers.toLocaleString(this.currentLanguage)}`
+          : L`AO VIVO`;
+      tags.appendChild(liveText);
     } else if (channel.live === false) {
       const offPill = document.createElement('span');
       offPill.className = 'live-status-pill live-status-pill--offline';
       offPill.textContent = 'Offline';
-      meta.appendChild(offPill);
-    }
-
-    if (typeof channel.points === 'number') {
-      const pointsPill = document.createElement('span');
-      pointsPill.className = 'live-status-pill live-status-pill--points';
-      pointsPill.textContent = `${channel.points} pts`;
-      meta.appendChild(pointsPill);
+      tags.appendChild(offPill);
     }
 
     if (isMultiGame) {
@@ -3443,11 +3581,29 @@ class IdleViewerController {
       multiPill.className = 'live-multi-game-pill';
       multiPill.textContent = L`★ ${realGames.length} jogos`;
       multiPill.title = L`Parceiro em ${realGames.length} jogos ao mesmo tempo`;
-      meta.appendChild(multiPill);
+      tags.appendChild(multiPill);
     }
 
     for (const gid of channel.gameIds) {
-      meta.appendChild(createGameBadgePill(gid));
+      tags.appendChild(createGameBadgePill(gid));
+    }
+
+    meta.appendChild(tags);
+
+    if (typeof channel.points === 'number') {
+      const threshold = redeemThresholds[channel.platform] ?? 300;
+      const redeemReady = channel.points >= threshold;
+      const pointsPill = document.createElement('span');
+      pointsPill.className = redeemReady
+        ? 'live-points-badge is-redeem-ready'
+        : channel.points === 0
+          ? 'live-points-badge is-zero'
+          : 'live-points-badge';
+      pointsPill.textContent = `${redeemReady ? '★ ' : ''}${channel.points.toLocaleString(this.currentLanguage)} pts`;
+      if (redeemReady) {
+        pointsPill.title = L`Pronto para resgatar (≥ ${threshold} pts)`;
+      }
+      meta.appendChild(pointsPill);
     }
 
     const actions = document.createElement('div');
@@ -3455,10 +3611,18 @@ class IdleViewerController {
 
     const openBtn = document.createElement('button');
     openBtn.type = 'button';
-    openBtn.className = channel.live === true ? 'btn btn-live-cta' : 'btn btn-secondary';
-    openBtn.textContent = L`Abrir Live`;
+    openBtn.className = isOpen
+      ? 'btn live-open-btn is-open'
+      : isLive
+        ? 'btn live-open-btn is-live'
+        : 'btn live-open-btn';
+    openBtn.textContent = isOpen ? L`Focar live` : L`Abrir Live`;
     openBtn.addEventListener('click', () => {
-      this.runAction(this.api.livesOpenChannelById(channel.id));
+      if (isOpen) {
+        this.runAction(this.api.livesSetFocused(channel.id));
+      } else {
+        this.runAction(this.api.livesOpenChannelById(channel.id));
+      }
     });
 
     const externalBtn = document.createElement('button');

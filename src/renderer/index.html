@@ -276,41 +276,64 @@
           </div>
         </div>
 
-        <form id="lives-add-form" class="lives-add-form lives-add-form--catalog" novalidate>
-          <select id="lives-add-platform" class="lives-select" aria-label="Plataforma do canal">
-            <option value="twitch">Twitch</option>
-            <option value="kick">Kick</option>
-          </select>
-          <input
-            id="lives-add-input"
-            type="text"
-            class="lives-input"
-            placeholder="Abrir canal manual ou URL (ex: twitch.tv/canal ou kick.com/canal)"
-            autocomplete="off"
-          />
-          <button id="btn-lives-add-submit" type="submit" class="btn btn-primary btn-sm" title="Abrir canal na aba Lives">
-            + Abrir canal
-          </button>
-        </form>
-
-        <div class="lives-games-filter-bar" id="lives-games-filter-bar">
-          <div class="lives-games-filter-head">
-            <span id="lives-games-filter-heading" class="lives-games-filter-heading">
-              🎯 Jogos incluídos ao carregar lives (salvo no perfil):
-            </span>
-            <div class="lives-games-filter-quick">
-              <button id="btn-lives-games-all" type="button" class="btn btn-ghost btn-sm">Todos</button>
-              <button id="btn-lives-games-none" type="button" class="btn btn-ghost btn-sm">Nenhum</button>
+        <div class="lives-controls-deck">
+          <div class="lives-games-filter-bar" id="lives-games-filter-bar">
+            <div class="lives-games-filter-head">
+              <span id="lives-games-filter-heading" class="lives-games-filter-heading">
+                🎯 Jogos incluídos ao carregar lives (salvo no perfil):
+              </span>
+              <div class="lives-games-filter-quick">
+                <button id="btn-lives-games-all" type="button" class="btn btn-ghost btn-sm">Todos</button>
+                <button id="btn-lives-games-none" type="button" class="btn btn-ghost btn-sm">Nenhum</button>
+              </div>
             </div>
+            <div id="lives-games-filter-chips" class="lives-games-filter-chips"></div>
           </div>
-          <div id="lives-games-filter-chips" class="lives-games-filter-chips"></div>
+
+          <form id="lives-add-form" class="lives-add-form lives-add-form--catalog" novalidate>
+            <select id="lives-add-platform" class="lives-select" aria-label="Plataforma do canal">
+              <option value="twitch">Twitch</option>
+              <option value="kick">Kick</option>
+            </select>
+            <input
+              id="lives-add-input"
+              type="text"
+              class="lives-input"
+              placeholder="Abrir canal manual ou URL (ex: twitch.tv/canal ou kick.com/canal)"
+              autocomplete="off"
+            />
+            <button id="btn-lives-add-submit" type="submit" class="btn btn-primary btn-sm" title="Abrir canal na aba Lives">
+              + Abrir canal
+            </button>
+          </form>
         </div>
 
         <div class="lives-sources-row" id="lives-sources-list"></div>
 
         <div class="lives-channels-section">
           <div class="lives-channels-header">
-            <h3 id="lives-channels-title">Canais parceiros e favoritos</h3>
+            <div class="lives-channels-title-wrap">
+              <h3 id="lives-channels-title">Canais parceiros e favoritos</h3>
+              <span id="lives-channels-count" class="lives-channels-count hidden"></span>
+            </div>
+            <div class="lives-channels-tools">
+              <input
+                id="lives-channels-search"
+                type="search"
+                class="lives-channels-search"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <div id="lives-channels-platform-filter" class="lives-segmented" role="group">
+                <button type="button" class="lives-seg-btn is-active" data-platform-filter="all" aria-pressed="true"></button>
+                <button type="button" class="lives-seg-btn" data-platform-filter="twitch" aria-pressed="false">Twitch</button>
+                <button type="button" class="lives-seg-btn" data-platform-filter="kick" aria-pressed="false">Kick</button>
+              </div>
+              <div id="lives-channels-sort" class="lives-segmented" role="group">
+                <button type="button" class="lives-seg-btn is-active" data-sort="default" aria-pressed="true"></button>
+                <button type="button" class="lives-seg-btn" data-sort="points" aria-pressed="false"></button>
+              </div>
+            </div>
           </div>
           <div id="lives-channels-grid" class="lives-channels-grid"></div>
         </div>
