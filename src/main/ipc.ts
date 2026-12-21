@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import { app, dialog, ipcMain, type IpcMainInvokeEvent, type WebContents } from 'electron';
 import { isValidHttpUrl, sanitizeConfigForExport, validateAndNormalizeConfig } from '../config/store';
 import { ACCOUNT_RULES_CHECKED_AT, accountLimitFor, GAME_CATALOG, type GameCatalog } from '../shared/catalog';
+import { parseChangelogMarkdown, type ChangelogPayload } from '../shared/changelog';
 import { isHunteraGame } from '../shared/huntera';
 import { isMisterFcGame } from '../shared/misterfc';
 import {
@@ -524,6 +525,37 @@ export function registerIpc(
   handle(IPC_CHANNELS.updateCheck, (manual) => updater.checkForUpdates(manual !== false));
   handle(IPC_CHANNELS.updateInstall, () => updater.installUpdate());
   handle(IPC_CHANNELS.updateOpenRelease, () => updater.openReleasePage());
+
+  handle(IPC_CHANNELS.getChangelog, async (): Promise<ChangelogPayload> => {
+    const candidates = [
+      path.join(app.getAppPath(), 'dist', 'CHANGELOG.md'),
+      path.join(app.getAppPath(), 'CHANGELOG.md'),
+      path.resolve(__dirname, '..', 'CHANGELOG.md'),
+      path.resolve(__dirname, '..', '..', 'CHANGELOG.md'),
+    ];
+    let markdown = '';
+    for (const file of candidates) {
+      try {
+        markdown = await fs.readFile(file, 'utf8');
+        if (markdown.trim()) break;
+      } catch {
+        // try next bundled path
+      }
+    }
+    return {
+      currentVersion: app.getVersion(),
+      entries: markdown ? parseChangelogMarkdown(markdown) : [],
+    };
+  });
+
+  state(IPC_CHANNELS.markChangelogSeen, (version) => {
+    requireValid(isText(version), L`Versão inválida`);
+    const clean = version.trim().replace(/^v/i, '');
+    requireValid(/^\d+\.\d+\.\d+$/.test(clean), L`Versão inválida`);
+    const current = config();
+    if (current.lastSeenChangelogVersion === clean) return;
+    save({ ...current, lastSeenChangelogVersion: clean });
+  });
 
   handle(IPC_CHANNELS.extInstallArchive, () => extensions.installFromArchive());
   handle(IPC_CHANNELS.extInstallFolder, () => extensions.installFromFolder());

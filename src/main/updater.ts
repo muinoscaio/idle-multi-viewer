@@ -127,7 +127,7 @@ export class AppUpdater {
           latestVersion,
           status: 'available',
           releaseUrl,
-          releaseNotes: typeof data.body === 'string' ? data.body.trim().slice(0, 1200) : null,
+          releaseNotes: typeof data.body === 'string' ? data.body.trim().slice(0, 6000) : null,
           assetName: asset?.name ?? null,
           downloadPercent: 0,
           error: null,

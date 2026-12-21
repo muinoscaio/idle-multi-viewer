@@ -182,6 +182,7 @@ export const MESSAGES: Readonly<Record<string, readonly [en: string, es: string]
   "Abrir no navegador padrão": ["Open in default browser", "Abrir en el navegador predeterminado"],
   "Copiar endereço": ["Copy address", "Copiar dirección"],
   "Recarregar": ["Reload", "Recargar"],
+  "Versão inválida": ["Invalid version", "Versión no válida"],
   "Canal inválido para abrir no navegador.": ["Invalid channel to open in the browser.", "Canal no válido para abrir en el navegador."],
   "Google bloqueou login novo no app — use e-mail/senha ou selecione um perfil já logado em \"Sessão\".": ["Google blocked a new sign-in in the app — use email/password or pick a signed-in profile under \"Session\".", "Google bloqueó un nuevo inicio de sesión en la app — usa correo/contraseña o elige un perfil con sesión iniciada en \"Sesión\"."],
   "Nenhum jogo marcado para carregar lives neste perfil. Marque ao menos 1 jogo em \"Jogos das lives\".": ["No games are selected to load streams in this profile. Select at least 1 game under \"Stream games\".", "No hay juegos marcados para cargar directos en este perfil. Marca al menos 1 juego en \"Juegos de los directos\"."],

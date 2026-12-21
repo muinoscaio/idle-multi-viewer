@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 import type { GameCatalog } from '../shared/catalog';
+import type { ChangelogPayload } from '../shared/changelog';
 import type { InstalledExtensionInfo } from '../shared/extensions';
 import type { DetectedBrowserProfile } from '../shared/external-browser';
 import type { DetectedProfileAccounts } from '../shared/profile-accounts';
@@ -97,6 +98,8 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   updateCheck: 'idle-viewer:update-check',
   updateInstall: 'idle-viewer:update-install',
   updateOpenRelease: 'idle-viewer:update-open-release',
+  getChangelog: 'idle-viewer:get-changelog',
+  markChangelogSeen: 'idle-viewer:mark-changelog-seen',
   extInstallArchive: 'idle-viewer:ext-install-archive',
   extInstallFolder: 'idle-viewer:ext-install-folder',
   extToggle: 'idle-viewer:ext-toggle',
@@ -397,6 +400,14 @@ const api: IdleViewerApi = {
 
   openUpdateReleasePage(): Promise<void> {
     return ipcRenderer.invoke(IPC_CHANNELS.updateOpenRelease);
+  },
+
+  getChangelog(): Promise<ChangelogPayload> {
+    return ipcRenderer.invoke(IPC_CHANNELS.getChangelog);
+  },
+
+  markChangelogSeen(version: string): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.markChangelogSeen, version);
   },
 
   installExtensionArchive(): Promise<InstalledExtensionInfo | null> {

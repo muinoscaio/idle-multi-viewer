@@ -95,6 +95,8 @@ export interface AppConfig {
    * Tabs left out keep the default (see resolveTabShortcuts).
    */
   tabShortcuts?: Record<string, string | null>;
+  /** Last app version whose in-app changelog the user has seen (auto-opens on upgrade). */
+  lastSeenChangelogVersion?: string;
 }
 
 export interface PanelRect {

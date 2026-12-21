@@ -1,4 +1,5 @@
 import type { GameCatalog } from './catalog';
+import type { ChangelogPayload } from './changelog';
 import type { InstalledExtensionInfo } from './extensions';
 import type { DetectedBrowserProfile } from './external-browser';
 import type { HunteraEcoAlertsConfig } from './huntera';
@@ -93,6 +94,8 @@ export const IPC_CHANNELS = {
   updateCheck: 'idle-viewer:update-check',
   updateInstall: 'idle-viewer:update-install',
   updateOpenRelease: 'idle-viewer:update-open-release',
+  getChangelog: 'idle-viewer:get-changelog',
+  markChangelogSeen: 'idle-viewer:mark-changelog-seen',
   extInstallArchive: 'idle-viewer:ext-install-archive',
   extInstallFolder: 'idle-viewer:ext-install-folder',
   extToggle: 'idle-viewer:ext-toggle',
@@ -199,6 +202,8 @@ export interface IdleViewerApi {
   checkForUpdates(manual?: boolean): Promise<UpdateSnapshot>;
   installUpdate(): Promise<UpdateSnapshot>;
   openUpdateReleasePage(): Promise<void>;
+  getChangelog(): Promise<ChangelogPayload>;
+  markChangelogSeen(version: string): Promise<ViewerStateSnapshot>;
   installExtensionArchive(): Promise<InstalledExtensionInfo | null>;
   installExtensionFolder(): Promise<InstalledExtensionInfo | null>;
   toggleExtension(slug: string, enabled: boolean): Promise<ViewerStateSnapshot>;

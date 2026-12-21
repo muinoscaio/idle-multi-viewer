@@ -2,6 +2,7 @@ import type { DetectedBrowserProfile } from '../shared/external-browser.js';
 import type { HunteraEcoProfileSnapshot } from '../shared/huntera.js';
 import type { MisterFcEcoProfileSnapshot } from '../shared/misterfc.js';
 import type { IdleViewerApi } from '../shared/ipc.js';
+import type { ChangelogPayload } from '../shared/changelog.js';
 import type { DetectedProfileAccounts } from '../shared/profile-accounts.js';
 import type {
   LiveChannel,
@@ -497,7 +498,21 @@ class IdleViewerController {
 
   private readonly modalEl = getRequiredElement<HTMLElement>('settings-modal');
   private readonly modalBackdropEl = getRequiredElement<HTMLElement>('modal-backdrop');
-  private readonly modalAppVersionEl = getRequiredElement<HTMLElement>('modal-app-version');
+  private readonly modalAppVersionEl = getRequiredElement<HTMLButtonElement>('modal-app-version');
+  private readonly changelogModalEl = getRequiredElement<HTMLElement>('changelog-modal');
+  private readonly changelogModalBackdropEl = getRequiredElement<HTMLElement>('changelog-modal-backdrop');
+  private readonly changelogModalTitleEl = getRequiredElement<HTMLElement>('changelog-modal-title');
+  private readonly changelogModalVersionEl = getRequiredElement<HTMLElement>('changelog-modal-version');
+  private readonly changelogUpdateBannerEl = getRequiredElement<HTMLElement>('changelog-update-banner');
+  private readonly changelogEntriesEl = getRequiredElement<HTMLElement>('changelog-entries');
+  private readonly btnChangelogCheckUpdates = getRequiredElement<HTMLButtonElement>('btn-changelog-check-updates');
+  private readonly btnChangelogClose = getRequiredElement<HTMLButtonElement>('btn-changelog-close');
+  private readonly btnChangelogGithub = getRequiredElement<HTMLButtonElement>('btn-changelog-github');
+  private readonly btnChangelogDone = getRequiredElement<HTMLButtonElement>('btn-changelog-done');
+  private changelogModalOpen = false;
+  private changelogPayload: ChangelogPayload | null = null;
+  private changelogAutoChecked = false;
+  private changelogJustUpdated = false;
   private readonly btnCheckUpdates = getRequiredElement<HTMLButtonElement>('btn-check-updates');
   private readonly btnModalClose = getRequiredElement<HTMLButtonElement>('btn-modal-close');
   private readonly modalTabGames = getRequiredElement<HTMLButtonElement>('modal-tab-games');
@@ -851,6 +866,238 @@ class IdleViewerController {
     this.livesGamesModalEl.classList.add('hidden');
     if (this.state?.modalOpen) {
       await this.api.setModalOpen(false);
+    }
+  }
+
+  private renderFormattedInlineText(container: HTMLElement, text: string): void {
+    const tokenRe = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+    let last = 0;
+    for (const match of text.matchAll(tokenRe)) {
+      const idx = match.index ?? 0;
+      if (idx > last) {
+        container.appendChild(document.createTextNode(text.slice(last, idx)));
+      }
+      const token = match[0];
+      if (token.startsWith('**') && token.endsWith('**')) {
+        const strong = document.createElement('strong');
+        this.renderFormattedInlineText(strong, token.slice(2, -2));
+        container.appendChild(strong);
+      } else if (token.startsWith('`') && token.endsWith('`')) {
+        const code = document.createElement('code');
+        code.textContent = token.slice(1, -1);
+        container.appendChild(code);
+      }
+      last = idx + token.length;
+    }
+    if (last < text.length) {
+      container.appendChild(document.createTextNode(text.slice(last)));
+    }
+  }
+
+  private parseReleaseNotesBlocks(markdown: string): Array<{ heading: string | null; items: string[] }> {
+    const sections: Array<{ heading: string | null; items: string[] }> = [];
+    let current: { heading: string | null; items: string[] } | null = null;
+    const ensure = (heading: string | null) => {
+      if (!current || (heading !== null && current.heading !== heading)) {
+        current = { heading, items: [] };
+        sections.push(current);
+      }
+      return current;
+    };
+    const clean = (raw: string) => raw.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').trim();
+    for (const rawLine of markdown.replace(/\r\n/g, '\n').split('\n')) {
+      const trimmed = rawLine.trim();
+      if (!trimmed || trimmed === '---') continue;
+      const h = /^#{2,4}\s+(.+)$/.exec(trimmed);
+      if (h) {
+        const heading = clean(h[1]);
+        if (heading) {
+          current = { heading, items: [] };
+          sections.push(current);
+        }
+        continue;
+      }
+      const b = /^[-*•]\s+(.+)$/.exec(trimmed);
+      const text = clean(b ? b[1] : trimmed);
+      if (text) ensure(current?.heading ?? null).items.push(text);
+    }
+    return sections.filter((s) => s.items.length > 0);
+  }
+
+  private async openChangelogModal(justUpdated = false): Promise<void> {
+    if (!this.state) return;
+    this.changelogJustUpdated = justUpdated;
+    this.changelogModalOpen = true;
+    this.changelogModalEl.classList.remove('hidden');
+    await this.api.setModalOpen(true);
+    if (!this.changelogPayload) {
+      try {
+        this.changelogPayload = await this.api.getChangelog();
+      } catch {
+        this.changelogPayload = {
+          currentVersion: this.state.update.currentVersion,
+          entries: [],
+        };
+      }
+    }
+    if (this.state) {
+      this.renderChangelogModal(this.state);
+      const cur = this.state.update.currentVersion;
+      if (this.state.config.lastSeenChangelogVersion !== cur) {
+        void this.api.markChangelogSeen(cur).catch(() => {});
+      }
+    }
+  }
+
+  private async closeChangelogModal(): Promise<void> {
+    this.changelogModalOpen = false;
+    this.changelogJustUpdated = false;
+    this.changelogModalEl.classList.add('hidden');
+    if (this.state?.modalOpen) {
+      await this.api.setModalOpen(false);
+    }
+  }
+
+  private renderChangelogModal(state: ViewerStateSnapshot): void {
+    const tr = this.tr();
+    const update = state.update;
+    const currentVer = update.currentVersion;
+
+    this.changelogModalTitleEl.textContent = this.changelogJustUpdated
+      ? L`Atualizado para v${currentVer}`
+      : L`Novidades e Changelog`;
+    this.changelogModalVersionEl.textContent = `v${currentVer}`;
+    this.btnChangelogGithub.textContent = L`Ver no GitHub`;
+    this.btnChangelogDone.textContent = L`Fechar`;
+    this.btnChangelogCheckUpdates.disabled =
+      update.status === 'checking' || update.status === 'downloading';
+    this.btnChangelogCheckUpdates.textContent =
+      update.status === 'checking'
+        ? tr.checkUpdatesChecking
+        : update.status === 'downloading'
+          ? tr.checkUpdatesDownloading(update.downloadPercent)
+          : tr.checkUpdatesBtn;
+
+    const hasIncoming =
+      (update.status === 'available' ||
+        update.status === 'downloading' ||
+        update.status === 'ready') &&
+      Boolean(update.latestVersion);
+
+    this.changelogUpdateBannerEl.textContent = '';
+    this.changelogUpdateBannerEl.classList.toggle('hidden', !hasIncoming);
+    if (hasIncoming && update.latestVersion) {
+      const top = document.createElement('div');
+      top.className = 'changelog-update-banner-head';
+
+      const title = document.createElement('div');
+      title.className = 'changelog-update-banner-title';
+      title.textContent = L`Nova versão disponível: v${update.latestVersion}`;
+
+      const actionBtn = document.createElement('button');
+      actionBtn.type = 'button';
+      actionBtn.className = 'btn btn-primary btn-sm';
+      actionBtn.disabled = update.status === 'downloading';
+      actionBtn.textContent =
+        update.status === 'downloading'
+          ? L`Baixando v${update.latestVersion} (${update.downloadPercent}%)`
+          : update.status === 'ready'
+            ? L`Instalar v${update.latestVersion} e reiniciar`
+            : L`Baixar e atualizar para v${update.latestVersion}`;
+      actionBtn.addEventListener('click', () => {
+        this.runAction(this.api.installUpdate(), L`Erro ao iniciar atualização.`);
+      });
+
+      top.append(title, actionBtn);
+      this.changelogUpdateBannerEl.appendChild(top);
+
+      if (update.releaseNotes) {
+        const notesWrap = document.createElement('div');
+        notesWrap.className = 'changelog-sections';
+        for (const sec of this.parseReleaseNotesBlocks(update.releaseNotes)) {
+          const secEl = document.createElement('div');
+          secEl.className = 'changelog-section';
+          if (sec.heading) {
+            const h4 = document.createElement('h4');
+            h4.textContent = sec.heading;
+            secEl.appendChild(h4);
+          }
+          const ul = document.createElement('ul');
+          for (const item of sec.items) {
+            const li = document.createElement('li');
+            this.renderFormattedInlineText(li, item);
+            ul.appendChild(li);
+          }
+          secEl.appendChild(ul);
+          notesWrap.appendChild(secEl);
+        }
+        this.changelogUpdateBannerEl.appendChild(notesWrap);
+      }
+    }
+
+    this.changelogEntriesEl.textContent = '';
+    const entries = this.changelogPayload?.entries ?? [];
+    if (entries.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'live-empty-note';
+      empty.textContent = L`Nenhum registro de versão encontrado.`;
+      this.changelogEntriesEl.appendChild(empty);
+      return;
+    }
+
+    for (const entry of entries) {
+      const isCurrent = entry.version === currentVer;
+      const card = document.createElement('article');
+      card.className = `changelog-entry${isCurrent ? ' is-current' : ''}`;
+
+      const head = document.createElement('div');
+      head.className = 'changelog-entry-head';
+
+      const verWrap = document.createElement('div');
+      verWrap.className = 'changelog-entry-ver-wrap';
+
+      const ver = document.createElement('span');
+      ver.className = 'changelog-entry-version';
+      ver.textContent = `v${entry.version}`;
+      verWrap.appendChild(ver);
+
+      if (isCurrent) {
+        const badge = document.createElement('span');
+        badge.className = 'changelog-current-badge';
+        badge.textContent = L`Versão atual`;
+        verWrap.appendChild(badge);
+      }
+
+      head.appendChild(verWrap);
+      if (entry.date) {
+        const dateEl = document.createElement('span');
+        dateEl.className = 'changelog-entry-date';
+        dateEl.textContent = entry.date;
+        head.appendChild(dateEl);
+      }
+      card.appendChild(head);
+
+      const sectionsWrap = document.createElement('div');
+      sectionsWrap.className = 'changelog-sections';
+      for (const sec of entry.sections) {
+        const secEl = document.createElement('div');
+        secEl.className = 'changelog-section';
+        if (sec.heading) {
+          const h4 = document.createElement('h4');
+          h4.textContent = sec.heading;
+          secEl.appendChild(h4);
+        }
+        const ul = document.createElement('ul');
+        for (const item of sec.items) {
+          const li = document.createElement('li');
+          this.renderFormattedInlineText(li, item);
+          ul.appendChild(li);
+        }
+        secEl.appendChild(ul);
+        sectionsWrap.appendChild(secEl);
+      }
+      card.appendChild(sectionsWrap);
+      this.changelogEntriesEl.appendChild(card);
     }
   }
 
@@ -1626,15 +1873,30 @@ class IdleViewerController {
     });
 
     this.btnTopUpdate.addEventListener('click', () => {
-      this.runAction(this.api.installUpdate(), L`Erro ao iniciar atualização.`);
+      this.runAction(this.openChangelogModal(false));
     });
 
     this.btnUpdateApp.addEventListener('click', () => {
-      const st = this.state?.update.status;
-      if (st === 'available' || st === 'ready') {
-        this.runAction(this.api.installUpdate(), L`Erro ao iniciar atualização.`);
-        return;
-      }
+      this.runAction(this.openChangelogModal(false));
+    });
+
+    this.modalAppVersionEl.addEventListener('click', () => {
+      this.runAction(this.openChangelogModal(false));
+    });
+
+    this.btnChangelogClose.addEventListener('click', () => {
+      this.runAction(this.closeChangelogModal());
+    });
+    this.btnChangelogDone.addEventListener('click', () => {
+      this.runAction(this.closeChangelogModal());
+    });
+    this.changelogModalBackdropEl.addEventListener('click', () => {
+      this.runAction(this.closeChangelogModal());
+    });
+    this.btnChangelogGithub.addEventListener('click', () => {
+      this.runAction(this.api.openUpdateReleasePage(), L`Erro ao abrir no navegador.`);
+    });
+    this.btnChangelogCheckUpdates.addEventListener('click', () => {
       this.runAction(
         this.api.checkForUpdates(true).then((info) => {
           if (info.status === 'available' && info.latestVersion) {
@@ -2202,6 +2464,9 @@ class IdleViewerController {
       } else if (this.timersModalOpen) {
         event.preventDefault();
         this.runAction(this.closeTimersModal());
+      } else if (this.changelogModalOpen) {
+        event.preventDefault();
+        this.runAction(this.closeChangelogModal());
       } else if (this.livesGamesModalOpen) {
         event.preventDefault();
         this.runAction(this.closeLivesGamesModal());
@@ -2576,13 +2841,27 @@ class IdleViewerController {
       !this.metricsModalOpen &&
       !this.hunteraAlertsModalOpen &&
       !this.timersModalOpen &&
-      !this.livesGamesModalOpen;
+      !this.livesGamesModalOpen &&
+      !this.changelogModalOpen;
     this.renderTimersButton(nextState);
     if (this.timersModalOpen) {
       this.renderTimersList(nextState);
     }
     if (this.livesGamesModalOpen || nextState.activeSection === 'lives') {
       this.renderLivesGamesFilter(nextState);
+    }
+    if (this.changelogModalOpen) {
+      this.renderChangelogModal(nextState);
+    }
+    if (!this.changelogAutoChecked && !nextState.modalOpen) {
+      this.changelogAutoChecked = true;
+      const cur = nextState.update.currentVersion;
+      const seen = nextState.config.lastSeenChangelogVersion;
+      if (!seen) {
+        void this.api.markChangelogSeen(cur).catch(() => {});
+      } else if (seen !== cur) {
+        void this.openChangelogModal(true);
+      }
     }
     if (showSettingsModal && !wasModalOpen) {
       if (!this.gameDraft || this.profileDrafts.length === 0) {
@@ -2801,6 +3080,7 @@ class IdleViewerController {
 
     const update = state.update;
     this.modalAppVersionEl.textContent = `v${update.currentVersion}`;
+    this.modalAppVersionEl.title = L`Ver histórico completo`;
     const hasUpdate =
       update.status === 'available' ||
       update.status === 'downloading' ||

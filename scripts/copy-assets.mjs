@@ -32,3 +32,8 @@ const iconSrc = path.join(rootDir, 'build', 'icon.png');
 if (fs.existsSync(iconSrc)) {
   fs.copyFileSync(iconSrc, path.join(assetsDistDir, 'icon.png'));
 }
+
+const changelogSrc = path.join(rootDir, 'CHANGELOG.md');
+if (fs.existsSync(changelogSrc)) {
+  fs.copyFileSync(changelogSrc, path.join(rootDir, 'dist', 'CHANGELOG.md'));
+}

@@ -765,7 +765,7 @@
               <button type="button" class="lang-pill" data-lang-choice="en" aria-pressed="false" title="English">EN</button>
               <button type="button" class="lang-pill" data-lang-choice="es" aria-pressed="false" title="Español">ES</button>
             </div>
-            <span id="modal-app-version" class="modal-version-pill">v1.4.0</span>
+            <button id="modal-app-version" type="button" class="modal-version-pill modal-version-pill--btn">v1.4.0</button>
             <button
               id="btn-check-updates"
               type="button"
@@ -1335,6 +1335,44 @@
             </div>
             <button id="btn-lives-games-modal-done" type="button" class="btn btn-primary btn-sm">Concluir</button>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <div
+      id="changelog-modal"
+      class="modal hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="changelog-modal-title"
+    >
+      <div class="modal-backdrop" id="changelog-modal-backdrop"></div>
+      <div class="modal-dialog changelog-dialog">
+        <div class="modal-header">
+          <div class="changelog-modal-head-left">
+            <h2 id="changelog-modal-title"></h2>
+            <span id="changelog-modal-version" class="modal-version-pill"></span>
+          </div>
+          <div class="modal-header-right">
+            <button id="btn-changelog-check-updates" type="button" class="btn btn-secondary btn-sm"></button>
+            <button
+              id="btn-changelog-close"
+              type="button"
+              class="modal-close-btn"
+              title="Fechar (Esc)"
+              aria-label="Fechar"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+        <div class="modal-body changelog-modal-body">
+          <div id="changelog-update-banner" class="changelog-update-banner hidden"></div>
+          <div id="changelog-entries" class="changelog-entries"></div>
+        </div>
+        <div class="changelog-modal-footer">
+          <button id="btn-changelog-github" type="button" class="btn btn-ghost btn-sm"></button>
+          <button id="btn-changelog-done" type="button" class="btn btn-primary btn-sm"></button>
         </div>
       </div>
     </div>

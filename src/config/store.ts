@@ -574,6 +574,12 @@ export function validateAndNormalizeConfig(raw: unknown): AppConfig {
   if (language !== undefined) {
     result.language = language;
   }
+  if (typeof raw.lastSeenChangelogVersion === 'string') {
+    const cleanVer = raw.lastSeenChangelogVersion.trim().replace(/^v/i, '');
+    if (/^\d+\.\d+\.\d+$/.test(cleanVer)) {
+      result.lastSeenChangelogVersion = cleanVer;
+    }
+  }
   if (raw.lives !== undefined) {
     result.lives = normalizeLivesConfig(raw.lives, validProfileIds);
   }

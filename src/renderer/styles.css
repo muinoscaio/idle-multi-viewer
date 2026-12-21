@@ -2678,7 +2678,7 @@ select:focus-visible {
 
 .lives-running-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
   gap: 12px;
 }
 
@@ -2769,9 +2769,190 @@ select:focus-visible {
 }
 
 .live-running-card-actions .btn {
-  flex: 1;
-  height: 28px;
+  flex: 1 1 auto;
+  min-width: 112px;
+  height: 30px;
+  padding: 0 10px;
   font-size: 12px;
+  white-space: nowrap;
+}
+
+.live-running-card-actions .panel-btn {
+  width: 28px;
+  height: 30px;
+  flex-shrink: 0;
+}
+
+/* In-app Changelog & What's New Modal */
+.modal-version-pill--btn {
+  cursor: pointer;
+  font: inherit;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.modal-version-pill--btn:hover {
+  border-color: var(--accent-border);
+  background-color: var(--accent-soft);
+  color: var(--accent);
+}
+
+.changelog-dialog {
+  width: min(760px, calc(100vw - 40px));
+  max-height: calc(100vh - 72px);
+  display: flex;
+  flex-direction: column;
+}
+
+.changelog-modal-head-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.changelog-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  padding: 16px 20px;
+}
+
+.changelog-update-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background-color: color-mix(in srgb, var(--ok-bg) 70%, var(--surface));
+  border: 1px solid var(--ok-border);
+}
+
+.changelog-update-banner-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.changelog-update-banner-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ok);
+}
+
+.changelog-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.changelog-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.changelog-entry.is-current {
+  border-color: color-mix(in srgb, var(--accent-border) 75%, var(--border));
+  background-color: color-mix(in srgb, var(--accent-soft) 24%, var(--surface));
+}
+
+.changelog-entry-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+}
+
+.changelog-entry-ver-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.changelog-entry-version {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.changelog-current-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background-color: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent-border) 65%, transparent);
+  color: var(--accent);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.changelog-entry-date {
+  font-size: 11.5px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.changelog-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.changelog-section h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.changelog-section ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.changelog-section li {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.changelog-section li strong {
+  color: var(--text);
+}
+
+.changelog-section li code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background-color: var(--surface-elevated);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.changelog-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  background-color: var(--surface-subtle);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
 
 /* ==========================================================================
