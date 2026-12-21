@@ -1875,6 +1875,180 @@ select:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+/* Multi-account Twitch/Kick switcher inside Central de Lives */
+.lives-accounts-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.lives-accounts-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  flex-wrap: wrap;
+}
+
+.lives-accounts-heading-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 4px 10px;
+  flex-wrap: wrap;
+}
+
+.lives-accounts-heading {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.lives-accounts-hint {
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+
+.lives-accounts-auth-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lives-accounts-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.live-account-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background-color: var(--surface-elevated);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.live-account-chip:hover {
+  border-color: var(--border-strong);
+  background-color: var(--surface-hover);
+  color: var(--text);
+}
+
+.live-account-chip.is-active {
+  background-color: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--text);
+}
+
+.live-account-chip-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background-color: color-mix(in srgb, var(--bg) 70%, transparent);
+  color: var(--text);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.live-account-chip.is-active .live-account-chip-tag {
+  background-color: var(--primary);
+  color: var(--on-primary);
+}
+
+.live-account-chip-name {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.live-account-chip-auth {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.live-account-auth-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  background-color: transparent;
+  opacity: 0.6;
+}
+
+.live-account-auth-pill--twitch.is-on {
+  opacity: 1;
+  background-color: var(--twitch-bg);
+  border-color: var(--twitch-border);
+  color: var(--twitch);
+}
+
+.live-account-auth-pill--kick.is-on {
+  opacity: 1;
+  background-color: var(--kick-bg);
+  border-color: var(--kick-border);
+  color: var(--kick);
+}
+
+.live-account-chip-count {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background-color: var(--ok-bg);
+  border: 1px solid var(--ok-border);
+  color: var(--ok);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.live-profile-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background-color: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent-border) 65%, transparent);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  flex-shrink: 0;
+}
+
+.live-profile-pill--subtle {
+  height: 18px;
+  background-color: var(--surface-elevated);
+  border-color: var(--border);
+  color: var(--text-muted);
+}
+
 .lives-controls-deck {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(320px, 460px);

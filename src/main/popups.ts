@@ -1,13 +1,67 @@
-import type { BaseWindow, BrowserWindow, WebContents } from 'electron';
-import { isValidHttpUrl } from '../config/store';
+import {
+  clipboard,
+  Menu,
+  shell,
+  type BaseWindow,
+  type BrowserWindow,
+  type WebContents,
+} from 'electron';
+import { isExternalBrowserPopupUrl, isValidHttpUrl } from '../config/store';
 import {
   parseInterceptableLiveChannelUrl,
   type LivePlatform,
 } from '../shared/lives';
+import { L } from '../shared/messages';
 import {
   attachGoogle400Recovery,
   isGoogleEmbeddedRejectionUrl,
 } from './sessions';
+
+function attachPopupContextMenu(popup: BrowserWindow): void {
+  popup.webContents.on('context-menu', () => {
+    if (popup.isDestroyed() || popup.webContents.isDestroyed()) return;
+    const currentUrl = popup.webContents.getURL();
+    const canOpen = isValidHttpUrl(currentUrl);
+    const menu = Menu.buildFromTemplate([
+      {
+        label: L`Abrir no navegador padrão`,
+        enabled: canOpen,
+        click: () => {
+          if (canOpen) void shell.openExternal(currentUrl).catch(() => {});
+        },
+      },
+      {
+        label: L`Copiar endereço`,
+        enabled: canOpen,
+        click: () => {
+          if (canOpen) clipboard.writeText(currentUrl);
+        },
+      },
+      { type: 'separator' },
+      {
+        label: L`Recarregar`,
+        click: () => {
+          if (!popup.webContents.isDestroyed()) popup.webContents.reload();
+        },
+      },
+    ]);
+    menu.popup({ window: popup });
+  });
+}
+
+function attachExternalBrowserHandoff(popup: BrowserWindow): void {
+  let handedOff = false;
+  const handoffIfNeeded = (url: string, event?: { preventDefault?: () => void }): void => {
+    if (handedOff || !isExternalBrowserPopupUrl(url)) return;
+    handedOff = true;
+    event?.preventDefault?.();
+    void shell.openExternal(url).catch(() => {});
+    if (!popup.isDestroyed()) popup.close();
+  };
+  popup.webContents.on('will-navigate', (event, url) => handoffIfNeeded(url, event));
+  popup.webContents.on('will-redirect', (event, url) => handoffIfNeeded(url, event));
+  popup.webContents.on('did-navigate', (_event, url) => handoffIfNeeded(url));
+}
 
 export function restrictWebNavigation(contents: WebContents): void {
   const restrictMainFrame = (event: Electron.Event & { isMainFrame: boolean; url: string }): void => {
@@ -56,6 +110,10 @@ export class PopupManager {
       if (url !== '' && url !== 'about:blank' && !isValidHttpUrl(url)) {
         return { action: 'deny' };
       }
+      if (isExternalBrowserPopupUrl(url)) {
+        void shell.openExternal(url).catch(() => {});
+        return { action: 'deny' };
+      }
       if (onLiveChannelUrl && isValidHttpUrl(url)) {
         const liveChannel = parseInterceptableLiveChannelUrl(url);
         if (liveChannel && onLiveChannelUrl(liveChannel)) {
@@ -96,6 +154,8 @@ export class PopupManager {
       this.windows.set(panelKey, popup);
       restrictWebNavigation(popup.webContents);
       attachGoogle400Recovery(popup.webContents);
+      attachPopupContextMenu(popup);
+      attachExternalBrowserHandoff(popup);
       const watchPopupGoogleBlock = (targetWindow: BrowserWindow): void => {
         if (!onGoogleBlocked) return;
         let triggered = false;
@@ -112,6 +172,10 @@ export class PopupManager {
       const childPopups = new Set<BrowserWindow>();
       popup.webContents.setWindowOpenHandler(({ url }) => {
         if (url !== '' && url !== 'about:blank' && !isValidHttpUrl(url)) {
+          return { action: 'deny' };
+        }
+        if (isExternalBrowserPopupUrl(url)) {
+          void shell.openExternal(url).catch(() => {});
           return { action: 'deny' };
         }
 
@@ -135,6 +199,8 @@ export class PopupManager {
         childPopups.add(childPopup);
         restrictWebNavigation(childPopup.webContents);
         attachGoogle400Recovery(childPopup.webContents);
+        attachPopupContextMenu(childPopup);
+        attachExternalBrowserHandoff(childPopup);
         watchPopupGoogleBlock(childPopup);
         childPopup.webContents.setWindowOpenHandler(({ url }) => {
           if (isValidHttpUrl(url)) void childPopup.loadURL(url).catch(() => {});

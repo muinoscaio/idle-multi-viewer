@@ -476,6 +476,13 @@ class IdleViewerController {
   private readonly btnLivesHeroRefresh = getRequiredElement<HTMLButtonElement>('btn-lives-hero-refresh');
   private readonly livesSourcesListEl = getRequiredElement<HTMLElement>('lives-sources-list');
   private readonly livesLastUpdatedEl = getRequiredElement<HTMLElement>('lives-last-updated');
+  private readonly livesAccountsHeadingEl = getRequiredElement<HTMLElement>('lives-accounts-heading');
+  private readonly livesAccountsHintEl = getRequiredElement<HTMLElement>('lives-accounts-hint');
+  private readonly livesAccountsChipsEl = getRequiredElement<HTMLElement>('lives-accounts-chips');
+  private readonly btnLivesCardAuthTwitch = getRequiredElement<HTMLButtonElement>('btn-lives-card-auth-twitch');
+  private readonly livesCardAuthTwitchLabelEl = getRequiredElement<HTMLElement>('lives-card-auth-twitch-label');
+  private readonly btnLivesCardAuthKick = getRequiredElement<HTMLButtonElement>('btn-lives-card-auth-kick');
+  private readonly livesCardAuthKickLabelEl = getRequiredElement<HTMLElement>('lives-card-auth-kick-label');
   private readonly livesChannelsCountEl = getRequiredElement<HTMLElement>('lives-channels-count');
   private readonly livesChannelsSearchEl = getRequiredElement<HTMLInputElement>('lives-channels-search');
   private readonly livesChannelsPlatformFilterEl = getRequiredElement<HTMLElement>('lives-channels-platform-filter');
@@ -1890,6 +1897,14 @@ class IdleViewerController {
       this.runAction(this.api.livesOpenLogin('kick'), L`Erro ao abrir login da Kick.`);
     });
 
+    this.btnLivesCardAuthTwitch.addEventListener('click', () => {
+      this.runAction(this.api.livesOpenLogin('twitch'), L`Erro ao abrir login da Twitch.`);
+    });
+
+    this.btnLivesCardAuthKick.addEventListener('click', () => {
+      this.runAction(this.api.livesOpenLogin('kick'), L`Erro ao abrir login da Kick.`);
+    });
+
     this.livesSessionSelect.addEventListener('change', () => {
       const value = this.livesSessionSelect.value;
       const nextProfileId = value === '__isolated__' ? null : value;
@@ -3086,12 +3101,23 @@ class IdleViewerController {
     this.livesAuthKickLabelEl.textContent = kickAuthed ? 'Kick ✓' : tr.livesKickLogin;
 
     const selectedSessionValue = lives.sessionProfileId ?? '__isolated__';
+    const openCounts = lives.openCountByProfile ?? {};
     const desiredOptions: Array<{ value: string; label: string }> = [
-      ...state.config.profiles.map((profile, idx) => ({
-        value: profile.id,
-        label: tr.livesSessionProfile(idx + 1),
-      })),
-      { value: '__isolated__', label: tr.livesSessionIsolated },
+      ...state.config.profiles.map((profile, idx) => {
+        const openCount = openCounts[profile.id] ?? 0;
+        const base = tr.livesSessionProfile(idx + 1);
+        return {
+          value: profile.id,
+          label: openCount > 0 ? `${base} (${openCount})` : base,
+        };
+      }),
+      {
+        value: '__isolated__',
+        label:
+          (openCounts.__isolated__ ?? 0) > 0
+            ? `${tr.livesSessionIsolated} (${openCounts.__isolated__})`
+            : tr.livesSessionIsolated,
+      },
     ];
     const currentSignature = [...this.livesSessionSelect.options]
       .map((opt) => `${opt.value}:${opt.textContent}`)
@@ -3244,6 +3270,17 @@ class IdleViewerController {
     };
   }
 
+  private getLiveProfileShortTag(profileId: string | null | undefined): string {
+    if (!profileId) return L`Isolada`;
+    const profiles = this.state?.config.profiles ?? [];
+    const idx = profiles.findIndex((p) => p.id === profileId);
+    return idx >= 0 ? `P${idx + 1}` : profileId;
+  }
+
+  private getLivePanelKey(channelId: string, profileId: string | null | undefined): string {
+    return `${profileId ?? '__isolated__'}::${channelId}`;
+  }
+
   private renderLivesRunningCards(lives: LivesSnapshot): void {
     const tr = this.tr();
     const isHiddenMode = lives.layoutMode === 'hidden';
@@ -3268,6 +3305,10 @@ class IdleViewerController {
       const titleWrap = document.createElement('div');
       titleWrap.className = 'live-running-card-title';
 
+      const profPill = document.createElement('span');
+      profPill.className = 'live-profile-pill';
+      profPill.textContent = this.getLiveProfileShortTag(panel.profileId);
+
       const plat = document.createElement('span');
       plat.className = `live-platform-pill live-platform-pill--${panel.platform}`;
       plat.textContent = panel.platform === 'twitch' ? 'Twitch' : 'Kick';
@@ -3276,7 +3317,7 @@ class IdleViewerController {
       name.className = 'live-channel-name';
       name.textContent = panel.name;
 
-      titleWrap.append(plat, name);
+      titleWrap.append(profPill, plat, name);
       for (const gid of panel.gameIds) {
         titleWrap.appendChild(createGameBadgePill(gid));
       }
@@ -3340,7 +3381,94 @@ class IdleViewerController {
     }
   }
 
+  private renderLivesAccountsBar(lives: LivesSnapshot): void {
+    const profiles = this.state?.config.profiles ?? [];
+    const authByProfile = lives.authByProfile ?? {};
+    const openCounts = lives.openCountByProfile ?? {};
+
+    this.livesAccountsHeadingEl.textContent = L`Contas das lives (Twitch/Kick por perfil)`;
+    this.livesAccountsHintEl.textContent = L`Troque de perfil para logar outra conta — as lives dos outros perfis continuam farmando.`;
+
+    const twitchAuthed = lives.auth.twitch === 'authenticated';
+    this.btnLivesCardAuthTwitch.classList.toggle('is-auth', twitchAuthed);
+    this.livesCardAuthTwitchLabelEl.textContent = twitchAuthed ? 'Twitch ✓' : L`Entrar Twitch`;
+
+    const kickAuthed = lives.auth.kick === 'authenticated';
+    this.btnLivesCardAuthKick.classList.toggle('is-auth', kickAuthed);
+    this.livesCardAuthKickLabelEl.textContent = kickAuthed ? 'Kick ✓' : L`Entrar Kick`;
+
+    this.livesAccountsChipsEl.textContent = '';
+
+    const entries: Array<{ id: string | null; key: string; shortTag: string; label: string }> = [
+      ...profiles.map((p, idx) => ({
+        id: p.id,
+        key: p.id,
+        shortTag: `P${idx + 1}`,
+        label: p.label,
+      })),
+      {
+        id: null,
+        key: '__isolated__',
+        shortTag: L`Isolada`,
+        label: L`Isolada (Lives)`,
+      },
+    ];
+
+    for (const entry of entries) {
+      const active = lives.sessionProfileId === entry.id;
+      const auth = authByProfile[entry.key] ?? (active ? lives.auth : { twitch: 'unknown', kick: 'unknown' });
+      const openCount = openCounts[entry.key] ?? 0;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `live-account-chip${active ? ' is-active' : ''}${openCount > 0 ? ' has-running' : ''}`;
+      btn.setAttribute('aria-pressed', String(active));
+      btn.title = entry.label;
+
+      const tag = document.createElement('span');
+      tag.className = 'live-account-chip-tag';
+      tag.textContent = entry.shortTag;
+
+      const name = document.createElement('span');
+      name.className = 'live-account-chip-name';
+      name.textContent = entry.id ? entry.label : L`Isolada (Lives)`;
+
+      const badges = document.createElement('span');
+      badges.className = 'live-account-chip-auth';
+
+      const tw = document.createElement('span');
+      tw.className = `live-account-auth-pill live-account-auth-pill--twitch${auth.twitch === 'authenticated' ? ' is-on' : ''}`;
+      tw.textContent = auth.twitch === 'authenticated' ? 'T ✓' : 'T';
+      tw.title = auth.twitch === 'authenticated' ? 'Twitch ✓' : L`Entrar Twitch`;
+
+      const kk = document.createElement('span');
+      kk.className = `live-account-auth-pill live-account-auth-pill--kick${auth.kick === 'authenticated' ? ' is-on' : ''}`;
+      kk.textContent = auth.kick === 'authenticated' ? 'K ✓' : 'K';
+      kk.title = auth.kick === 'authenticated' ? 'Kick ✓' : L`Entrar Kick`;
+
+      badges.append(tw, kk);
+
+      btn.append(tag, name, badges);
+
+      if (openCount > 0) {
+        const running = document.createElement('span');
+        running.className = 'live-account-chip-count';
+        running.textContent = L`${openCount} live(s)`;
+        btn.appendChild(running);
+      }
+
+      btn.addEventListener('click', () => {
+        this.runAction(
+          this.api.livesSetSessionProfile(entry.id),
+          L`Erro ao trocar a sessão das lives.`,
+        );
+      });
+      this.livesAccountsChipsEl.appendChild(btn);
+    }
+  }
+
   private renderLivesDiscoveryPanel(lives: LivesSnapshot): void {
+    this.renderLivesAccountsBar(lives);
     const gamesById = new Map((this.state?.config.games ?? []).map((g) => [g.id, g]));
     this.livesSourcesListEl.textContent = '';
     if (lives.sources.length === 0) {
@@ -3504,10 +3632,23 @@ class IdleViewerController {
       return;
     }
 
-    const openSet = new Set(lives.openChannelIds);
     for (const channel of visibleChannels) {
+      const activePanelKey = this.getLivePanelKey(channel.id, lives.sessionProfileId);
+      const isOpenInActive = Boolean(lives.panels[activePanelKey]);
+      const otherProfileTags: string[] = [];
+      for (const panel of Object.values(lives.panels)) {
+        if (panel.channelId === channel.id && panel.panelKey !== activePanelKey) {
+          otherProfileTags.push(this.getLiveProfileShortTag(panel.profileId));
+        }
+      }
       this.livesChannelsGridEl.appendChild(
-        this.buildDiscoveredChannelCard(channel, openSet.has(channel.id), lives.redeemThresholds),
+        this.buildDiscoveredChannelCard(
+          channel,
+          isOpenInActive,
+          activePanelKey,
+          otherProfileTags,
+          lives.redeemThresholds,
+        ),
       );
     }
   }
@@ -3515,6 +3656,8 @@ class IdleViewerController {
   private buildDiscoveredChannelCard(
     channel: LiveChannel,
     isOpen: boolean,
+    activePanelKey: string,
+    otherProfileTags: string[],
     redeemThresholds: Record<LivePlatform, number>,
   ): HTMLElement {
     const realGames = channel.gameIds.filter((gid) => gid !== 'manual');
@@ -3547,6 +3690,12 @@ class IdleViewerController {
       openBadge.className = 'live-open-badge';
       openBadge.textContent = L`Aberta`;
       identity.appendChild(openBadge);
+    }
+    for (const tag of otherProfileTags) {
+      const otherPill = document.createElement('span');
+      otherPill.className = 'live-profile-pill live-profile-pill--subtle';
+      otherPill.textContent = tag;
+      identity.appendChild(otherPill);
     }
 
     const plat = document.createElement('span');
@@ -3619,7 +3768,7 @@ class IdleViewerController {
     openBtn.textContent = isOpen ? L`Focar live` : L`Abrir Live`;
     openBtn.addEventListener('click', () => {
       if (isOpen) {
-        this.runAction(this.api.livesSetFocused(channel.id));
+        this.runAction(this.api.livesSetFocused(activePanelKey));
       } else {
         this.runAction(this.api.livesOpenChannelById(channel.id));
       }
@@ -3672,6 +3821,10 @@ class IdleViewerController {
     const left = document.createElement('div');
     left.className = 'panel-header-left';
 
+    const profPill = document.createElement('span');
+    profPill.className = 'live-profile-pill';
+    profPill.textContent = this.getLiveProfileShortTag(panel?.profileId);
+
     const platPill = document.createElement('span');
     platPill.className = `live-platform-pill live-platform-pill--${platform}`;
     platPill.textContent = platform === 'twitch' ? 'Twitch' : 'Kick';
@@ -3681,7 +3834,7 @@ class IdleViewerController {
     nameEl.textContent = panel?.name ?? rect.channelId;
     nameEl.title = panel?.url ?? '';
 
-    left.append(platPill, nameEl);
+    left.append(profPill, platPill, nameEl);
 
     for (const gid of panel?.gameIds ?? []) {
       left.appendChild(createGameBadgePill(gid));

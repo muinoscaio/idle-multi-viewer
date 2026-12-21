@@ -1,6 +1,6 @@
 # Idle Multi-Viewer
 
-**Português** · [English](./README.en.md)
+**Português** · [English](./README.en.md) · [Changelog](./CHANGELOG.md)
 
 [![Última versão](https://img.shields.io/github/v/release/muinoscaio/idle-multi-viewer?label=Download&color=22c55e&style=for-the-badge)](https://github.com/muinoscaio/idle-multi-viewer/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/muinoscaio/idle-multi-viewer/total?label=Downloads&color=6366f1&style=for-the-badge)](https://github.com/muinoscaio/idle-multi-viewer/releases/latest)
@@ -26,6 +26,10 @@ Hub desktop multi-perfil em **Electron + TypeScript** para rodar, organizar e al
 
 ## Principais recursos
 
+- **🆕 Lives simultâneas por conta + pontos nos cards + novo visual (`v1.4.13`):**
+  - **Twitch e Kick diferentes por perfil ao mesmo tempo:** troque entre `P1`, `P2`, `P3`, `P4` ou `Isolada` na Central de Lives para logar outra conta sem fechar as lives que já estão farmando nos outros perfis (até 24 lives simultâneas somando todas as contas).
+  - **Pontos de canal nos cards e modos inteligentes:** priorize por `mais pontos` ou `perto do resgate` (300 Twitch / 200 Kick), filtre por `Só Twitch` / `Só Kick` e veja os saldos destacados nos cards.
+  - **Layout da Central de Lives redesenhado**, busca e ordenação rápida por pontos, trava real de instância única e detecção de e-mails logados em cada perfil nas Configurações. Veja o histórico completo em [CHANGELOG.md](./CHANGELOG.md).
 - **🆕 MultiPoke Idle no catálogo (`v1.4.12`):** idle de Pokémon feito por fãs, em beta, com trio de criaturas, ginásios disputados e mercado global. Até 4 treinadores por conta, respeitando a regra do jogo. Sem RMT: o mercado é só com moeda do jogo.
 - **🎯 ValorIdle com até 4 contas (`v1.4.11`):** a regra do jogo agora permite 4 contas por pessoa, e o hub libera os 4 perfis. Quem já tem o jogo na barra não precisa recriar nada, é só marcar os perfis extras.
 - **⚔️ Legends Idle no catálogo (`v1.4.10`):** idle de LoL feito por fã, em alpha. O catálogo agora tem 24 jogos, e o Legends Idle já tem instalador próprio.

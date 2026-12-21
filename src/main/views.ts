@@ -101,6 +101,7 @@ export class PanelManager {
     private readonly onGameLiveChannelLink?: (
       gameId: string,
       channel: { platform: LivePlatform; slug: string; url: string },
+      profileId: string,
     ) => boolean,
     private readonly onUniversalGameAlert?: (
       kind: 'crash' | 'notification',
@@ -807,7 +808,7 @@ export class PanelManager {
       profile.partition,
       (hasPopup) => update({ hasPopup }),
       this.onGameLiveChannelLink
-        ? (channel) => this.onGameLiveChannelLink!(game.id, channel)
+        ? (channel) => this.onGameLiveChannelLink!(game.id, channel, profile.id)
         : undefined,
       () => this.handleGameGoogleBlocked(game, profile),
     );

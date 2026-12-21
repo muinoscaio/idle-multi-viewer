@@ -191,9 +191,9 @@ export function createMainWindow(): BaseWindow {
     },
     (input) => openTabByShortcut(input),
     // With the Streams tab off, the game opens its own stream window as a browser would.
-    (gameId, channel) =>
+    (gameId, channel, profileId) =>
       !panels.currentConfig.hiddenTabs?.includes('lives') &&
-      lives.openChannelFromGame(gameId, channel),
+      lives.openChannelFromGame(gameId, channel, profileId),
     (kind, payload) => {
       if (!hunteraEco) return;
       const alertsCfg = hunteraEco.snapshot.alerts;

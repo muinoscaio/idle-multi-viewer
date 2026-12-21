@@ -79,6 +79,27 @@ export function isValidHttpUrl(candidate: unknown): candidate is string {
   }
 }
 
+/**
+ * External sites whose human verification (e.g. Cloudflare Turnstile on voting
+ * portals like IdleHub.io) fails inside embedded Electron popups and must open
+ * in the user's real default browser instead.
+ */
+const EXTERNAL_BROWSER_POPUP_HOSTS = new Set(['idlehub.io']);
+
+export function isExternalBrowserPopupUrl(candidate: unknown): candidate is string {
+  if (!isValidHttpUrl(candidate)) return false;
+  try {
+    const host = new URL(candidate).hostname.toLowerCase().replace(/^www\./, '');
+    if (EXTERNAL_BROWSER_POPUP_HOSTS.has(host)) return true;
+    for (const domain of EXTERNAL_BROWSER_POPUP_HOSTS) {
+      if (host.endsWith(`.${domain}`)) return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 function resolveUniquePartition(
   rawPartition: string | null,
   id: string,
@@ -445,10 +466,11 @@ function normalizeLivesConfig(
     kick: thresholdFor('kick'),
   };
 
-  const pointsByChannel: Record<string, number> = {};
-  if (isPlainObject(rawLives.pointsByChannel)) {
-    for (const [rawKey, rawValue] of Object.entries(rawLives.pointsByChannel)) {
-      if (Object.keys(pointsByChannel).length >= 500) break;
+  const sanitizePointsMap = (rawMap: unknown): Record<string, number> => {
+    const out: Record<string, number> = {};
+    if (!isPlainObject(rawMap)) return out;
+    for (const [rawKey, rawValue] of Object.entries(rawMap)) {
+      if (Object.keys(out).length >= 500) break;
       const [platformRaw, slugRaw] = rawKey.split(':');
       const platform: LivePlatform | null =
         platformRaw === 'twitch' || platformRaw === 'kick' ? platformRaw : null;
@@ -457,7 +479,21 @@ function normalizeLivesConfig(
       if (typeof rawValue !== 'number' || !Number.isFinite(rawValue) || rawValue < 0) continue;
       // Schema < 2 stored Twitch balances parsed from glued text (wrong); drop them.
       if (platform === 'twitch' && rawLives.pointsSchema !== POINTS_SCHEMA) continue;
-      pointsByChannel[buildLiveChannelId(platform, slug)] = Math.round(rawValue);
+      out[buildLiveChannelId(platform, slug)] = Math.round(rawValue);
+    }
+    return out;
+  };
+
+  const pointsByChannel = sanitizePointsMap(rawLives.pointsByChannel);
+  const pointsByProfile: Record<string, Record<string, number>> = {};
+  if (isPlainObject(rawLives.pointsByProfile)) {
+    for (const [rawProfileKey, rawMap] of Object.entries(rawLives.pointsByProfile)) {
+      const profileKey = rawProfileKey.trim();
+      if (profileKey !== LIVES_ISOLATED_PROFILE_KEY && !validProfileIds.has(profileKey)) continue;
+      const cleanMap = sanitizePointsMap(rawMap);
+      if (Object.keys(cleanMap).length > 0) {
+        pointsByProfile[profileKey] = cleanMap;
+      }
     }
   }
 
@@ -475,6 +511,9 @@ function normalizeLivesConfig(
   };
   if (Object.keys(pointsByChannel).length > 0) {
     result.pointsByChannel = pointsByChannel;
+  }
+  if (Object.keys(pointsByProfile).length > 0) {
+    result.pointsByProfile = pointsByProfile;
   }
   if (Object.keys(enabledGamesByProfile).length > 0) {
     result.enabledGamesByProfile = enabledGamesByProfile;

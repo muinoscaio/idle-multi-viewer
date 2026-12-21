@@ -5,6 +5,7 @@ import { computeLivePanelRects, LIVES_TOOLBAR_HEIGHT } from '../main/live-layout
 import { BOTTOM_BAR_HEIGHT, PANEL_HEADER_HEIGHT, TOP_BAR_HEIGHT } from '../main/layout';
 import {
   buildLiveChannelId,
+  buildLivePanelKey,
   filterLiveChannelsByEnabledGames,
   filterLiveChannelsByPlatform,
   POINTS_PARSE_SOURCE,
@@ -14,10 +15,12 @@ import {
   LIVES_PARTITION,
   parseInterceptableLiveChannelUrl,
   parseLiveChannelInput,
+  parseLivePanelKey,
   parseMisterFcLiveState,
   parsePokeAfkPartnersPayload,
   parsePokeAwayPartnersPayload,
   resolveEnabledLiveGameIds,
+  resolvePointsByChannelForProfile,
   selectTargetLiveChannels,
   type LiveChannel,
 } from '../shared/lives';
@@ -703,6 +706,61 @@ describe('config store lives support', () => {
       ['a', 'c'],
     );
     assert.deepEqual(filterLiveChannelsByEnabledGames(channels, []), []);
+  });
+
+  it('keys live panels per profile and stores independent points balances per account', () => {
+    const key1 = buildLivePanelKey('twitch:rodil', 'profile-1');
+    const key2 = buildLivePanelKey('twitch:rodil', 'profile-2');
+    const keyIso = buildLivePanelKey('kick:yoda', null);
+    assert.notEqual(key1, key2);
+    assert.deepEqual(parseLivePanelKey(key1), { profileKey: 'profile-1', channelId: 'twitch:rodil' });
+    assert.deepEqual(parseLivePanelKey(key2), { profileKey: 'profile-2', channelId: 'twitch:rodil' });
+    assert.deepEqual(parseLivePanelKey(keyIso), { profileKey: LIVES_ISOLATED_PROFILE_KEY, channelId: 'kick:yoda' });
+    assert.equal(parseLivePanelKey('twitch:rodil'), null);
+
+    const cfg = validateAndNormalizeConfig({
+      version: 1,
+      activeGameId: 'pokeidle',
+      globalMuted: false,
+      profiles: [
+        { id: 'profile-1', label: 'P1', partition: 'persist:profile-1' },
+        { id: 'profile-2', label: 'P2', partition: 'persist:profile-2' },
+      ],
+      games: [
+        { id: 'pokeidle', name: 'PokeIdle', url: 'https://pokeidle.io/', profileIds: ['profile-1', 'profile-2'], layoutMode: 'grid-2' },
+      ],
+      lives: {
+        layoutMode: 'mini',
+        muteByDefault: true,
+        maxOpenStreams: 6,
+        sessionProfileId: 'profile-1',
+        pinnedChannels: [],
+        pointsSchema: 2,
+        pointsByChannel: { 'twitch:rodil': 710 },
+        pointsByProfile: {
+          'profile-1': { 'twitch:Rodil': 710, 'kick:yoda': 290 },
+          'profile-2': { 'twitch:rodil': 140, 'kick:yoda': 50 },
+          'deleted-profile': { 'twitch:rodil': 999 },
+        },
+      },
+    });
+
+    assert.deepEqual(cfg.lives?.pointsByProfile, {
+      'profile-1': { 'twitch:rodil': 710, 'kick:yoda': 290 },
+      'profile-2': { 'twitch:rodil': 140, 'kick:yoda': 50 },
+    });
+    assert.deepEqual(
+      resolvePointsByChannelForProfile(cfg.lives!, 'profile-1', 'profile-1'),
+      { 'twitch:rodil': 710, 'kick:yoda': 290 },
+    );
+    assert.deepEqual(
+      resolvePointsByChannelForProfile(cfg.lives!, 'profile-2', 'profile-1'),
+      { 'twitch:rodil': 140, 'kick:yoda': 50 },
+    );
+    assert.deepEqual(
+      resolvePointsByChannelForProfile(cfg.lives!, null, 'profile-1'),
+      {},
+    );
   });
 });
 

@@ -48,6 +48,8 @@ export const LIVES_PARTITION = 'persist:lives';
 export const LIVES_ISOLATED_PROFILE_KEY = '__isolated__';
 
 export const MAX_OPEN_LIVE_STREAMS = 12;
+/** Hard cap across all profiles farming simultaneously (e.g. 4 accounts × 6 lives). */
+export const MAX_TOTAL_OPEN_LIVE_STREAMS = 24;
 export const DEFAULT_MAX_OPEN_LIVE_STREAMS = 6;
 
 export interface PinnedLiveChannel {
@@ -72,8 +74,10 @@ export interface LivesConfig {
   selectionStrategy?: LiveSelectionStrategy;
   /** Points balance per platform that counts as redeem-ready for the nearest-redeem strategy. */
   redeemThresholds?: Record<LivePlatform, number>;
-  /** Last known channel-points balance per channel id (`platform:slug`), read from open panels. */
+  /** Last known channel-points balance per channel id (`platform:slug`), legacy/default profile. */
   pointsByChannel?: Record<string, number>;
+  /** Per-profile channel-points balances (`profileKey -> channelId -> points`). */
+  pointsByProfile?: Record<string, Record<string, number>>;
   /** Version of the stored balances; older Twitch values are discarded. */
   pointsSchema?: number;
   /** Restrict loading to one platform; omitted means both. */
@@ -116,6 +120,10 @@ export interface LivePanelRect {
 }
 
 export interface LivePanelRuntimeState {
+  /** Unique panel instance key (`profileKey::channelId`) supporting simultaneous multi-account streams. */
+  panelKey: string;
+  /** Profile ID whose Twitch/Kick session owns this stream (`null` = isolated `persist:lives`). */
+  profileId: string | null;
   channelId: string;
   platform: LivePlatform;
   slug: string;
@@ -405,6 +413,10 @@ export interface LivesSnapshot {
   /** Effective game IDs selected to load online lives for the active session profile. */
   enabledGameIds: string[];
   auth: Record<LivePlatform, LiveAuthStatus>;
+  /** Auth status per profile key (`profileId` or `__isolated__`) for multi-account live farming. */
+  authByProfile: Record<string, Record<LivePlatform, LiveAuthStatus>>;
+  /** Number of currently open streams per profile key. */
+  openCountByProfile: Record<string, number>;
   isDiscovering: boolean;
   /** Background channel-points probe progress, null when idle. */
   pointsProbe?: { done: number; total: number } | null;
@@ -429,6 +441,38 @@ export interface LoadOnlineLivesResult {
 
 export function buildLiveChannelId(platform: LivePlatform, slug: string): string {
   return `${platform}:${slug.trim().toLowerCase()}`;
+}
+
+export function buildLivePanelKey(channelId: string, profileId: string | null | undefined): string {
+  return `${resolveLiveProfileKey(profileId)}::${channelId}`;
+}
+
+export function parseLivePanelKey(
+  panelKey: string,
+): { profileKey: string; channelId: string } | null {
+  const sep = panelKey.indexOf('::');
+  if (sep <= 0) return null;
+  const profileKey = panelKey.slice(0, sep);
+  const channelId = panelKey.slice(sep + 2);
+  if (!channelId) return null;
+  return { profileKey, channelId };
+}
+
+export function resolvePointsByChannelForProfile(
+  lives: Pick<LivesConfig, 'pointsByChannel' | 'pointsByProfile' | 'sessionProfileId'>,
+  profileId: string | null | undefined,
+  defaultProfileId?: string | null,
+): Record<string, number> {
+  const key = resolveLiveProfileKey(profileId);
+  const scoped = lives.pointsByProfile?.[key];
+  if (scoped) return scoped;
+  const fallbackKey = resolveLiveProfileKey(
+    defaultProfileId !== undefined ? defaultProfileId : (lives.sessionProfileId ?? 'profile-1'),
+  );
+  if (key === fallbackKey && lives.pointsByChannel) {
+    return lives.pointsByChannel;
+  }
+  return {};
 }
 
 export function buildLiveChannelUrl(platform: LivePlatform, slug: string): string {

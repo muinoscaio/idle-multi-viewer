@@ -8,6 +8,7 @@ import { createDefaultConfig, DEFAULT_GAMES } from '../config/defaults';
 import { catalogGameFromFileName } from '../shared/catalog';
 import { configFromOldVersion } from './fixtures';
 import {
+  isExternalBrowserPopupUrl,
   loadConfig,
   sanitizeConfigForExport,
   saveConfig,
@@ -418,6 +419,15 @@ describe('config store', () => {
 
     const invalid = validateAndNormalizeConfig({ ...base, theme: 'neon' });
     assert.equal(invalid.theme, 'dark');
+  });
+
+  it('hands off IdleHub voting links to the user default browser instead of embedded popups', () => {
+    assert.equal(isExternalBrowserPopupUrl('https://idlehub.io/jogo/uo-idle?nick=devinson'), true);
+    assert.equal(isExternalBrowserPopupUrl('https://www.idlehub.io/vote/uoidle'), true);
+    assert.equal(isExternalBrowserPopupUrl('https://app.idlehub.io/'), true);
+    assert.equal(isExternalBrowserPopupUrl('https://uoidle.com/vote'), false);
+    assert.equal(isExternalBrowserPopupUrl('https://fakeidlehub.io/'), false);
+    assert.equal(isExternalBrowserPopupUrl('javascript:alert(1)'), false);
   });
 });
 
