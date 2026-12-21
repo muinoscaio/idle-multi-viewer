@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateAndNormalizeConfig } from '../config/store';
 import { computeLivePanelRects, LIVES_TOOLBAR_HEIGHT } from '../main/live-layout';
+import { parseTwitchPointsBatchResponse } from '../main/twitch-points';
 import { BOTTOM_BAR_HEIGHT, PANEL_HEADER_HEIGHT, TOP_BAR_HEIGHT } from '../main/layout';
 import {
   buildLiveChannelId,
@@ -778,5 +779,57 @@ describe('channel points label parsing', () => {
     assert.equal(parse('5 minutes'), 5);
     assert.equal(parse('sem numero'), null);
     assert.equal(parse(null), null);
+  });
+
+  it('parses read-only Twitch GQL batch balances and cheapest active reward cost', () => {
+    const map = parseTwitchPointsBatchResponse({
+      data: {
+        users: [
+          {
+            login: 'Rodil',
+            channel: {
+              self: { communityPoints: { balance: 710 } },
+              communityPointsSettings: {
+                customRewards: [
+                  { title: 'Disabled cheap', cost: 50, isEnabled: false, isPaused: false, isInStock: true },
+                  { title: 'Paused cheap', cost: 100, isEnabled: true, isPaused: true, isInStock: true },
+                  { title: 'Out of stock', cost: 150, isEnabled: true, isPaused: false, isInStock: false },
+                  { title: 'XP 3h', cost: 800, isEnabled: true, isPaused: false, isInStock: true },
+                  { title: 'XP 1h', cost: 350, isEnabled: true, isPaused: false, isInStock: true },
+                ],
+              },
+            },
+          },
+          {
+            login: 'kennzy',
+            channel: {
+              self: { communityPoints: { balance: 260 } },
+              communityPointsSettings: { customRewards: [] },
+            },
+          },
+          null,
+        ],
+      },
+    });
+    assert.deepEqual(map.get('rodil'), {
+      balance: 710,
+      minRewardCost: 350,
+      minRewardTitle: 'XP 1h',
+    });
+    assert.deepEqual(map.get('kennzy'), { balance: 260 });
+    assert.equal(map.size, 2);
+
+    const channels: LiveChannel[] = [
+      { id: 'twitch:a', platform: 'twitch', slug: 'a', name: 'A', url: 'https://www.twitch.tv/a', gameIds: ['pokeidle'], live: true, points: 240, minRewardCost: 500, pinned: false, source: 'auto', updatedAt: 1 },
+      { id: 'twitch:b', platform: 'twitch', slug: 'b', name: 'B', url: 'https://www.twitch.tv/b', gameIds: ['pokeidle'], live: true, points: 220, minRewardCost: 250, pinned: false, source: 'auto', updatedAt: 1 },
+    ];
+    const picked = selectTargetLiveChannels(
+      channels,
+      { twitch: 'authenticated', kick: 'anonymous' },
+      2,
+      { strategy: 'nearest-redeem', redeemThresholds: { twitch: 300, kick: 200 } },
+    );
+    // Channel B needs only 30 pts to hit its real 250-pt reward; A needs 260 pts for its 500-pt reward.
+    assert.deepEqual(picked.selected.map((c) => c.slug), ['b', 'a']);
   });
 });

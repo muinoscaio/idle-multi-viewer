@@ -41,6 +41,7 @@ import { LiveDiscoveryService, type LiveDiscoveryContext } from './live-discover
 import { computeLivePanelRects, LIVES_TOOLBAR_HEIGHT } from './live-layout';
 import { PopupManager, restrictWebNavigation } from './popups';
 import { getCleanChromeUserAgent } from './sessions';
+import { fetchTwitchPointsBatch } from './twitch-points';
 import { L } from '../shared/messages';
 
 interface LivePanel {
@@ -174,6 +175,8 @@ export class LiveManager {
   private pointsProbeChain: Promise<number> = Promise.resolve(0);
   private lastDiscoveredAt: number | null = null;
   private discoveredChannels: LiveChannel[] = [];
+  /** Read-only cheapest available reward per channel id (`platform:slug`). */
+  private readonly channelRewardMeta = new Map<string, { minCost: number; title?: string }>();
   private sources: LiveSourceDiagnostic[] = [];
   private playerPollTimer: NodeJS.Timeout | null = null;
   private notificationSeq = 0;
@@ -290,10 +293,17 @@ export class LiveManager {
       lastDiscoveredAt: this.lastDiscoveredAt,
       discoveredChannels: this.discoveredChannels.map((ch) => {
         const points = pointsMap[ch.id];
+        const rewardMeta = this.channelRewardMeta.get(ch.id);
         return {
           ...ch,
           pinned: pinnedIds.has(ch.id),
           ...(typeof points === 'number' ? { points } : {}),
+          ...(rewardMeta
+            ? {
+                minRewardCost: rewardMeta.minCost,
+                ...(rewardMeta.title ? { minRewardTitle: rewardMeta.title } : {}),
+              }
+            : {}),
         };
       }),
       sources: this.sources.map((s) => ({ ...s })),
@@ -542,8 +552,18 @@ export class LiveManager {
       probedCount > 0
         ? ` ${L`Saldo de pontos lido em ${probedCount} canal(is) (veja a lista de canais).`}`
         : '';
+    const enrichedCandidates = platformFiltered.map((ch) => {
+      const rewardMeta = this.channelRewardMeta.get(ch.id);
+      return rewardMeta
+        ? {
+            ...ch,
+            minRewardCost: rewardMeta.minCost,
+            ...(rewardMeta.title ? { minRewardTitle: rewardMeta.title } : {}),
+          }
+        : ch;
+    });
     const { selected: balancedLive, skippedUnauthenticatedPlatforms } =
-      selectTargetLiveChannels(platformFiltered, auth, maxOpen, {
+      selectTargetLiveChannels(enrichedCandidates, auth, maxOpen, {
         strategy: this.livesConfig.selectionStrategy ?? 'fair',
         pointsByChannel: this.getPointsMapForProfile(sessionProfileId),
         redeemThresholds: this.livesConfig.redeemThresholds,
@@ -1115,9 +1135,12 @@ export class LiveManager {
   }
 
   /**
-   * Probes the balance of channels not measured yet (authenticated platforms
-   * only, capped per call). Calls are serialized so a list refresh and a
-   * load never open duplicate probe windows. Returns balances read.
+   * Reads channel-points balances for authenticated platforms:
+   * 1. Twitch: 1 fast read-only GQL batch (no hidden windows, also reads real
+   *    cheapest reward cost and refreshes stale balances in ~200 ms).
+   * 2. Remaining unread channels (Kick, or Twitch if GQL failed): hidden probe
+   *    windows, capped per call.
+   * Calls are serialized so a list refresh and a load never duplicate probes.
    */
   private probeMissingPoints(channels: LiveChannel[], targetProfileId?: string | null): Promise<number> {
     const profileId =
@@ -1129,12 +1152,43 @@ export class LiveManager {
         await this.refreshAuth().catch(() => ({ ...this.authStatus }));
         auth = this.authByProfile[profileKey] ?? { ...this.authStatus };
       }
+
+      let read = 0;
+      const twitchChannels =
+        auth.twitch === 'authenticated'
+          ? channels.filter((c) => c.platform === 'twitch')
+          : [];
+      if (twitchChannels.length > 0) {
+        const twitchSession = getLivesSession(this.partitionForProfile(profileId));
+        const readings = await fetchTwitchPointsBatch(
+          twitchSession,
+          twitchChannels.map((c) => c.slug),
+        );
+        let updatedAny = false;
+        for (const ch of twitchChannels) {
+          const r = readings.get(ch.slug.toLowerCase());
+          if (!r) continue;
+          if (typeof r.minRewardCost === 'number') {
+            this.channelRewardMeta.set(ch.id, {
+              minCost: r.minRewardCost,
+              ...(r.minRewardTitle ? { title: r.minRewardTitle } : {}),
+            });
+            updatedAny = true;
+          }
+          if (typeof r.balance === 'number') {
+            read += 1;
+            this.recordChannelPoints(ch.id, r.balance, profileId);
+            updatedAny = true;
+          }
+        }
+        if (updatedAny) this.onStateChange();
+      }
+
       const known = this.getPointsMapForProfile(profileId);
       const toProbe = channels
         .filter((c) => auth[c.platform] === 'authenticated' && typeof known[c.id] !== 'number')
         .slice(0, MAX_POINTS_PROBES_PER_LOAD);
-      if (toProbe.length === 0) return 0;
-      let read = 0;
+      if (toProbe.length === 0) return read;
       this.pointsProbe = { done: 0, total: toProbe.length };
       this.onStateChange();
       try {

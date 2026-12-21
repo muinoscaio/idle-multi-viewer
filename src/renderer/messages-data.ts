@@ -95,6 +95,8 @@ export const MESSAGES: Readonly<Record<string, readonly [en: string, es: string]
   "Mais viewers": ["Top viewers", "Más viewers"],
   "Mais pontos": ["Most points", "Más puntos"],
   "Pronto para resgatar (≥ {0} pts)": ["Ready to redeem (≥ {0} pts)", "Listo para canjear (≥ {0} pts)"],
+  "Pronto para resgatar: {0} ({1} pts)": ["Ready to redeem: {0} ({1} pts)", "Listo para canjear: {0} ({1} pts)"],
+  "Próximo resgate: {0} ({1} pts)": ["Next reward: {0} ({1} pts)", "Próxima recompensa: {0} ({1} pts)"],
   "Nenhum canal corresponde ao filtro atual.": ["No channels match the current filter.", "Ningún canal coincide con el filtro actual."],
   "Contas das lives (Twitch/Kick por perfil)": ["Stream accounts (Twitch/Kick per profile)", "Cuentas de directos (Twitch/Kick por perfil)"],
   "Troque de perfil para logar outra conta — as lives dos outros perfis continuam farmando.": ["Switch profiles to sign into another account — streams from other profiles keep farming.", "Cambia de perfil para iniciar otra cuenta — los directos de otros perfiles siguen farmeando."],

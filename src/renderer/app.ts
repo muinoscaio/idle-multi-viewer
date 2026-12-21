@@ -4020,7 +4020,10 @@ class IdleViewerController {
     meta.appendChild(tags);
 
     if (typeof channel.points === 'number') {
-      const threshold = redeemThresholds[channel.platform] ?? 300;
+      const threshold =
+        typeof channel.minRewardCost === 'number' && channel.minRewardCost > 0
+          ? channel.minRewardCost
+          : (redeemThresholds[channel.platform] ?? 300);
       const redeemReady = channel.points >= threshold;
       const pointsPill = document.createElement('span');
       pointsPill.className = redeemReady
@@ -4030,7 +4033,11 @@ class IdleViewerController {
           : 'live-points-badge';
       pointsPill.textContent = `${redeemReady ? '★ ' : ''}${channel.points.toLocaleString(this.currentLanguage)} pts`;
       if (redeemReady) {
-        pointsPill.title = L`Pronto para resgatar (≥ ${threshold} pts)`;
+        pointsPill.title = channel.minRewardTitle
+          ? L`Pronto para resgatar: ${channel.minRewardTitle} (${threshold} pts)`
+          : L`Pronto para resgatar (≥ ${threshold} pts)`;
+      } else if (channel.minRewardTitle) {
+        pointsPill.title = L`Próximo resgate: ${channel.minRewardTitle} (${threshold} pts)`;
       }
       meta.appendChild(pointsPill);
     }

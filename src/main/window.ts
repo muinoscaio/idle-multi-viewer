@@ -484,8 +484,21 @@ export function createMainWindow(): BaseWindow {
     autoOpenTimers.clear();
   };
 
+  // Periodic light HTTP + V8 code-cache trim to keep RAM steady across multi-day idle sessions
+  // without touching cookies, storage, logins or reloading any open game/stream tab.
+  const AUTO_MEMORY_TRIM_INTERVAL_MS = 2 * 60 * 60 * 1000;
+  const autoMemoryTrimTimer = setInterval(() => {
+    if (closing || window.isDestroyed()) return;
+    void Promise.all([
+      panels.trimMemory().catch(() => 0),
+      lives.trimMemory().catch(() => 0),
+    ]);
+  }, AUTO_MEMORY_TRIM_INTERVAL_MS);
+  autoMemoryTrimTimer.unref();
+
   window.on('closed', () => {
     closing = true;
+    clearInterval(autoMemoryTrimTimer);
     clearRelayoutTimers();
     clearAutoOpenTimers();
     stopControlBridge();

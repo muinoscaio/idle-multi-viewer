@@ -95,6 +95,10 @@ export interface LiveChannel {
   viewers?: number;
   /** Last known platform channel-points balance for this channel, when read from an open panel. */
   points?: number;
+  /** Cheapest active/in-stock channel reward cost when read from the platform (read-only). */
+  minRewardCost?: number;
+  /** Title of the cheapest active/in-stock channel reward when read from the platform. */
+  minRewardTitle?: string;
   rewardsReady?: boolean;
   pinned: boolean;
   source: 'auto' | 'manual';
@@ -562,10 +566,16 @@ export function rankLiveChannelsByPoints(
         const byPoints = (b.points ?? -1) - (a.points ?? -1);
         return byPoints !== 0 ? byPoints : a.index - b.index;
       }
-      const distance = (entry: { channel: LiveChannel; points: number | undefined }): number =>
-        entry.points === undefined
-          ? Number.POSITIVE_INFINITY
-          : Math.max(0, thresholds[entry.channel.platform] - entry.points);
+      const distance = (entry: { channel: LiveChannel; points: number | undefined }): number => {
+        if (entry.points === undefined) return Number.POSITIVE_INFINITY;
+        const target =
+          typeof entry.channel.minRewardCost === 'number' &&
+          Number.isFinite(entry.channel.minRewardCost) &&
+          entry.channel.minRewardCost > 0
+            ? entry.channel.minRewardCost
+            : thresholds[entry.channel.platform];
+        return Math.max(0, target - entry.points);
+      };
       const byDistance = distance(a) - distance(b);
       if (byDistance !== 0) return byDistance;
       const byPoints = (b.points ?? -1) - (a.points ?? -1);
