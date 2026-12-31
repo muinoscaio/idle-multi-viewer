@@ -1,3 +1,4 @@
+import * as path from 'node:path';
 import { app, BaseWindow, BrowserWindow, dialog, screen, WebContentsView, type Rectangle, type WebContents } from 'electron';
 import {
   buildCpuSaverScript,
@@ -739,6 +740,7 @@ export class PanelManager {
 
   private applyMute(panel: Panel): void {
     panel.view.webContents.setAudioMuted(panel.state.isMuted || this.config.globalMuted);
+    this.syncCpuSaver(panel);
   }
 
   private applyZoom(panel: Panel, zoomFactor: number): void {
@@ -767,16 +769,18 @@ export class PanelManager {
     const visible = panel.controlled || (panel.displayed && windowVisible);
     const game = this.config.games.find((entry) => entry.id === panel.state.gameId);
     const mode = effectiveCpuSaverMode(game?.cpuSaverMode, this.config.cpuSaverMode);
+    const muted = panel.state.isMuted || this.config.globalMuted;
     const plan = resolvePanelCpuPlan({
       mode,
       visible,
       keepBackgroundFps: game?.keepBackgroundFps,
+      muted,
     });
-    const planKey = `${plan.targetFps ?? 'native'}:${plan.pauseCssAnimations ? 1 : 0}`;
+    const planKey = `${plan.targetFps ?? 'native'}:${plan.pauseCssAnimations ? 1 : 0}:${plan.suspendAudio ? 1 : 0}`;
     if (!force && panel.cpuPlanKey === planKey) return;
     panel.cpuPlanKey = planKey;
 
-    void wc.executeJavaScript(buildCpuSaverScript(plan.targetFps)).catch(() => {});
+    void wc.executeJavaScript(buildCpuSaverScript(plan.targetFps, plan.suspendAudio)).catch(() => {});
 
     if (plan.pauseCssAnimations && !panel.pauseCssKey) {
       void wc
@@ -834,6 +838,7 @@ export class PanelManager {
     const view = new WebContentsView({
       webPreferences: {
         session: getProfileSession(profile),
+        preload: path.join(__dirname, '../preload/game-cpu-saver.js'),
         sandbox: true,
         contextIsolation: true,
         nodeIntegration: false,

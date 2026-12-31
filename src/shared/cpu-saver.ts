@@ -16,6 +16,8 @@ export interface PanelCpuPlan {
   targetFps: number | null;
   /** Whether to inject reversible CSS animation/transition pausing. */
   pauseCssAnimations: boolean;
+  /** Whether to suspend Web Audio (AudioContext) while muted to stop background audio thread CPU. */
+  suspendAudio: boolean;
 }
 
 export function isCpuSaverMode(value: unknown): value is CpuSaverMode {
@@ -58,20 +60,22 @@ export function resolvePanelCpuPlan(input: {
   mode: CpuSaverMode;
   visible: boolean;
   keepBackgroundFps?: boolean;
+  muted?: boolean;
 }): PanelCpuPlan {
-  const { mode, visible, keepBackgroundFps = false } = input;
+  const { mode, visible, keepBackgroundFps = false, muted = false } = input;
+  const suspendAudio = muted;
   if (mode === 'off') {
-    return { mode, targetFps: null, pauseCssAnimations: false };
+    return { mode, targetFps: null, pauseCssAnimations: false, suspendAudio };
   }
 
   if (visible) {
     switch (mode) {
       case 'balanced':
-        return { mode, targetFps: null, pauseCssAnimations: false };
+        return { mode, targetFps: null, pauseCssAnimations: false, suspendAudio };
       case 'eco':
-        return { mode, targetFps: 20, pauseCssAnimations: false };
+        return { mode, targetFps: 20, pauseCssAnimations: false, suspendAudio };
       case 'ultra':
-        return { mode, targetFps: 10, pauseCssAnimations: true };
+        return { mode, targetFps: 10, pauseCssAnimations: true, suspendAudio };
     }
   }
 
@@ -79,21 +83,21 @@ export function resolvePanelCpuPlan(input: {
   if (keepBackgroundFps) {
     switch (mode) {
       case 'balanced':
-        return { mode, targetFps: 30, pauseCssAnimations: false };
+        return { mode, targetFps: 30, pauseCssAnimations: false, suspendAudio };
       case 'eco':
-        return { mode, targetFps: 15, pauseCssAnimations: true };
+        return { mode, targetFps: 15, pauseCssAnimations: true, suspendAudio };
       case 'ultra':
-        return { mode, targetFps: 5, pauseCssAnimations: true };
+        return { mode, targetFps: 5, pauseCssAnimations: true, suspendAudio };
     }
   }
 
   switch (mode) {
     case 'balanced':
-      return { mode, targetFps: 2, pauseCssAnimations: true };
+      return { mode, targetFps: 2, pauseCssAnimations: true, suspendAudio };
     case 'eco':
-      return { mode, targetFps: 1, pauseCssAnimations: true };
+      return { mode, targetFps: 1, pauseCssAnimations: true, suspendAudio };
     case 'ultra':
-      return { mode, targetFps: 0.5, pauseCssAnimations: true };
+      return { mode, targetFps: 0.5, pauseCssAnimations: true, suspendAudio };
   }
 }
 
@@ -110,15 +114,21 @@ export const PAUSE_ANIMATIONS_CSS = `
 `;
 
 /**
- * Builds an idempotent JS snippet that installs/updates a non-invasive
- * requestAnimationFrame frame pacer in the page (and any same-origin iframes).
- * Passing `null` restores native uncapped requestAnimationFrame immediately.
+ * Builds an idempotent JS snippet that installs/updates:
+ * 1. A non-invasive requestAnimationFrame pacer (works even when installed at
+ *    document-start before PixiJS/Phaser/React cache requestAnimationFrame).
+ * 2. A Web Audio (AudioContext) auto-suspender so muted game tabs stop burning
+ *    20%+ CPU per tab on AudioOutputDevice threads mixing silence.
  */
-export function buildCpuSaverScript(targetFps: number | null): string {
+export function buildCpuSaverScript(
+  targetFps: number | null,
+  suspendAudio = false,
+): string {
   const fpsLiteral =
     typeof targetFps === 'number' && Number.isFinite(targetFps) && targetFps > 0 && targetFps < 60
       ? String(Math.round(targetFps * 100) / 100)
       : 'null';
+  const suspendAudioLiteral = suspendAudio ? 'true' : 'false';
 
   return `(() => {
     const installOn = (win) => {
@@ -129,12 +139,47 @@ export function buildCpuSaverScript(targetFps: number | null): string {
           const origRAF = win.requestAnimationFrame.bind(win);
           const origCAF = win.cancelAnimationFrame.bind(win);
           let targetFps = null;
+          let audioSuspended = false;
           let nextId = 1;
           let lastRun = 0;
           let timerId = null;
           let nativePending = null;
           const queue = new Map();
           const nativeIds = new Map();
+          const audioContexts = new Set();
+
+          const applyAudioState = (ctx) => {
+            try {
+              if (!ctx || ctx.state === 'closed') {
+                audioContexts.delete(ctx);
+                return;
+              }
+              if (audioSuspended && ctx.state === 'running') {
+                void ctx.suspend().catch(() => {});
+              } else if (!audioSuspended && ctx.state === 'suspended') {
+                void ctx.resume().catch(() => {});
+              }
+            } catch {}
+          };
+
+          const wrapAudioCtor = (prop) => {
+            try {
+              const Orig = win[prop];
+              if (typeof Orig !== 'function' || Orig.__idleHubWrapped) return;
+              const Wrapped = new Proxy(Orig, {
+                construct(target, args, newTarget) {
+                  const instance = Reflect.construct(target, args, newTarget);
+                  audioContexts.add(instance);
+                  if (audioSuspended) applyAudioState(instance);
+                  return instance;
+                },
+              });
+              Wrapped.__idleHubWrapped = true;
+              win[prop] = Wrapped;
+            } catch {}
+          };
+          wrapAudioCtor('AudioContext');
+          wrapAudioCtor('webkitAudioContext');
 
           const flush = () => {
             timerId = null;
@@ -211,6 +256,7 @@ export function buildCpuSaverScript(targetFps: number | null): string {
 
           ctrl = {
             getFps: () => targetFps,
+            isAudioSuspended: () => audioSuspended,
             setFps: (next) => {
               const normalized =
                 typeof next === 'number' && Number.isFinite(next) && next > 0 && next < 60
@@ -226,6 +272,14 @@ export function buildCpuSaverScript(targetFps: number | null): string {
                 schedule();
               }
             },
+            setAudioSuspended: (next) => {
+              const flag = Boolean(next);
+              if (flag === audioSuspended) return;
+              audioSuspended = flag;
+              for (const ctx of Array.from(audioContexts)) {
+                applyAudioState(ctx);
+              }
+            },
           };
           Object.defineProperty(win, '__idleHubCpuSaver', {
             value: ctrl,
@@ -235,6 +289,7 @@ export function buildCpuSaverScript(targetFps: number | null): string {
           });
         }
         ctrl.setFps(${fpsLiteral});
+        ctrl.setAudioSuspended(${suspendAudioLiteral});
       } catch {}
     };
 

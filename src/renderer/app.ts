@@ -3076,7 +3076,13 @@ class IdleViewerController {
       const cur = nextState.update.currentVersion;
       const seen = nextState.config.lastSeenChangelogVersion;
       if (!seen) {
-        void this.api.markChangelogSeen(cur).catch(() => {});
+        // Existing installs upgrading from <= 1.4.13 have games configured but no
+        // lastSeenChangelogVersion yet — show What's New so they see the upgrade notes.
+        if (nextState.config.games.length > 0) {
+          void this.openChangelogModal(true);
+        } else {
+          void this.api.markChangelogSeen(cur).catch(() => {});
+        }
       } else if (seen !== cur) {
         void this.openChangelogModal(true);
       }

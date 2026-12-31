@@ -40,21 +40,23 @@ describe('cpu saver', () => {
       mode: 'balanced',
       targetFps: null,
       pauseCssAnimations: false,
+      suspendAudio: false,
     });
-    assert.deepEqual(resolvePanelCpuPlan({ mode: 'balanced', visible: false }), {
+    assert.deepEqual(resolvePanelCpuPlan({ mode: 'balanced', visible: false, muted: true }), {
       mode: 'balanced',
       targetFps: 2,
       pauseCssAnimations: true,
+      suspendAudio: true,
     });
 
     // keepBackgroundFps protects physics/rAF-dependent games in background
     assert.deepEqual(
       resolvePanelCpuPlan({ mode: 'balanced', visible: false, keepBackgroundFps: true }),
-      { mode: 'balanced', targetFps: 30, pauseCssAnimations: false },
+      { mode: 'balanced', targetFps: 30, pauseCssAnimations: false, suspendAudio: false },
     );
     assert.deepEqual(
-      resolvePanelCpuPlan({ mode: 'eco', visible: false, keepBackgroundFps: true }),
-      { mode: 'eco', targetFps: 15, pauseCssAnimations: true },
+      resolvePanelCpuPlan({ mode: 'eco', visible: false, keepBackgroundFps: true, muted: true }),
+      { mode: 'eco', targetFps: 15, pauseCssAnimations: true, suspendAudio: true },
     );
 
     // Eco & Ultra visible caps
@@ -62,23 +64,27 @@ describe('cpu saver', () => {
       mode: 'eco',
       targetFps: 20,
       pauseCssAnimations: false,
+      suspendAudio: false,
     });
     assert.deepEqual(resolvePanelCpuPlan({ mode: 'ultra', visible: true }), {
       mode: 'ultra',
       targetFps: 10,
       pauseCssAnimations: true,
+      suspendAudio: false,
     });
     assert.deepEqual(resolvePanelCpuPlan({ mode: 'ultra', visible: false }), {
       mode: 'ultra',
       targetFps: 0.5,
       pauseCssAnimations: true,
+      suspendAudio: false,
     });
 
-    // Off disables all throttling
-    assert.deepEqual(resolvePanelCpuPlan({ mode: 'off', visible: false }), {
+    // Off disables FPS throttling while still honoring mute audio suspension
+    assert.deepEqual(resolvePanelCpuPlan({ mode: 'off', visible: false, muted: true }), {
       mode: 'off',
       targetFps: null,
       pauseCssAnimations: false,
+      suspendAudio: true,
     });
 
     assert.ok(PAUSE_ANIMATIONS_CSS.includes('animation-play-state: paused'));
