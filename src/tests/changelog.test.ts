@@ -15,7 +15,8 @@ describe('in-app changelog parser', () => {
     const entries = parseChangelogMarkdown(md);
     assert.ok(entries.length >= 10, 'expected full release history');
     assert.equal(entries[0]?.version, pkg.version);
-    assert.ok(entries[0]!.sections.length >= 3);
+    assert.ok(entries[0]!.sections.length >= 1);
+    assert.ok(entries.some((e) => e.sections.length >= 3));
     assert.ok(entries.some((e) => e.version === '1.4.13'));
   });
 

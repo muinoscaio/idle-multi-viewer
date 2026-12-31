@@ -2,6 +2,13 @@
 
 Todas as mudanças relevantes do **Idle Multi-Viewer** são registradas neste arquivo.
 
+## [1.4.15] — 2026-12-31
+
+### 🎮 2 novos jogos no Catálogo (agora são 32!)
+- **Arrakiss** (idle brasileiro de deserto e profecia em pixel art com caçadas automáticas, criptas em grupo, Arena e mercado — 1 conta por pessoa, 18+).
+- **Factoridle** (jogo idle brasileiro de automação de fábricas no navegador com esteiras, pesquisa, co-op e progresso offline — 1 conta por pessoa, 18+).
+- Capas oficiais, traduções completas (`PT-BR`, `EN`, `ES`) e instaladores individuais para ambos os jogos.
+
 ## [1.4.14] — 2026-12-31
 
 ### ⚡ Economia real de CPU, FPS por jogo e abas inativas a 0% CPU

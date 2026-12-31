@@ -136,6 +136,13 @@ The hub starts empty and you pick the games in the **Catalog**. You can **edit a
 - **Naruto Idle Online** (`https://narutoidleonline.com/?ref=muinos`)
 - **Legends Idle** (`https://legendsidle.lol/?ref=C8226151`)
 - **MultiPoke Idle** (`https://multipoke.io/?ref=snemexfr`)
+- **RO Classic Idle** (`https://roclassicidle.com.br/?ref=BLTM22`)
+- **Leveling Idle 2D** (`https://levelingidle2d.com.br/jogar?ref=WHV7JS`)
+- **Blood Idle** (`https://bloodidle.com.br/?ref=HLG5F8`)
+- **Sigma Project** (`https://poke.sigmaproject.online/?ref=PSPI-DB2L8J`)
+- **Farm RPG** (`https://farmrpg.com/index.php?invite=FR-047DE0C28C27`)
+- **Arrakiss** (`https://arrakiss.com/c/muinos`)
+- **Factoridle** (`https://factoridle.com/?ref=multiidleviewer`)
 
 The catalog covers are each game's official promotional art and belong to their owners.
 

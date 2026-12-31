@@ -337,6 +337,34 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
       note: 'Até 2 contas por pessoa, que podem trocar entre si.',
     },
   },
+  {
+    id: 'arrakiss',
+    name: 'Arrakiss',
+    url: 'https://arrakiss.com/c/muinos',
+    accentColor: '#d97706',
+    categories: ['idle'],
+    description:
+      'Idle brasileiro de deserto e profecia em pixel art com caçadas automáticas, criptas em grupo, Arena e mercado. Para maiores de 18 anos.',
+    tags: ['BR', 'Pixel Art', 'Mercado'],
+    accounts: {
+      limit: 1,
+      note: 'Cada pessoa só pode ter 1 conta.',
+    },
+  },
+  {
+    id: 'factoridle',
+    name: 'Factoridle',
+    url: 'https://factoridle.com/?ref=multiidleviewer',
+    accentColor: '#f59e0b',
+    categories: ['idle'],
+    description:
+      'Jogo idle brasileiro de automação de fábricas no navegador com esteiras, pesquisa, co-op e progresso offline. Para maiores de 18 anos.',
+    tags: ['BR', 'Automação', 'Mercado'],
+    accounts: {
+      limit: 1,
+      note: 'Cada pessoa só pode ter 1 conta.',
+    },
+  },
 
   // Idle games from abroad
   {

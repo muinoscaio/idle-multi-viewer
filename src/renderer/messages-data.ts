@@ -330,6 +330,8 @@ export const MESSAGES: Readonly<Record<string, readonly [en: string, es: string]
   "RPG idle brasileiro inspirado em Solo Leveling com classes, sombras, calabouços e mercado aberto.": ["Brazilian idle RPG inspired by Solo Leveling with classes, shadows, dungeons and an open market.", "RPG idle brasileño inspirado en Solo Leveling con clases, sombras, mazmorras y mercado abierto."],
   "MMORPG idle brasileiro estilo Tibia com cavebot oficial no servidor, vocações, hunts instanciadas e bazar.": ["Brazilian Tibia-style idle MMORPG with built-in server cavebot, vocations, instanced hunts and bazaar.", "MMORPG idle brasileño al estilo Tibia con cavebot oficial en el servidor, vocaciones, cazas instanciadas y bazar."],
   "Pokémon idle brasileiro de navegador com caçadas automáticas, shinies, chefes e mercado entre jogadores. Para maiores de 18 anos.": ["Brazilian browser idle Pokémon game with automatic hunts, shinies, bosses and a player market. 18+ only.", "Pokémon idle brasileño de navegador con cazas automáticas, shinies, jefes y mercado entre jugadores. Solo para mayores de 18 años."],
+  "Idle brasileiro de deserto e profecia em pixel art com caçadas automáticas, criptas em grupo, Arena e mercado. Para maiores de 18 anos.": ["Brazilian desert-and-prophecy pixel art idle with automatic hunts, group crypts, Arena and a player market. 18+ only.", "Idle brasileño de desierto y profecía en pixel art con cazas automáticas, criptas en grupo, Arena y mercado. Solo para mayores de 18 años."],
+  "Jogo idle brasileiro de automação de fábricas no navegador com esteiras, pesquisa, co-op e progresso offline. Para maiores de 18 anos.": ["Brazilian browser factory-automation idle game with conveyor belts, research, co-op and offline progress. 18+ only.", "Juego idle brasileño de automatización de fábricas en el navegador con cintas, investigación, cooperativo y progreso sin conexión. Solo para mayores de 18 años."],
   "RPG idle de fazenda, pesca, crafting e exploração super leve, sem anúncios e com comunidade ativa.": ["Ultra-light ad-free farming, fishing, crafting and exploration idle RPG with an active community.", "RPG idle ultraligero y sin anuncios de granja, pesca, crafting y exploración con comunidad activa."],
 
   // Game account rules
@@ -367,6 +369,7 @@ export const MESSAGES: Readonly<Record<string, readonly [en: string, es: string]
   "Pré-registro": ["Pre-registration", "Preinscripción"],
   "Multi-conta": ["Multi-account", "Multicuenta"],
   "Futebol": ["Football", "Fútbol"],
+  "Automação": ["Automation", "Automatización"],
 
   // Tab shortcuts
   "Atalhos": ["Shortcuts", "Atajos"],
