@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { isCpuSaverMode } from '../shared/cpu-saver';
 import { normalizeLanguage } from '../shared/i18n';
 import { normalizeHunteraAlertsConfig } from '../shared/huntera';
 import { normalizeReminderTimers } from '../shared/timers';
@@ -328,6 +329,9 @@ function normalizeGame(
   if (typeof rawGame.autoOpenOnStart === 'boolean') {
     game.autoOpenOnStart = rawGame.autoOpenOnStart;
   }
+  if (isCpuSaverMode(rawGame.cpuSaverMode)) {
+    game.cpuSaverMode = rawGame.cpuSaverMode;
+  }
   if (rawGame.pinned === false) {
     game.pinned = false;
   }
@@ -579,6 +583,9 @@ export function validateAndNormalizeConfig(raw: unknown): AppConfig {
     if (/^\d+\.\d+\.\d+$/.test(cleanVer)) {
       result.lastSeenChangelogVersion = cleanVer;
     }
+  }
+  if (isCpuSaverMode(raw.cpuSaverMode)) {
+    result.cpuSaverMode = raw.cpuSaverMode;
   }
   if (raw.lives !== undefined) {
     result.lives = normalizeLivesConfig(raw.lives, validProfileIds);

@@ -4,6 +4,7 @@ import { app, dialog, ipcMain, type IpcMainInvokeEvent, type WebContents } from 
 import { isValidHttpUrl, sanitizeConfigForExport, validateAndNormalizeConfig } from '../config/store';
 import { ACCOUNT_RULES_CHECKED_AT, accountLimitFor, GAME_CATALOG, type GameCatalog } from '../shared/catalog';
 import { parseChangelogMarkdown, type ChangelogPayload } from '../shared/changelog';
+import { isCpuSaverMode } from '../shared/cpu-saver';
 import { isHunteraGame } from '../shared/huntera';
 import { isMisterFcGame } from '../shared/misterfc';
 import {
@@ -84,6 +85,7 @@ function isGame(value: unknown): value is GameConfig {
     && isLayout(value.layoutMode)
     && (value.accentColor === undefined || isText(value.accentColor))
     && (value.keepBackgroundFps === undefined || typeof value.keepBackgroundFps === 'boolean')
+    && (value.cpuSaverMode === undefined || isCpuSaverMode(value.cpuSaverMode))
     && (value.launchMode === undefined || value.launchMode === 'embedded' || value.launchMode === 'external')
     && (value.maxProfiles === undefined
       || (typeof value.maxProfiles === 'number' && Number.isSafeInteger(value.maxProfiles) && value.maxProfiles >= 1));
@@ -226,6 +228,40 @@ export function registerIpc(
     }, 500);
     return trimmedProfiles + trimmedLives;
   });
+  handle(IPC_CHANNELS.unloadGamePanels, async (id) => {
+    const target = game(id);
+    const unloaded = await panels.unloadGame(target.id);
+    setTimeout(() => {
+      void metrics.refresh(true);
+    }, 400);
+    return unloaded;
+  });
+  handle(IPC_CHANNELS.unloadInactiveGames, async () => {
+    const unloaded = await panels.hibernateInactiveGames();
+    setTimeout(() => {
+      void metrics.refresh(true);
+    }, 400);
+    return unloaded;
+  });
+  state(IPC_CHANNELS.setGameCpuSaverMode, (id, mode) => {
+    const target = game(id);
+    requireValid(mode === null || isCpuSaverMode(mode), L`Modo de CPU inválido`);
+    const current = config();
+    save({
+      ...current,
+      games: current.games.map((entry) => {
+        if (entry !== target) return entry;
+        const next: GameConfig = { ...entry };
+        if (mode === null) delete next.cpuSaverMode;
+        else next.cpuSaverMode = mode;
+        return next;
+      }),
+    });
+  });
+  state(IPC_CHANNELS.setGlobalCpuSaverMode, (mode) => {
+    requireValid(isCpuSaverMode(mode), L`Modo de CPU inválido`);
+    save({ ...config(), cpuSaverMode: mode });
+  });
   handle(IPC_CHANNELS.OPEN_PROFILE_ACCOUNTS, (id) => {
     requireValid(isText(id), L`Perfil inválido`);
     return panels.openProfileAccounts(id);
@@ -316,6 +352,7 @@ export function registerIpc(
         summaryGameIds: value.summaryGameIds ?? config().summaryGameIds,
         hiddenTabs: value.hiddenTabs ?? config().hiddenTabs,
         tabShortcuts: value.tabShortcuts ?? config().tabShortcuts,
+        cpuSaverMode: value.cpuSaverMode ?? config().cpuSaverMode,
       }),
     );
     syncHunteraEcoProfiles();
@@ -335,8 +372,8 @@ export function registerIpc(
     validateGameProfiles(value, current.profiles);
     validateAccountLimit(value, target.profileIds.length);
     // The edit form doesn't know about zoom, so saving it must not reset the zoom.
-    const { zoomFactor, zoomByProfile, pinned } = target;
-    const updated = { ...value, zoomFactor, zoomByProfile, pinned };
+    const { zoomFactor, zoomByProfile, pinned, keepBackgroundFps } = target;
+    const updated = { ...value, zoomFactor, zoomByProfile, pinned, keepBackgroundFps };
     save({ ...current, games: current.games.map((entry) => entry === target ? updated : entry) });
     syncHunteraEcoProfiles();
   });

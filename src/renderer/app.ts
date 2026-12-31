@@ -1,3 +1,4 @@
+import type { CpuSaverMode } from '../shared/cpu-saver.js';
 import type { DetectedBrowserProfile } from '../shared/external-browser.js';
 import type { HunteraEcoProfileSnapshot } from '../shared/huntera.js';
 import type { MisterFcEcoProfileSnapshot } from '../shared/misterfc.js';
@@ -114,6 +115,59 @@ const ZOOM_MIN = 0.5;
 const ZOOM_MAX = 2.0;
 const ZOOM_STEP = 0.1;
 
+const CPU_MODE_CYCLE: readonly CpuSaverMode[] = ['balanced', 'eco', 'ultra', 'off'];
+
+function effectiveCpuMode(
+  gameMode: CpuSaverMode | undefined,
+  globalMode: CpuSaverMode | undefined,
+): CpuSaverMode {
+  return gameMode ?? globalMode ?? 'balanced';
+}
+
+function nextCpuMode(mode: CpuSaverMode): CpuSaverMode {
+  const idx = CPU_MODE_CYCLE.indexOf(mode);
+  return CPU_MODE_CYCLE[(idx + 1) % CPU_MODE_CYCLE.length];
+}
+
+function cpuModePillLabel(mode: CpuSaverMode): string {
+  switch (mode) {
+    case 'balanced':
+      return L`⚡ CPU: Auto`;
+    case 'eco':
+      return L`🌿 CPU: Eco`;
+    case 'ultra':
+      return L`🧊 CPU: Ultra`;
+    case 'off':
+      return L`🔥 CPU: 60`;
+  }
+}
+
+function cpuModeCompactLabel(mode: CpuSaverMode): string {
+  switch (mode) {
+    case 'balanced':
+      return '⚡ Auto';
+    case 'eco':
+      return '🌿 Eco';
+    case 'ultra':
+      return '🧊 Ultra';
+    case 'off':
+      return '🔥 60';
+  }
+}
+
+function cpuModeDesc(mode: CpuSaverMode): string {
+  switch (mode) {
+    case 'balanced':
+      return L`60 FPS visível · 2 FPS em segundo plano (timers e farm intactos)`;
+    case 'eco':
+      return L`20 FPS visível · 1 FPS em segundo plano (reduz ~65% da CPU em Canvas/WebGL)`;
+    case 'ultra':
+      return L`10 FPS visível · 0,5 FPS em segundo plano (máxima economia mantendo farm)`;
+    case 'off':
+      return L`Sem limitação de FPS (60 FPS contínuo)`;
+  }
+}
+
 interface GameDraft {
   id: string | null;
   name: string;
@@ -124,6 +178,7 @@ interface GameDraft {
   profileIds: ProfileId[];
   maxProfiles?: number;
   autoOpenOnStart: boolean;
+  cpuSaverMode: CpuSaverMode | '';
 }
 
 function getRequiredElement<T extends HTMLElement>(id: string): T {
@@ -337,7 +392,11 @@ class IdleViewerController {
   private readonly btnMetricsModalClose = getRequiredElement<HTMLButtonElement>('btn-metrics-modal-close');
   private readonly btnMetricsModalRefresh = getRequiredElement<HTMLButtonElement>('btn-metrics-modal-refresh');
   private readonly btnMetricsModalClearCache = getRequiredElement<HTMLButtonElement>('btn-metrics-modal-clear-cache');
+  private readonly btnMetricsModalUnloadInactive = getRequiredElement<HTMLButtonElement>('btn-metrics-modal-unload-inactive');
   private readonly btnMetricsModalDone = getRequiredElement<HTMLButtonElement>('btn-metrics-modal-done');
+  private readonly metricsGlobalCpuSelect = getRequiredElement<HTMLSelectElement>('metrics-global-cpu-select');
+  private readonly metricsSortGroupEl = getRequiredElement<HTMLElement>('metrics-sort-group');
+  private metricsSortBy: 'ram' | 'cpu' = 'ram';
   private metricsModalOpen = false;
   private lastMetrics: SystemMetricsSnapshot | null = null;
   private readonly btnHibernateInactive = getRequiredElement<HTMLButtonElement>('btn-hibernate-inactive');
@@ -348,6 +407,8 @@ class IdleViewerController {
   private readonly btnGlobalMute = getRequiredElement<HTMLButtonElement>('btn-global-mute');
   private readonly globalMuteIconEl = getRequiredElement<HTMLElement>('global-mute-icon');
   private readonly globalMuteLabelEl = getRequiredElement<HTMLElement>('global-mute-label');
+  private readonly btnGameCpuMode = getRequiredElement<HTMLButtonElement>('btn-game-cpu-mode');
+  private readonly gameCpuModeLabelEl = getRequiredElement<HTMLElement>('game-cpu-mode-label');
   private readonly livesTopControlsEl = getRequiredElement<HTMLElement>('lives-top-controls');
   private readonly btnTopUpdate = getRequiredElement<HTMLButtonElement>('btn-top-update');
   private readonly topUpdateLabelEl = getRequiredElement<HTMLElement>('top-update-label');
@@ -542,6 +603,7 @@ class IdleViewerController {
   private readonly gameUrlInput = getRequiredElement<HTMLInputElement>('game-url-input');
   private readonly gameLayoutSelect = getRequiredElement<HTMLSelectElement>('game-layout-select');
   private readonly gameLaunchModeSelect = getRequiredElement<HTMLSelectElement>('game-launch-mode-select');
+  private readonly gameCpuModeSelect = getRequiredElement<HTMLSelectElement>('game-cpu-mode-select');
   private readonly gameAutoOpenInput = getRequiredElement<HTMLInputElement>('game-auto-open-input');
   private readonly gameProfilesSummaryEl = getRequiredElement<HTMLElement>('game-profiles-summary');
   private readonly gameMaxProfilesWarningEl = getRequiredElement<HTMLElement>(
@@ -1342,12 +1404,24 @@ class IdleViewerController {
     }
 
     const profileMap = new Map(state.config.profiles.map((p) => [p.id, p]));
+    const globalCpuMode = state.config.cpuSaverMode ?? 'balanced';
+    if (this.metricsGlobalCpuSelect.value !== globalCpuMode) {
+      this.metricsGlobalCpuSelect.value = globalCpuMode;
+    }
+    this.metricsSortGroupEl.querySelectorAll<HTMLButtonElement>('[data-metrics-sort]').forEach((btn) => {
+      const active = btn.dataset.metricsSort === this.metricsSortBy;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
 
     interface TabRowItem {
       id: string;
       name: string;
       color: string;
       isCurrent: boolean;
+      isGame: boolean;
+      isExternal: boolean;
+      cpuMode: CpuSaverMode | null;
       ramBytes: number;
       cpuPercent: number;
       processCount: number;
@@ -1372,6 +1446,9 @@ class IdleViewerController {
       name: tr.livesTabName,
       color: '#ef4444',
       isCurrent: state.activeSection === 'lives',
+      isGame: false,
+      isExternal: false,
+      cpuMode: null,
       ramBytes: metrics.lives.ramBytes,
       cpuPercent: metrics.lives.cpuPercent,
       processCount: metrics.lives.processCount,
@@ -1381,6 +1458,7 @@ class IdleViewerController {
     });
 
     // Game tabs rows
+    let loadedInactiveGames = 0;
     for (const game of state.config.games) {
       const gm = metrics.byGame[game.id];
       const children: Array<{ label: string; ramBytes: number; cpuPercent: number }> = [];
@@ -1399,12 +1477,17 @@ class IdleViewerController {
         });
       }
       const isExternal = game.launchMode === 'external';
+      const isCurrent = state.activeSection === 'games' && state.activeGameId === game.id;
       const hasProc = Boolean(gm && (gm.processCount > 0 || gm.ramBytes > 0));
+      if (!isCurrent && !isExternal && hasProc) loadedInactiveGames += 1;
       rows.push({
         id: game.id,
         name: game.name,
         color: game.accentColor ?? 'var(--accent)',
-        isCurrent: state.activeSection === 'games' && state.activeGameId === game.id,
+        isCurrent,
+        isGame: true,
+        isExternal,
+        cpuMode: isExternal ? null : effectiveCpuMode(game.cpuSaverMode, state.config.cpuSaverMode),
         ramBytes: gm?.ramBytes ?? 0,
         cpuPercent: gm?.cpuPercent ?? 0,
         processCount: gm?.processCount ?? 0,
@@ -1416,10 +1499,16 @@ class IdleViewerController {
         children,
       });
     }
+    this.btnMetricsModalUnloadInactive.disabled = loadedInactiveGames === 0;
 
     rows.sort((a, b) => {
-      if (b.ramBytes !== a.ramBytes) return b.ramBytes - a.ramBytes;
-      if (b.cpuPercent !== a.cpuPercent) return b.cpuPercent - a.cpuPercent;
+      if (this.metricsSortBy === 'cpu') {
+        if (b.cpuPercent !== a.cpuPercent) return b.cpuPercent - a.cpuPercent;
+        if (b.ramBytes !== a.ramBytes) return b.ramBytes - a.ramBytes;
+      } else {
+        if (b.ramBytes !== a.ramBytes) return b.ramBytes - a.ramBytes;
+        if (b.cpuPercent !== a.cpuPercent) return b.cpuPercent - a.cpuPercent;
+      }
       return a.name.localeCompare(b.name);
     });
 
@@ -1427,6 +1516,11 @@ class IdleViewerController {
       1,
       metrics.appRamBytes,
       ...rows.map((r) => r.ramBytes),
+    );
+    const maxCpu = Math.max(
+      1,
+      metrics.appCpuPercent,
+      ...rows.map((r) => r.cpuPercent),
     );
 
     this.metricsModalTabsListEl.textContent = '';
@@ -1464,22 +1558,90 @@ class IdleViewerController {
         left.appendChild(procs);
       }
 
-      const right = document.createElement('div');
-      right.className = 'metrics-tab-row-stats';
-      right.textContent =
+      const rightWrap = document.createElement('div');
+      rightWrap.className = 'metrics-tab-row-right';
+
+      if (row.isGame && !row.isExternal) {
+        const rowActions = document.createElement('div');
+        rowActions.className = 'metrics-row-actions';
+
+        if (row.cpuMode) {
+          const cpuBtn = document.createElement('button');
+          cpuBtn.type = 'button';
+          cpuBtn.className = 'metrics-inline-btn';
+          if (row.cpuMode === 'eco') cpuBtn.classList.add('metrics-inline-btn--eco');
+          if (row.cpuMode === 'ultra') cpuBtn.classList.add('metrics-inline-btn--ultra');
+          cpuBtn.textContent = cpuModeCompactLabel(row.cpuMode);
+          cpuBtn.title = L`Modo de CPU de ${row.name} — clique para alternar`;
+          const gameId = row.id;
+          const gameName = row.name;
+          const currentMode = row.cpuMode;
+          cpuBtn.addEventListener('click', () => {
+            const next = nextCpuMode(currentMode);
+            this.runAction(
+              this.api.setGameCpuSaverMode(gameId, next).then((nextState) => {
+                this.render(nextState);
+                const desc = cpuModeDesc(next);
+                this.showToast(L`CPU de ${gameName}: ${desc}`, 'info');
+              }),
+            );
+          });
+          rowActions.appendChild(cpuBtn);
+        }
+
+        if (!row.isCurrent && (row.processCount > 0 || row.ramBytes > 0)) {
+          const unloadBtn = document.createElement('button');
+          unloadBtn.type = 'button';
+          unloadBtn.className = 'metrics-inline-btn';
+          unloadBtn.textContent = L`💤 Descarregar`;
+          unloadBtn.title = L`Descarregar ${row.name} (0% CPU e 0 MB RAM, mantém logins)`;
+          const gameId = row.id;
+          const gameName = row.name;
+          unloadBtn.addEventListener('click', () => {
+            this.runAction(
+              this.api.unloadGamePanels(gameId).then(async (count) => {
+                const fresh = await this.api.getMetrics(false);
+                this.renderMetrics(fresh);
+                if (count > 0) {
+                  this.showToast(
+                    L`${gameName} descarregado (${count} painel(is) liberado(s), logins mantidos).`,
+                    'info',
+                  );
+                }
+              }),
+            );
+          });
+          rowActions.appendChild(unloadBtn);
+        }
+
+        if (rowActions.childElementCount > 0) {
+          rightWrap.appendChild(rowActions);
+        }
+      }
+
+      const statsEl = document.createElement('div');
+      statsEl.className = 'metrics-tab-row-stats';
+      if (row.cpuPercent >= 25) statsEl.classList.add('is-cpu-high');
+      else if (row.cpuPercent >= 12) statsEl.classList.add('is-cpu-warn');
+      statsEl.textContent =
         row.ramBytes > 0 || row.processCount > 0
           ? `${formatBytesCompact(row.ramBytes)} · CPU ${formatCpuCompact(row.cpuPercent)}`
           : '0 MB · 0%';
 
-      top.append(left, right);
+      rightWrap.appendChild(statsEl);
+      top.append(left, rightWrap);
       item.appendChild(top);
 
-      if (row.ramBytes > 0) {
+      if (row.ramBytes > 0 || row.cpuPercent > 0) {
         const barWrap = document.createElement('div');
         barWrap.className = 'metrics-tab-bar-track';
         const barFill = document.createElement('div');
         barFill.className = 'metrics-tab-bar-fill';
-        const pct = Math.min(100, Math.max(2, Math.round((row.ramBytes / maxRam) * 100)));
+        const ratio =
+          this.metricsSortBy === 'cpu'
+            ? row.cpuPercent / maxCpu
+            : row.ramBytes / maxRam;
+        const pct = Math.min(100, Math.max(2, Math.round(ratio * 100)));
         barFill.style.width = `${pct}%`;
         barFill.style.backgroundColor = row.color;
         barWrap.appendChild(barFill);
@@ -1624,6 +1786,22 @@ class IdleViewerController {
       this.runAction(this.api.toggleGlobalMute());
     });
 
+    this.btnGameCpuMode.addEventListener('click', () => {
+      if (!this.state) return;
+      const activeGame = findActiveGame(this.state);
+      if (!activeGame || activeGame.launchMode === 'external') return;
+      const current = effectiveCpuMode(activeGame.cpuSaverMode, this.state.config.cpuSaverMode);
+      const next = nextCpuMode(current);
+      const gameName = activeGame.name;
+      this.runAction(
+        this.api.setGameCpuSaverMode(activeGame.id, next).then((nextState) => {
+          this.render(nextState);
+          const desc = cpuModeDesc(next);
+          this.showToast(L`CPU de ${gameName}: ${desc}`, 'info');
+        }),
+      );
+    });
+
     this.btnTabMetrics.addEventListener('click', () => {
       this.runAction(this.openMetricsModal());
     });
@@ -1660,6 +1838,38 @@ class IdleViewerController {
           );
         }),
       );
+    });
+    this.btnMetricsModalUnloadInactive.addEventListener('click', () => {
+      this.runAction(
+        this.api.unloadInactiveGames().then(async (count) => {
+          const metrics = await this.api.getMetrics(false);
+          this.renderMetrics(metrics);
+          this.showToast(
+            count > 0
+              ? L`${count} painel(is) de jogos inativos descarregado(s) (0% CPU e 0 MB RAM).`
+              : L`Nenhuma aba de jogo inativa carregada para descarregar.`,
+            'info',
+          );
+        }),
+      );
+    });
+    this.metricsGlobalCpuSelect.addEventListener('change', () => {
+      const value = this.metricsGlobalCpuSelect.value as CpuSaverMode;
+      if (!CPU_MODE_CYCLE.includes(value)) return;
+      this.runAction(
+        this.api.setGlobalCpuSaverMode(value).then((nextState) => {
+          this.render(nextState);
+          const desc = cpuModeDesc(value);
+          this.showToast(L`CPU padrão do hub alterada: ${desc}`, 'info');
+        }),
+      );
+    });
+    this.metricsSortGroupEl.addEventListener('click', (event) => {
+      const btn = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-metrics-sort]');
+      const sort = btn?.dataset.metricsSort;
+      if (sort !== 'ram' && sort !== 'cpu') return;
+      this.metricsSortBy = sort;
+      if (this.lastMetrics) this.renderMetricsModal(this.lastMetrics);
     });
 
     this.btnTimers.addEventListener('click', () => {
@@ -2073,6 +2283,12 @@ class IdleViewerController {
       if (!this.gameDraft) return;
       this.gameDraft.launchMode =
         this.gameLaunchModeSelect.value === 'external' ? 'external' : 'embedded';
+    });
+    this.gameCpuModeSelect.addEventListener('change', () => {
+      if (!this.gameDraft) return;
+      const val = this.gameCpuModeSelect.value;
+      this.gameDraft.cpuSaverMode =
+        val === 'balanced' || val === 'eco' || val === 'ultra' || val === 'off' ? val : '';
     });
     this.gameAutoOpenInput.addEventListener('change', () => {
       if (!this.gameDraft) return;
@@ -2726,6 +2942,7 @@ class IdleViewerController {
       profileIds: [...game.profileIds],
       maxProfiles: game.maxProfiles,
       autoOpenOnStart: game.autoOpenOnStart === true,
+      cpuSaverMode: game.cpuSaverMode ?? '',
     };
     this.hideError(this.gameFormErrorEl);
   }
@@ -2741,6 +2958,7 @@ class IdleViewerController {
       launchMode: 'embedded',
       profileIds: [defaultProfile],
       autoOpenOnStart: false,
+      cpuSaverMode: '',
     };
     this.hideError(this.gameFormErrorEl);
     this.renderGamesEditor();
@@ -3227,6 +3445,7 @@ class IdleViewerController {
     this.btnReloadAll.classList.toggle('hidden', !isGames || isExternalGame);
     this.zoomGroupEl.classList.toggle('hidden', !isGames || isExternalGame);
     this.btnGlobalMute.classList.toggle('hidden', !isGames);
+    this.btnGameCpuMode.classList.toggle('hidden', !isGames || isExternalGame || !activeGame);
     this.livesTopControlsEl.classList.toggle('hidden', !isLives);
 
     if (!isGames) return;
@@ -3234,6 +3453,13 @@ class IdleViewerController {
     this.renderProfileToggles(state, activeGame);
 
     if (activeGame) {
+      const cpuMode = effectiveCpuMode(activeGame.cpuSaverMode, state.config.cpuSaverMode);
+      this.gameCpuModeLabelEl.textContent = cpuModePillLabel(cpuMode);
+      this.btnGameCpuMode.classList.toggle('ctrl-btn--cpu-eco', cpuMode === 'eco');
+      this.btnGameCpuMode.classList.toggle('ctrl-btn--cpu-ultra', cpuMode === 'ultra');
+      this.btnGameCpuMode.classList.toggle('ctrl-btn--cpu-off', cpuMode === 'off');
+      const desc = cpuModeDesc(cpuMode);
+      this.btnGameCpuMode.title = L`CPU de ${activeGame.name}: ${desc}`;
       const allowedLayouts = getAllowedLayoutsForCount(activeGame.profileIds.length);
       const layoutInfo = tr.layouts[activeGame.layoutMode] ?? {
         short: activeGame.layoutMode,
@@ -4732,6 +4958,7 @@ class IdleViewerController {
     this.gameColorInput.value = draft.accentColor;
     this.gameColorHexEl.textContent = draft.accentColor;
     this.gameLaunchModeSelect.value = draft.launchMode;
+    this.gameCpuModeSelect.value = draft.cpuSaverMode;
     this.gameAutoOpenInput.checked = draft.autoOpenOnStart;
 
     this.renderLayoutOptions(draft);
@@ -5238,6 +5465,9 @@ class IdleViewerController {
     }
     if (this.gameDraft.autoOpenOnStart) {
       payload.autoOpenOnStart = true;
+    }
+    if (this.gameDraft.cpuSaverMode) {
+      payload.cpuSaverMode = this.gameDraft.cpuSaverMode;
     }
 
     try {

@@ -505,6 +505,16 @@
           <span id="global-mute-label" class="sr-only">Som</span>
         </button>
 
+        <button
+          id="btn-game-cpu-mode"
+          type="button"
+          class="ctrl-btn ctrl-btn--flat ctrl-btn--cpu hidden"
+          title="Modo de economia de CPU do jogo atual — clique para alternar (Auto / Eco / Ultra / 60 FPS)"
+          aria-label="Alternar economia de CPU do jogo atual"
+        >
+          <span id="game-cpu-mode-label" class="btn-label">⚡ CPU: Auto</span>
+        </button>
+
         <span id="divider-game-lives" class="bar-divider hidden" aria-hidden="true"></span>
 
         <button
@@ -863,6 +873,17 @@
                   <div id="game-profiles-checkboxes" class="profile-checkbox-grid"></div>
                 </div>
 
+                <label class="field">
+                  <span id="label-game-cpu-mode" class="field-label">Economia de CPU (FPS)</span>
+                  <select id="game-cpu-mode-select">
+                    <option value="">Usar padrão global do hub</option>
+                    <option value="balanced">Automático (60 FPS visível · 2 FPS em segundo plano)</option>
+                    <option value="eco">Eco (20 FPS visível · 1 FPS em segundo plano)</option>
+                    <option value="ultra">Ultra Eco (10 FPS visível · 0,5 FPS em segundo plano)</option>
+                    <option value="off">Sem limite (60 FPS sempre)</option>
+                  </select>
+                </label>
+
                 <label class="confirm-clear-row">
                   <input id="game-auto-open-input" type="checkbox" />
                   <span>Abrir automaticamente em segundo plano ao iniciar o hub</span>
@@ -1100,6 +1121,21 @@
           <div id="metrics-modal-summary" class="metrics-summary-grid"></div>
           <div class="metrics-section-header">
             <h3 id="metrics-modal-bytab-heading">Consumo separado por aba</h3>
+            <div class="metrics-section-tools">
+              <label class="metrics-global-cpu-wrap">
+                <span class="metrics-global-cpu-label">CPU padrão:</span>
+                <select id="metrics-global-cpu-select" class="lives-select metrics-cpu-select" aria-label="Modo de economia de CPU padrão para todos os jogos">
+                  <option value="balanced">Automático (60/2 FPS)</option>
+                  <option value="eco">Eco (20/1 FPS)</option>
+                  <option value="ultra">Ultra (10/0,5 FPS)</option>
+                  <option value="off">Sem limite (60 FPS)</option>
+                </select>
+              </label>
+              <div id="metrics-sort-group" class="lives-segmented" role="group" aria-label="Ordenar abas por consumo">
+                <button type="button" id="btn-metrics-sort-ram" class="lives-seg-btn is-active" data-metrics-sort="ram" aria-pressed="true">RAM</button>
+                <button type="button" id="btn-metrics-sort-cpu" class="lives-seg-btn" data-metrics-sort="cpu" aria-pressed="false">CPU</button>
+              </div>
+            </div>
           </div>
           <div id="metrics-modal-tabs-list" class="metrics-tabs-list"></div>
           <div class="form-footer form-footer--between metrics-modal-footer">
@@ -1109,6 +1145,9 @@
               </button>
               <button id="btn-metrics-modal-clear-cache" type="button" class="btn btn-ghost btn-sm">
                 Limpar Cache
+              </button>
+              <button id="btn-metrics-modal-unload-inactive" type="button" class="btn btn-ghost btn-sm" title="Descarrega todas as abas de jogos em segundo plano (0% CPU e 0 MB RAM) sem perder logins">
+                💤 Descarregar inativas
               </button>
             </div>
             <button id="btn-metrics-modal-done" type="button" class="btn btn-primary btn-sm">

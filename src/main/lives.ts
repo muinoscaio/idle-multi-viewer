@@ -1,4 +1,5 @@
 import { BaseWindow, BrowserWindow, shell, WebContentsView, type Rectangle, type Session } from 'electron';
+import { PAUSE_ANIMATIONS_CSS } from '../shared/cpu-saver';
 import {
   buildLiveChannelId,
   buildLiveChannelUrl,
@@ -50,6 +51,7 @@ interface LivePanel {
   bounds: Rectangle;
   displayed: boolean;
   compactCssKey?: string;
+  pauseCssKey?: string;
   lastPointsScrapeAt?: number;
 }
 
@@ -1084,6 +1086,8 @@ export class LiveManager {
 
   private readonly syncLiveEcoRuntime = (): void => {
     const ecoEnabled = this.livesConfig.ecoMode ?? true;
+    const windowVisible =
+      !this.window.isDestroyed() && this.window.isVisible() && !this.window.isMinimized();
 
     for (const [id, panel] of this.panels) {
       const wc = panel.view.webContents;
@@ -1096,6 +1100,29 @@ export class LiveManager {
         blockedSet.add(wc.id);
       } else {
         blockedSet.delete(wc.id);
+      }
+
+      const shouldPauseCss = ecoEnabled && (!panel.displayed || !windowVisible) && !isFocusedFull;
+      if (shouldPauseCss && !panel.pauseCssKey) {
+        void wc
+          .insertCSS(PAUSE_ANIMATIONS_CSS)
+          .then((cssKey) => {
+            const stillHidden =
+              !panel.displayed ||
+              this.window.isDestroyed() ||
+              !this.window.isVisible() ||
+              this.window.isMinimized();
+            if (stillHidden && this.focusedChannelId !== id && !wc.isDestroyed()) {
+              panel.pauseCssKey = cssKey;
+            } else if (!wc.isDestroyed()) {
+              void wc.removeInsertedCSS(cssKey).catch(() => {});
+            }
+          })
+          .catch(() => {});
+      } else if (!shouldPauseCss && panel.pauseCssKey) {
+        const cssKey = panel.pauseCssKey;
+        panel.pauseCssKey = undefined;
+        void wc.removeInsertedCSS(cssKey).catch(() => {});
       }
 
       try {
@@ -1587,7 +1614,9 @@ export class LiveManager {
     let appliedInitialQuality = false;
     webContents.on('dom-ready', () => {
       panel.compactCssKey = undefined;
+      panel.pauseCssKey = undefined;
       void this.syncCompactCss(panel);
+      this.syncLiveEcoRuntime();
       if (
         channel.platform === 'twitch' &&
         !appliedInitialQuality &&

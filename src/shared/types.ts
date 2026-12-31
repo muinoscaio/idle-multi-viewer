@@ -1,3 +1,4 @@
+import type { CpuSaverMode } from './cpu-saver';
 import type { InstalledExtensionInfo } from './extensions';
 import type { HunteraEcoAlertsConfig, HunteraEcoSnapshot } from './huntera';
 import type { MisterFcEcoSnapshot } from './misterfc';
@@ -59,6 +60,8 @@ export interface GameConfig {
   accentColor?: string;
   /** Keep smooth background FPS (e.g. 30 FPS) for physics/canvas games like Farm Ricochet. */
   keepBackgroundFps?: boolean;
+  /** Per-game visual CPU/FPS throttling mode; omitted uses the hub global default. */
+  cpuSaverMode?: CpuSaverMode;
   /** 'embedded' runs inside Electron panels; 'external' launches isolated official Chrome/Edge windows. */
   launchMode?: GameLaunchMode;
   /** Automatically load this game in the background when the hub starts. */
@@ -97,6 +100,8 @@ export interface AppConfig {
   tabShortcuts?: Record<string, string | null>;
   /** Last app version whose in-app changelog the user has seen (auto-opens on upgrade). */
   lastSeenChangelogVersion?: string;
+  /** Global default CPU/FPS saver mode applied to embedded games without a per-game override. */
+  cpuSaverMode?: CpuSaverMode;
 }
 
 export interface PanelRect {

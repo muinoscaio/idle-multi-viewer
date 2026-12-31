@@ -1,5 +1,11 @@
 import { app, BaseWindow, BrowserWindow, dialog, screen, WebContentsView, type Rectangle, type WebContents } from 'electron';
 import {
+  buildCpuSaverScript,
+  effectiveCpuSaverMode,
+  PAUSE_ANIMATIONS_CSS,
+  resolvePanelCpuPlan,
+} from '../shared/cpu-saver';
+import {
   GAME_NOTIFICATION_OBSERVER_SCRIPT,
   parseGameNotificationConsoleMessage,
 } from '../shared/discord-bridge';
@@ -40,6 +46,8 @@ interface Panel {
   displayed: boolean;
   controlled: boolean;
   parking?: BaseWindow;
+  cpuPlanKey?: string;
+  pauseCssKey?: string;
 }
 
 function createParkingWindow(width: number, height: number): BaseWindow {
@@ -449,6 +457,31 @@ export class PanelManager {
     return unloaded;
   }
 
+  /**
+   * Unloads every running panel for a specific inactive game, freeing 100% of
+   * its CPU and RAM while keeping saved logins intact. Clicking the game tab
+   * later reloads it automatically.
+   */
+  async unloadGame(gameId: string): Promise<number> {
+    if (gameId === this.config.activeGameId && this.sectionActive) {
+      return 0;
+    }
+    let unloaded = 0;
+    const touchedSessions = new Set<Electron.Session>();
+    for (const [key, panel] of [...this.panels]) {
+      if (panel.state.gameId !== gameId) continue;
+      touchedSessions.add(panel.view.webContents.session);
+      this.removePanel(key, panel);
+      unloaded += 1;
+    }
+    this.visitedGames.delete(gameId);
+    for (const sess of touchedSessions) {
+      await sess.clearCache().catch(() => {});
+    }
+    if (unloaded > 0) this.onStateChange();
+    return unloaded;
+  }
+
   private googleBlockPromptOpen = false;
 
   async openProfileAccounts(profileId: string): Promise<ExternalBrowserLaunchSummary> {
@@ -726,6 +759,43 @@ export class PanelManager {
     for (const panel of this.panels.values()) this.placePanel(panel);
   };
 
+  private syncCpuSaver(panel: Panel, force = false): void {
+    const wc = panel.view.webContents;
+    if (wc.isDestroyed()) return;
+    const windowVisible =
+      !this.window.isDestroyed() && this.window.isVisible() && !this.window.isMinimized();
+    const visible = panel.controlled || (panel.displayed && windowVisible);
+    const game = this.config.games.find((entry) => entry.id === panel.state.gameId);
+    const mode = effectiveCpuSaverMode(game?.cpuSaverMode, this.config.cpuSaverMode);
+    const plan = resolvePanelCpuPlan({
+      mode,
+      visible,
+      keepBackgroundFps: game?.keepBackgroundFps,
+    });
+    const planKey = `${plan.targetFps ?? 'native'}:${plan.pauseCssAnimations ? 1 : 0}`;
+    if (!force && panel.cpuPlanKey === planKey) return;
+    panel.cpuPlanKey = planKey;
+
+    void wc.executeJavaScript(buildCpuSaverScript(plan.targetFps)).catch(() => {});
+
+    if (plan.pauseCssAnimations && !panel.pauseCssKey) {
+      void wc
+        .insertCSS(PAUSE_ANIMATIONS_CSS)
+        .then((cssKey) => {
+          if (panel.cpuPlanKey !== planKey || wc.isDestroyed()) {
+            if (!wc.isDestroyed()) void wc.removeInsertedCSS(cssKey).catch(() => {});
+            return;
+          }
+          panel.pauseCssKey = cssKey;
+        })
+        .catch(() => {});
+    } else if (!plan.pauseCssAnimations && panel.pauseCssKey) {
+      const cssKey = panel.pauseCssKey;
+      panel.pauseCssKey = undefined;
+      void wc.removeInsertedCSS(cssKey).catch(() => {});
+    }
+  }
+
   private placePanel(panel: Panel, releaseParking = false): void {
     const { view, bounds, displayed, parking } = panel;
     if ((panel.controlled || (parking && !releaseParking)) && (!displayed || this.window.isMinimized() || !this.window.isVisible())) {
@@ -741,6 +811,7 @@ export class PanelManager {
       }
       view.setBounds({ x: 0, y: 0, width, height });
       view.setVisible(true);
+      this.syncCpuSaver(panel);
       return;
     }
 
@@ -755,6 +826,7 @@ export class PanelManager {
       panel.parking = undefined;
       parking.destroy();
     }
+    this.syncCpuSaver(panel);
   }
 
   private createPanel(game: GameConfig, profile: ProfileConfig, previous?: PanelRuntimeState): void {
@@ -838,7 +910,13 @@ export class PanelManager {
     });
     webContents.on('dom-ready', () => {
       if (webContents.isDestroyed()) return;
+      panel.pauseCssKey = undefined;
       void webContents.executeJavaScript(GAME_NOTIFICATION_OBSERVER_SCRIPT).catch(() => {});
+      this.syncCpuSaver(panel, true);
+    });
+    webContents.on('did-finish-load', () => {
+      if (webContents.isDestroyed()) return;
+      this.syncCpuSaver(panel, true);
     });
     webContents.on('console-message', (ev) => {
       const parsed = parseGameNotificationConsoleMessage(ev.message);

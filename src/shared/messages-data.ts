@@ -256,6 +256,7 @@ export const MESSAGES: Readonly<Record<string, readonly [en: string, es: string]
   "Estado do modal inválido": ["Invalid dialog state", "Estado de la ventana no válido"],
   "Layout inválido": ["Invalid layout", "Diseño no válido"],
   "Modo de abertura inválido": ["Invalid launch mode", "Modo de apertura no válido"],
+  "Modo de CPU inválido": ["Invalid CPU mode", "Modo de CPU no válido"],
   "Perfil inválido": ["Invalid profile", "Perfil no válido"],
   "Perfil inválido.": ["Invalid profile.", "Perfil no válido."],
   "Valor inválido para bandeja": ["Invalid tray value", "Valor no válido para la bandeja"],

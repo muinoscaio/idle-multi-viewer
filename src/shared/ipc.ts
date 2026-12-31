@@ -1,5 +1,6 @@
 import type { GameCatalog } from './catalog';
 import type { ChangelogPayload } from './changelog';
+import type { CpuSaverMode } from './cpu-saver';
 import type { InstalledExtensionInfo } from './extensions';
 import type { DetectedBrowserProfile } from './external-browser';
 import type { HunteraEcoAlertsConfig } from './huntera';
@@ -44,6 +45,10 @@ export const IPC_CHANNELS = {
   reloadPanel: 'idle-viewer:reload-panel',
   reloadActiveGame: 'idle-viewer:reload-active-game',
   hibernateInactiveGames: 'idle-viewer:hibernate-inactive-games',
+  unloadGamePanels: 'idle-viewer:unload-game-panels',
+  unloadInactiveGames: 'idle-viewer:unload-inactive-games',
+  setGameCpuSaverMode: 'idle-viewer:set-game-cpu-saver-mode',
+  setGlobalCpuSaverMode: 'idle-viewer:set-global-cpu-saver-mode',
   OPEN_PROFILE_ACCOUNTS: 'viewer:open-profile-accounts',
   CLEAR_PROFILE_SESSION: 'viewer:clear-profile-session',
   setPanelZoom: 'idle-viewer:set-panel-zoom',
@@ -144,6 +149,10 @@ export interface IdleViewerApi {
   reloadPanel(gameId: string, profileId: ProfileId): Promise<void>;
   reloadActiveGame(): Promise<void>;
   hibernateInactiveGames(): Promise<number>;
+  unloadGamePanels(gameId: string): Promise<number>;
+  unloadInactiveGames(): Promise<number>;
+  setGameCpuSaverMode(gameId: string, mode: CpuSaverMode | null): Promise<ViewerStateSnapshot>;
+  setGlobalCpuSaverMode(mode: CpuSaverMode): Promise<ViewerStateSnapshot>;
   openProfileAccounts(profileId: string): Promise<ExternalBrowserLaunchSummary>;
   clearProfileSession(profileId: string): Promise<void>;
   setPanelZoom(

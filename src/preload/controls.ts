@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 import type { GameCatalog } from '../shared/catalog';
 import type { ChangelogPayload } from '../shared/changelog';
+import type { CpuSaverMode } from '../shared/cpu-saver';
 import type { InstalledExtensionInfo } from '../shared/extensions';
 import type { DetectedBrowserProfile } from '../shared/external-browser';
 import type { DetectedProfileAccounts } from '../shared/profile-accounts';
@@ -48,6 +49,10 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   reloadPanel: 'idle-viewer:reload-panel',
   reloadActiveGame: 'idle-viewer:reload-active-game',
   hibernateInactiveGames: 'idle-viewer:hibernate-inactive-games',
+  unloadGamePanels: 'idle-viewer:unload-game-panels',
+  unloadInactiveGames: 'idle-viewer:unload-inactive-games',
+  setGameCpuSaverMode: 'idle-viewer:set-game-cpu-saver-mode',
+  setGlobalCpuSaverMode: 'idle-viewer:set-global-cpu-saver-mode',
   OPEN_PROFILE_ACCOUNTS: 'viewer:open-profile-accounts',
   CLEAR_PROFILE_SESSION: 'viewer:clear-profile-session',
   setPanelZoom: 'idle-viewer:set-panel-zoom',
@@ -192,6 +197,22 @@ const api: IdleViewerApi = {
 
   hibernateInactiveGames(): Promise<number> {
     return ipcRenderer.invoke(IPC_CHANNELS.hibernateInactiveGames);
+  },
+
+  unloadGamePanels(gameId: string): Promise<number> {
+    return ipcRenderer.invoke(IPC_CHANNELS.unloadGamePanels, gameId);
+  },
+
+  unloadInactiveGames(): Promise<number> {
+    return ipcRenderer.invoke(IPC_CHANNELS.unloadInactiveGames);
+  },
+
+  setGameCpuSaverMode(gameId: string, mode: CpuSaverMode | null): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.setGameCpuSaverMode, gameId, mode);
+  },
+
+  setGlobalCpuSaverMode(mode: CpuSaverMode): Promise<ViewerStateSnapshot> {
+    return ipcRenderer.invoke(IPC_CHANNELS.setGlobalCpuSaverMode, mode);
   },
 
   openProfileAccounts(profileId: string): Promise<ExternalBrowserLaunchSummary> {
