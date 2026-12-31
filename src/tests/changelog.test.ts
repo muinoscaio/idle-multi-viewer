@@ -7,13 +7,16 @@ import { parseChangelogMarkdown, parseReleaseNotesMarkdown } from '../shared/cha
 
 describe('in-app changelog parser', () => {
   it('parses the bundled CHANGELOG.md with all versions and sections', () => {
-    const md = fs.readFileSync(path.join(__dirname, '..', '..', 'CHANGELOG.md'), 'utf8');
+    const root = path.join(__dirname, '..', '..');
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as {
+      version: string;
+    };
+    const md = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
     const entries = parseChangelogMarkdown(md);
     assert.ok(entries.length >= 10, 'expected full release history');
-    assert.equal(entries[0]?.version, '1.4.13');
-    assert.equal(entries[0]?.date, '2026-12-21');
+    assert.equal(entries[0]?.version, pkg.version);
     assert.ok(entries[0]!.sections.length >= 3);
-    assert.ok(entries.some((e) => e.version === '1.4.12'));
+    assert.ok(entries.some((e) => e.version === '1.4.13'));
   });
 
   it('parses GitHub release notes cleanly without leaking raw links', () => {

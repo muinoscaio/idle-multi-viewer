@@ -2,6 +2,29 @@
 
 Todas as mudanças relevantes do **Idle Multi-Viewer** são registradas neste arquivo.
 
+## [1.4.14] — 2026-12-31
+
+### ⚡ Economia real de CPU, FPS por jogo e abas inativas a 0% CPU
+- **Limitador inteligente de CPU/FPS por jogo e global** (barra inferior, Monitor de Recursos e **Configurar → Jogos**):
+  - **Automático (padrão):** `60 FPS` quando a aba está visível e `2 FPS` + pausa de animações CSS quando oculta, desfocada no modo foco 1×1 ou minimizada na bandeja.
+  - **Eco (`20 / 1 FPS`)** e **Ultra Eco (`10 / 0,5 FPS`)** para domar jogos pesados em Canvas/WebGL sem travar o farm.
+  - Limita apenas `requestAnimationFrame` e animações CSS — **`setTimeout`, `setInterval`, WebSockets e farm continuam rodando a 100%**.
+- **Suspensão automática de Web Audio (`AudioContext`) em abas mutadas:** instalado em `document-start` antes do carregamento do jogo, zerando o consumo de CPU da thread de áudio em abas silenciadas.
+- **Pausa de animações CSS nas Lives ocultas** quando o Modo Eco das Lives está ativo (mantendo vídeo e drops intactos).
+- **Monitor de Recursos turbinado:** ordenação por **CPU ou RAM**, destaque visual para abas pesadas, botão inline de modo de CPU em cada jogo e **💤 Descarregar / Descarregar inativas** para liberar **0% CPU e 0 MB RAM** de jogos em segundo plano sem perder logins.
+
+### 🎮 5 novos jogos no Catálogo (agora são 30!)
+- **RO Classic Idle** (até 4 contas · RMT oficial `USDT` via Solana).
+- **Leveling Idle 2D** (RPG idle brasileiro estilo Solo Leveling).
+- **Blood Idle** (MMORPG idle estilo Tibia com cavebot oficial no servidor).
+- **Sigma Project** (Pokémon idle brasileiro, até 2 contas, 18+).
+- **Farm RPG** (clássico RPG idle global super leve, 1 conta).
+- Instaladores individuais gerados automaticamente para todos os jogos novos.
+
+### 📋 Novidades no próprio app & Lives mais rápidas
+- **Modal de Novidades / Changelog integrado no app:** abre automaticamente ao atualizar de versão (e pode ser reaberto clicando no número da versão).
+- **Leitura instantânea de pontos na Twitch** em lote (somente leitura) + limpeza periódica automática de cache HTTP/V8 em sessões longas.
+
 ## [1.4.13] — 2026-12-21
 
 ### 👥 Lives simultâneas por conta (Twitch e Kick por perfil)

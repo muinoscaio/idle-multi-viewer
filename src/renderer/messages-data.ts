@@ -329,7 +329,7 @@ export const MESSAGES: Readonly<Record<string, readonly [en: string, es: string]
   "MMORPG idle de Ragnarok clássico no navegador com classes, cartas, MVPs, bazar e mercado entre jogadores.": ["Classic Ragnarok browser idle MMORPG with classes, cards, MVPs, bazaar and a player market.", "MMORPG idle de Ragnarok clásico en el navegador con clases, cartas, MVP, bazar y mercado entre jugadores."],
   "RPG idle brasileiro inspirado em Solo Leveling com classes, sombras, calabouços e mercado aberto.": ["Brazilian idle RPG inspired by Solo Leveling with classes, shadows, dungeons and an open market.", "RPG idle brasileño inspirado en Solo Leveling con clases, sombras, mazmorras y mercado abierto."],
   "MMORPG idle brasileiro estilo Tibia com cavebot oficial no servidor, vocações, hunts instanciadas e bazar.": ["Brazilian Tibia-style idle MMORPG with built-in server cavebot, vocations, instanced hunts and bazaar.", "MMORPG idle brasileño al estilo Tibia con cavebot oficial en el servidor, vocaciones, cazas instanciadas y bazar."],
-  "Pokémon idle brasileiro de navegador com caçadas automáticas, shinies, chefes e mercado entre jogadores.": ["Brazilian browser idle Pokémon game with automatic hunts, shinies, bosses and a player market.", "Pokémon idle brasileño de navegador con cazas automáticas, shinies, jefes y mercado entre jugadores."],
+  "Pokémon idle brasileiro de navegador com caçadas automáticas, shinies, chefes e mercado entre jogadores. Para maiores de 18 anos.": ["Brazilian browser idle Pokémon game with automatic hunts, shinies, bosses and a player market. 18+ only.", "Pokémon idle brasileño de navegador con cazas automáticas, shinies, jefes y mercado entre jugadores. Solo para mayores de 18 años."],
   "RPG idle de fazenda, pesca, crafting e exploração super leve, sem anúncios e com comunidade ativa.": ["Ultra-light ad-free farming, fishing, crafting and exploration idle RPG with an active community.", "RPG idle ultraligero y sin anuncios de granja, pesca, crafting y exploración con comunidad activa."],
 
   // Game account rules
@@ -352,8 +352,9 @@ export const MESSAGES: Readonly<Record<string, readonly [en: string, es: string]
   "Até 4 contas por pessoa. É proibido usar uma para alimentar outra.": ["Up to 4 accounts per person. Using one to feed another is forbidden.", "Hasta 4 cuentas por persona. Está prohibido usar una para alimentar a otra."],
   "Não encontramos uma regra sobre várias contas. Confirme no jogo antes de usar mais de uma.": ["We found no rule about several accounts. Check with the game before using more than one.", "No encontramos una regla sobre varias cuentas. Confírmalo en el juego antes de usar más de una."],
   "Só contas premium podem vender.": ["Only premium accounts can sell.", "Solo las cuentas premium pueden vender."],
-  "Saque de RO Tokens vendidos no mercado via rede Solana (exige 2FA e KYC).": ["Withdraw RO Tokens earned on the market via Solana (requires 2FA and KYC).", "Retiro de RO Tokens vendidos en el mercado vía red Solana (requiere 2FA y KYC)."],
+  "Marketplace oficial em RO Token com saque em USDT na Solana (18+, 2FA e KYC).": ["Official RO Token marketplace with USDT withdrawals on Solana (18+, 2FA and KYC).", "Marketplace oficial en RO Token con retiros en USDT por Solana (18+, 2FA y KYC)."],
   "Até 4 contas por pessoa, aparelho e conexão de internet.": ["Up to 4 accounts per person, device and internet connection.", "Hasta 4 cuentas por persona, dispositivo y conexión a internet."],
+  "Até 2 contas por pessoa, que podem trocar entre si.": ["Up to 2 accounts per person, and they may trade with each other.", "Hasta 2 cuentas por persona, que pueden comerciar entre sí."],
 
   // Game catalog tags
   "Mercado": ["Market", "Mercado"],

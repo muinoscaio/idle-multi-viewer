@@ -13,7 +13,7 @@ export interface GameAccountRule {
 export type RmtPayout = 'Pix' | 'USDT' | 'USDC' | 'FLOWER' | 'PIXEL';
 
 /** When the account rules below were last read on each game's own terms. */
-export const ACCOUNT_RULES_CHECKED_AT = '2026-12-30';
+export const ACCOUNT_RULES_CHECKED_AT = '2026-12-31';
 
 export interface GameCatalogEntry {
   id: string;
@@ -280,7 +280,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
   {
     id: 'roclassicidle',
     name: 'RO Classic Idle',
-    url: 'https://roclassicidle.com.br/',
+    url: 'https://roclassicidle.com.br/?ref=BLTM22',
     accentColor: '#3b82f6',
     categories: ['idle'],
     description:
@@ -288,7 +288,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
     tags: ['BR', 'Ragnarok', 'Mercado'],
     rmt: {
       payouts: ['USDT'],
-      note: 'Saque de RO Tokens vendidos no mercado via rede Solana (exige 2FA e KYC).',
+      note: 'Marketplace oficial em RO Token com saque em USDT na Solana (18+, 2FA e KYC).',
     },
     accounts: {
       limit: 4,
@@ -298,7 +298,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
   {
     id: 'levelingidle',
     name: 'Leveling Idle 2D',
-    url: 'https://levelingidle2d.com.br/',
+    url: 'https://levelingidle2d.com.br/jogar?ref=WHV7JS',
     accentColor: '#8b5cf6',
     categories: ['idle'],
     description:
@@ -312,7 +312,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
   {
     id: 'bloodidle',
     name: 'Blood Idle',
-    url: 'https://bloodidle.com.br/',
+    url: 'https://bloodidle.com.br/?ref=HLG5F8',
     accentColor: '#dc2626',
     categories: ['idle'],
     description:
@@ -326,15 +326,15 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
   {
     id: 'sigmaproject',
     name: 'Sigma Project',
-    url: 'https://poke.sigmaproject.online/',
+    url: 'https://poke.sigmaproject.online/?ref=PSPI-DB2L8J',
     accentColor: '#0ea5e9',
     categories: ['idle'],
     description:
-      'Pokémon idle brasileiro de navegador com caçadas automáticas, shinies, chefes e mercado entre jogadores.',
+      'Pokémon idle brasileiro de navegador com caçadas automáticas, shinies, chefes e mercado entre jogadores. Para maiores de 18 anos.',
     tags: ['BR', 'Pokémon', 'Mercado'],
     accounts: {
-      limit: null,
-      note: 'Não encontramos uma regra sobre várias contas. Confirme no jogo antes de usar mais de uma.',
+      limit: 2,
+      note: 'Até 2 contas por pessoa, que podem trocar entre si.',
     },
   },
 
@@ -394,7 +394,7 @@ export const GAME_CATALOG: readonly GameCatalogEntry[] = [
   {
     id: 'farmrpg',
     name: 'Farm RPG',
-    url: 'https://farmrpg.com/',
+    url: 'https://farmrpg.com/index.php?invite=FR-047DE0C28C27',
     accentColor: '#22c55e',
     categories: ['idle', 'global-mmo'],
     description:
