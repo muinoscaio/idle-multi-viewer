@@ -75,7 +75,9 @@ export function resolvePanelCpuPlan(input: {
       case 'eco':
         return { mode, targetFps: 20, pauseCssAnimations: false, suspendAudio };
       case 'ultra':
-        return { mode, targetFps: 10, pauseCssAnimations: true, suspendAudio };
+        // Never inject CSS animation overrides on a visible panel — modal/dialog
+        // entrance keyframes must play normally while rAF is capped at 10 FPS.
+        return { mode, targetFps: 10, pauseCssAnimations: false, suspendAudio };
     }
   }
 
@@ -102,14 +104,20 @@ export function resolvePanelCpuPlan(input: {
 }
 
 /**
- * Reversible CSS injected while a panel is hidden (or in Ultra mode) to halt
- * GPU/CPU repaints caused by CSS @keyframes animations and transitions without
- * breaking transitionend events or layout geometry.
+ * Reversible CSS injected ONLY while a panel is hidden to halt continuous
+ * GPU/CPU repaints from infinite CSS @keyframes loops.
+ *
+ * Uses near-zero duration + single iteration instead of `animation-play-state: paused`
+ * so any modal/dialog mounted while hidden jumps straight to its visible end frame
+ * (opacity: 1) and fires `animationend` cleanly instead of freezing invisible at 0%.
  */
 export const PAUSE_ANIMATIONS_CSS = `
   *, *::before, *::after {
-    animation-play-state: paused !important;
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
     transition-duration: 0.001ms !important;
+    transition-delay: 0ms !important;
   }
 `;
 

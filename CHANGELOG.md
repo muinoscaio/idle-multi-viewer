@@ -2,6 +2,14 @@
 
 Todas as mudanças relevantes do **Idle Multi-Viewer** são registradas neste arquivo.
 
+## [1.4.16] — 2027-01-01
+
+### 🛠️ Correção de modais invisíveis nos modos de Economia de CPU
+- **Modais de confirmação e diálogos voltam a abrir normalmente** nos modos **Auto**, **Eco** e **Ultra** (como confirmar venda no PokeIdle e modais com animação de entrada em outros jogos).
+- **Aba visível nunca mais recebe override de CSS:** mesmo no modo **Ultra**, apenas o `requestAnimationFrame` é limitado (`10 FPS`) enquanto você está olhando o jogo.
+- **Substituição de `animation-play-state: paused` em abas ocultas:** agora usa duração instantânea (`0.001ms`, 1 iteração) para parar animações infinitas sem nunca congelar modais em `opacity: 0` e sem travar eventos `animationend`.
+- **Correção de race condition no `insertCSS`** que podia deixar o CSS de pausa preso numa aba após trocar de aba ou recarregar o painel.
+
 ## [1.4.15] — 2026-12-31
 
 ### 🎮 2 novos jogos no Catálogo (agora são 32!)

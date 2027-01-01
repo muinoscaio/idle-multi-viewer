@@ -51,7 +51,10 @@ interface LivePanel {
   bounds: Rectangle;
   displayed: boolean;
   compactCssKey?: string;
-  pauseCssKey?: string;
+  pauseCssKeys: Set<string>;
+  pauseCssDesired: boolean;
+  pauseCssInserting: boolean;
+  pauseCssGen: number;
   lastPointsScrapeAt?: number;
 }
 
@@ -1103,26 +1106,44 @@ export class LiveManager {
       }
 
       const shouldPauseCss = ecoEnabled && (!panel.displayed || !windowVisible) && !isFocusedFull;
-      if (shouldPauseCss && !panel.pauseCssKey) {
-        void wc
-          .insertCSS(PAUSE_ANIMATIONS_CSS)
-          .then((cssKey) => {
-            const stillHidden =
-              !panel.displayed ||
-              this.window.isDestroyed() ||
-              !this.window.isVisible() ||
-              this.window.isMinimized();
-            if (stillHidden && this.focusedChannelId !== id && !wc.isDestroyed()) {
-              panel.pauseCssKey = cssKey;
-            } else if (!wc.isDestroyed()) {
-              void wc.removeInsertedCSS(cssKey).catch(() => {});
-            }
-          })
-          .catch(() => {});
-      } else if (!shouldPauseCss && panel.pauseCssKey) {
-        const cssKey = panel.pauseCssKey;
-        panel.pauseCssKey = undefined;
-        void wc.removeInsertedCSS(cssKey).catch(() => {});
+      panel.pauseCssDesired = shouldPauseCss;
+      if (shouldPauseCss) {
+        if (panel.pauseCssKeys.size === 0 && !panel.pauseCssInserting) {
+          panel.pauseCssInserting = true;
+          const gen = panel.pauseCssGen;
+          void wc
+            .insertCSS(PAUSE_ANIMATIONS_CSS)
+            .then((cssKey) => {
+              if (panel.pauseCssGen !== gen) {
+                if (!wc.isDestroyed()) void wc.removeInsertedCSS(cssKey).catch(() => {});
+                return;
+              }
+              panel.pauseCssInserting = false;
+              const stillHidden =
+                !panel.displayed ||
+                this.window.isDestroyed() ||
+                !this.window.isVisible() ||
+                this.window.isMinimized();
+              if (panel.pauseCssDesired && stillHidden && this.focusedChannelId !== id && !wc.isDestroyed()) {
+                panel.pauseCssKeys.add(cssKey);
+              } else if (!wc.isDestroyed()) {
+                void wc.removeInsertedCSS(cssKey).catch(() => {});
+              }
+            })
+            .catch(() => {
+              if (panel.pauseCssGen === gen) panel.pauseCssInserting = false;
+            });
+        }
+      } else {
+        panel.pauseCssGen += 1;
+        panel.pauseCssInserting = false;
+        if (panel.pauseCssKeys.size > 0) {
+          const keys = [...panel.pauseCssKeys];
+          panel.pauseCssKeys.clear();
+          for (const cssKey of keys) {
+            void wc.removeInsertedCSS(cssKey).catch(() => {});
+          }
+        }
       }
 
       try {
@@ -1579,6 +1600,10 @@ export class LiveManager {
       state,
       bounds: { x: 0, y: 0, width: 640, height: 380 },
       displayed: false,
+      pauseCssKeys: new Set(),
+      pauseCssDesired: false,
+      pauseCssInserting: false,
+      pauseCssGen: 0,
     };
 
     const update = (changes: Partial<LivePanelRuntimeState>) => {
@@ -1614,7 +1639,9 @@ export class LiveManager {
     let appliedInitialQuality = false;
     webContents.on('dom-ready', () => {
       panel.compactCssKey = undefined;
-      panel.pauseCssKey = undefined;
+      panel.pauseCssGen += 1;
+      panel.pauseCssKeys.clear();
+      panel.pauseCssInserting = false;
       void this.syncCompactCss(panel);
       this.syncLiveEcoRuntime();
       if (

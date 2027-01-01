@@ -69,7 +69,7 @@ describe('cpu saver', () => {
     assert.deepEqual(resolvePanelCpuPlan({ mode: 'ultra', visible: true }), {
       mode: 'ultra',
       targetFps: 10,
-      pauseCssAnimations: true,
+      pauseCssAnimations: false,
       suspendAudio: false,
     });
     assert.deepEqual(resolvePanelCpuPlan({ mode: 'ultra', visible: false }), {
@@ -87,7 +87,9 @@ describe('cpu saver', () => {
       suspendAudio: true,
     });
 
-    assert.ok(PAUSE_ANIMATIONS_CSS.includes('animation-play-state: paused'));
+    assert.ok(!PAUSE_ANIMATIONS_CSS.includes('animation-play-state: paused'));
+    assert.ok(PAUSE_ANIMATIONS_CSS.includes('animation-duration: 0.001ms'));
+    assert.ok(PAUSE_ANIMATIONS_CSS.includes('animation-iteration-count: 1'));
   });
 
   it('injects an idempotent rAF pacer that paces frames, honors cancelAnimationFrame and restores native rAF', () => {

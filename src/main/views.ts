@@ -48,7 +48,10 @@ interface Panel {
   controlled: boolean;
   parking?: BaseWindow;
   cpuPlanKey?: string;
-  pauseCssKey?: string;
+  pauseCssKeys: Set<string>;
+  pauseCssDesired: boolean;
+  pauseCssInserting: boolean;
+  pauseCssGen: number;
 }
 
 function createParkingWindow(width: number, height: number): BaseWindow {
@@ -782,21 +785,39 @@ export class PanelManager {
 
     void wc.executeJavaScript(buildCpuSaverScript(plan.targetFps, plan.suspendAudio)).catch(() => {});
 
-    if (plan.pauseCssAnimations && !panel.pauseCssKey) {
-      void wc
-        .insertCSS(PAUSE_ANIMATIONS_CSS)
-        .then((cssKey) => {
-          if (panel.cpuPlanKey !== planKey || wc.isDestroyed()) {
-            if (!wc.isDestroyed()) void wc.removeInsertedCSS(cssKey).catch(() => {});
-            return;
-          }
-          panel.pauseCssKey = cssKey;
-        })
-        .catch(() => {});
-    } else if (!plan.pauseCssAnimations && panel.pauseCssKey) {
-      const cssKey = panel.pauseCssKey;
-      panel.pauseCssKey = undefined;
-      void wc.removeInsertedCSS(cssKey).catch(() => {});
+    panel.pauseCssDesired = plan.pauseCssAnimations;
+    if (plan.pauseCssAnimations) {
+      if (panel.pauseCssKeys.size === 0 && !panel.pauseCssInserting) {
+        panel.pauseCssInserting = true;
+        const gen = panel.pauseCssGen;
+        void wc
+          .insertCSS(PAUSE_ANIMATIONS_CSS)
+          .then((cssKey) => {
+            if (panel.pauseCssGen !== gen) {
+              if (!wc.isDestroyed()) void wc.removeInsertedCSS(cssKey).catch(() => {});
+              return;
+            }
+            panel.pauseCssInserting = false;
+            if (!panel.pauseCssDesired || wc.isDestroyed()) {
+              if (!wc.isDestroyed()) void wc.removeInsertedCSS(cssKey).catch(() => {});
+              return;
+            }
+            panel.pauseCssKeys.add(cssKey);
+          })
+          .catch(() => {
+            if (panel.pauseCssGen === gen) panel.pauseCssInserting = false;
+          });
+      }
+    } else {
+      panel.pauseCssGen += 1;
+      panel.pauseCssInserting = false;
+      if (panel.pauseCssKeys.size > 0) {
+        const keys = [...panel.pauseCssKeys];
+        panel.pauseCssKeys.clear();
+        for (const cssKey of keys) {
+          void wc.removeInsertedCSS(cssKey).catch(() => {});
+        }
+      }
     }
   }
 
@@ -866,6 +887,10 @@ export class PanelManager {
       bounds: { x: 0, y: 0, width: 960, height: 540 },
       displayed: false,
       controlled: false,
+      pauseCssKeys: new Set(),
+      pauseCssDesired: false,
+      pauseCssInserting: false,
+      pauseCssGen: 0,
     };
     const update = (changes: Partial<PanelRuntimeState>): void => {
       if (this.panels.get(key) !== panel) return;
@@ -915,7 +940,9 @@ export class PanelManager {
     });
     webContents.on('dom-ready', () => {
       if (webContents.isDestroyed()) return;
-      panel.pauseCssKey = undefined;
+      panel.pauseCssGen += 1;
+      panel.pauseCssKeys.clear();
+      panel.pauseCssInserting = false;
       void webContents.executeJavaScript(GAME_NOTIFICATION_OBSERVER_SCRIPT).catch(() => {});
       this.syncCpuSaver(panel, true);
     });
