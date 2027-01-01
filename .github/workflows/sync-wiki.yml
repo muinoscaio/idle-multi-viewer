@@ -1,0 +1,55 @@
+name: Sync GitHub Wiki
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'docs/wiki/**'
+      - '.github/workflows/sync-wiki.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Publish docs/wiki to GitHub Wiki
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          WIKI_URL="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git"
+          if ! git ls-remote "$WIKI_URL" >/dev/null 2>&1; then
+            echo "::notice::GitHub Wiki repository is not initialized yet. Create the first page once at https://github.com/${GITHUB_REPOSITORY}/wiki/_new and re-run this workflow."
+            exit 0
+          fi
+
+          rm -rf /tmp/wiki-repo
+          git clone "$WIKI_URL" /tmp/wiki-repo
+          find /tmp/wiki-repo -maxdepth 1 -name '*.md' -delete
+
+          python3 - <<'PY'
+          import glob, os, re
+
+          for src in sorted(glob.glob('docs/wiki/*.md')):
+              name = os.path.basename(src)
+              text = open(src, encoding='utf-8').read()
+              # Convert repo-relative wiki links (./Page-Name.md) to GitHub Wiki links (Page-Name)
+              text = re.sub(r'\]\(\./([A-Za-z0-9_-]+)\.md(#[^)]+)?\)', r'](\1\2)', text)
+              open(os.path.join('/tmp/wiki-repo', name), 'w', encoding='utf-8').write(text)
+          PY
+
+          cd /tmp/wiki-repo
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Wiki already up to date."
+            exit 0
+          fi
+          git commit -m "docs(wiki): sync from docs/wiki"
+          git push origin HEAD

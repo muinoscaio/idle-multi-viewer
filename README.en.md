@@ -1,6 +1,6 @@
 # Idle Multi-Viewer
 
-[Português](./README.md) · **English** · [Changelog](./CHANGELOG.md)
+[Português](./README.md) · **English** · [Wiki](./docs/wiki/Home.md) · [Changelog](./CHANGELOG.md)
 
 [![Latest release](https://img.shields.io/github/v/release/muinoscaio/idle-multi-viewer?label=Download&color=22c55e&style=for-the-badge)](https://github.com/muinoscaio/idle-multi-viewer/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/muinoscaio/idle-multi-viewer/total?label=Downloads&color=6366f1&style=for-the-badge)](https://github.com/muinoscaio/idle-multi-viewer/releases/latest)

@@ -1,0 +1,1 @@
+Idle Multi-Viewer — Open Source (MIT) · [Releases](https://github.com/muinoscaio/idle-multi-viewer/releases/latest) · [Changelog](https://github.com/muinoscaio/idle-multi-viewer/blob/main/CHANGELOG.md)
